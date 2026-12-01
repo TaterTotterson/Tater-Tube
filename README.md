@@ -1,9 +1,14 @@
 <p align="center">
   <img src="assets/images/tater-tube-readme.png" alt="Tater Tube" width="520">
-  <br>
-  <a href="https://tatertube.tv">Tatertube.tv</a>
-  ·
-  <a href="https://github.com/TaterTotterson/tater-tube-server">Tater Tube Server</a>
+</p>
+
+<p align="center">
+  <a href="https://tatertube.tv">
+    <img src="https://img.shields.io/badge/Tater%20Tube-Website-F28C28?style=for-the-badge" alt="Visit the Tater Tube website" />
+  </a>
+  <a href="https://github.com/TaterTotterson/tater-tube-server">
+    <img src="https://img.shields.io/badge/Tater%20Tube%20Server-2D333B?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Tater Tube Server on GitHub" />
+  </a>
 </p>
 
 <p align="center">
