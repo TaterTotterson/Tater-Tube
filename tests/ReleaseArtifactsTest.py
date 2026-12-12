@@ -182,6 +182,26 @@ class ReleaseArtifactsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'different device'):
             PUBLISH.feed_is_newer({**old, 'target': 'model-b'}, old, True)
 
+    def test_draft_release_is_found_after_by_tag_endpoint_returns_404(self):
+        draft = {'id': 12345, 'draft': True, 'tag_name': self.tag}
+        pages = [[{'id': n, 'draft': False, 'tag_name': 'other-' + str(n)} for n in range(100)], [draft]]
+        with patch.object(PUBLISH, 'api_optional', return_value=None) as by_tag, \
+             patch.object(PUBLISH, 'gh', return_value=json.dumps(pages).encode()) as command:
+            self.assertEqual(PUBLISH.release_by_tag('Owner/Repository', self.tag), draft)
+            by_tag.assert_called_once_with('repos/Owner/Repository/releases/tags/' + self.tag)
+            command.assert_called_once_with('api', '--paginate', '--slurp',
+                                            'repos/Owner/Repository/releases?per_page=100')
+
+    def test_published_release_lookup_avoids_listing_and_missing_release_is_none(self):
+        existing = {'id': 10, 'draft': False, 'tag_name': self.tag}
+        with patch.object(PUBLISH, 'api_optional', return_value=existing), \
+             patch.object(PUBLISH, 'gh') as command:
+            self.assertEqual(PUBLISH.release_by_tag('Owner/Repository', self.tag), existing)
+            command.assert_not_called()
+        with patch.object(PUBLISH, 'api_optional', return_value=None), \
+             patch.object(PUBLISH, 'gh', return_value=b'[[]]'):
+            self.assertIsNone(PUBLISH.release_by_tag('Owner/Repository', self.tag))
+
     def publication(self, prerelease=False, failed_upload=False):
         config = {**self.config, 'prerelease': prerelease}
         assets = self.root / 'publish/assets'
@@ -192,7 +212,7 @@ class ReleaseArtifactsTest(unittest.TestCase):
             if failed_upload and args[:2] == ('release', 'upload'):
                 raise RuntimeError('Upload failed')
             return b'{}'
-        with patch.object(PUBLISH, 'api_optional', return_value=None), \
+        with patch.object(PUBLISH, 'release_by_tag', return_value=None), \
              patch.object(PUBLISH, 'gh', side_effect=command), \
              patch.object(PUBLISH, 'channel_manifest', return_value=None), \
              patch.object(PUBLISH, 'update_channel', side_effect=lambda *a, **k: events.append(('channel', a[2]))), \

@@ -157,6 +157,27 @@ class ReleaseInventoryTest(unittest.TestCase):
             _, assets = INV.remote_assets(self.config)
         self.assertEqual(len(assets), 137)
 
+    def test_draft_404_falls_back_to_listing_before_asset_upload(self):
+        draft = {'id': 12345, 'draft': True, 'tag_name': self.config['tag']}
+        commands = []
+        def command(*args):
+            commands.append(args)
+            if args[-1].endswith('/releases?per_page=100'):
+                return json.dumps([[draft]]).encode()
+            if args[-1].endswith('/releases/12345/assets?per_page=100'):
+                return b'[[]]'
+            if args[:2] == ('release', 'upload'):
+                return b''
+            raise AssertionError('Unexpected release command: ' + str(args))
+        with patch.object(INV.publisher, 'api_optional', return_value=None), \
+             patch.object(INV.publisher, 'gh', side_effect=command):
+            INV.draft(self.config)  # Reuse the draft; do not create a duplicate.
+            group = self.artifacts / 'tarball-linux-arm64'
+            INV.stage(self.config, group, group.name, self.root / 'staged-inventory')
+        self.assertTrue((self.root / 'staged-inventory/inventory.json').is_file())
+        self.assertTrue(any(args[:2] == ('release', 'upload') for args in commands))
+        self.assertFalse(any(args[:2] == ('release', 'create') for args in commands))
+
     def test_published_version_is_rejected_before_expensive_build_jobs(self):
         with patch.object(INV.publisher, 'api_optional', return_value={'draft': False}), \
              patch.object(INV.publisher, 'gh') as command:

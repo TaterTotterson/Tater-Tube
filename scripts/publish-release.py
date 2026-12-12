@@ -27,6 +27,20 @@ def api_optional(path):
     return json.loads(result.stdout)
 
 
+def release_by_tag(repository, tag):
+    metadata = api_optional(f'repos/{repository}/releases/tags/{tag}')
+    if metadata is not None:
+        return metadata
+    # GitHub's by-tag endpoint does not return draft releases. The authenticated
+    # release listing does; inspect every page and retain the numeric REST ID.
+    pages = json.loads(gh('api', '--paginate', '--slurp',
+                         f'repos/{repository}/releases?per_page=100'))
+    matches = [item for page in pages for item in page if item['tag_name'] == tag]
+    if len(matches) > 1:
+        raise ValueError('Multiple releases have the same tag: ' + tag)
+    return matches[0] if matches else None
+
+
 def version(value):
     match = re.fullmatch(r'v?([0-9]+)\.([0-9]+)\.([0-9]+)', value)
     if not match:
@@ -46,7 +60,7 @@ def feed_is_newer(incoming, existing, handheld=False):
 
 
 def channel_manifest(repository, channel, filename):
-    metadata = api_optional(f'repos/{repository}/releases/tags/{channel}')
+    metadata = release_by_tag(repository, channel)
     if metadata is None:
         return None
     if not any(asset['name'] == filename for asset in metadata['assets']):
@@ -61,7 +75,7 @@ def update_channel(repository, commit, channel, path, handheld=False):
     if existing and not feed_is_newer(incoming, existing, handheld):
         print('Keeping newer OTA feed: ' + channel)
         return
-    if api_optional(f'repos/{repository}/releases/tags/{channel}') is None:
+    if release_by_tag(repository, channel) is None:
         gh('release', 'create', channel, '--repo', repository, '--target', commit,
            '--latest=false', '--title', channel + ' update channel',
            '--notes', 'OTA manifest only. Download flashable images from the numbered Tater Tube release.')
@@ -89,8 +103,7 @@ def update_legacy_pi_feed(repository, path):
 
 def publish(config, assets, notes, commit):
     repository, tag = config['repository'], config['tag']
-    prefix = f'repos/{repository}/releases/tags/'
-    existing = api_optional(prefix + tag)
+    existing = release_by_tag(repository, tag)
     checksums = (assets / 'SHA256SUMS.txt').read_bytes()
     if existing and not existing['draft']:
         remote = gh('release', 'download', tag, '--repo', repository,

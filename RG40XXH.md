@@ -1,6 +1,6 @@
 # RG40XX H integration
 
-Release **1.9.8** includes the RG40XX H and 13 additional muOS handhelds with
+Release **1.9.9** includes the RG40XX H and 13 additional muOS handhelds with
 built-in Wi-Fi. Use the [current device and installation guide](HANDHELDS.md)
 for images, OTA updates and build commands. The following records the original
 RG40XX H bring-up and earlier development images.
@@ -56,7 +56,7 @@ Handheld port ROM copying runs asynchronously and can be cancelled with Home.
 
 Build with `bash scripts/build-muos-image.sh --device rg40xxh`. Current local
 images are written under `out/muos/images-complete/`; published release images
-use `Tater-Tube-v1.9.8-rg40xxh-muos2606.img.gz`.
+use `Tater-Tube-v1.9.9-rg40xxh-muos2606.img.gz`.
 See [build, flash and recovery instructions](packaging/muos/README.md) for the
 included modules, configuration and remaining hardware checks.
 

@@ -1,6 +1,6 @@
 # Changes
 
-## 1.9.8 — December 12, 2026
+## 1.9.9 — December 12, 2026
 
 - Adds images for 14 muOS handhelds with built-in Wi-Fi. Each model keeps its
   own pinned firmware base, display configuration, controller mapping and OTA
@@ -25,6 +25,9 @@
   checksums, handheld updates support recovery, and stable OTA feeds advance
   after all builds pass. Large SD images include numbered parts and a verified
   [join tool](scripts/join-images.py).
+
+- Fixes draft-release lookup during asset uploads by finding drafts in the
+  authenticated release listing when the tag endpoint returns 404.
 
 Release preparation keeps the published Pi OTA manifest unchanged until the
 new downloads are available. Release notes are read from

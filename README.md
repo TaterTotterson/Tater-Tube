@@ -21,7 +21,7 @@
 
 Tater Tube is a retro VCR-style media frontend for Raspberry Pi and Linux handhelds.
 
-Version **1.9.8** adds 14 muOS handheld models with built-in Wi-Fi, Tater device
+Version **1.9.9** adds 14 muOS handheld models with built-in Wi-Fi, Tater device
 setup and recovery, ROM download progress and managed storage, and matching OTA
 packages. See [what changed](CHANGELOG.md) and the
 [handheld device list and installation guide](HANDHELDS.md).

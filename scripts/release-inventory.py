@@ -45,7 +45,7 @@ def inventory(config, directory, group):
 
 def draft(config):
     repository, tag = config['repository'], config['tag']
-    existing = publisher.api_optional(f'repos/{repository}/releases/tags/{tag}')
+    existing = publisher.release_by_tag(repository, tag)
     if existing and not existing['draft']:
         raise ValueError('This version is already published; use a new version tag. To resume OTA publication, rerun only the failed publishing job.')
     if not existing:
@@ -55,7 +55,7 @@ def draft(config):
 
 
 def remote_assets(config):
-    metadata = publisher.api_optional(f'repos/{config["repository"]}/releases/tags/{config["tag"]}')
+    metadata = publisher.release_by_tag(config['repository'], config['tag'])
     if metadata is None:
         raise ValueError('The draft release is missing')
     pages = json.loads(publisher.gh('api', '--paginate', '--slurp',

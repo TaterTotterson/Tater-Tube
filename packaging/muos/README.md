@@ -6,7 +6,7 @@ Models requiring an external Wi-Fi adapter are excluded. See
 [HANDHELDS.md](../../HANDHELDS.md) for all models, image selection and build commands.
 
 The following hardware history describes the original RG40XX H integration.
-Release **1.9.8** uses shared app revision **20**. The earlier **complete v18 test image**
+Release **1.9.9** uses shared app revision **20**. The earlier **complete v18 test image**
 uses Tater for normal startup, recovery and first-boot progress on **Anbernic RG40XX H**. It is an unofficial build based on
 muOS 2606.0 Andromeda (`db2a3bd0`); its Linux, hardware services and notices
 remain. The shipped startup paths do not open the muOS menu or installer UI.
@@ -109,7 +109,7 @@ sleep/wake and a fresh v18 flash remain hands-on checks.
 
 Use the spare 16 GB or larger card and retain a working card. Flash:
 
-Download `Tater-Tube-v1.9.8-rg40xxh-muos2606.img.gz` from the numbered repository
+Download `Tater-Tube-v1.9.9-rg40xxh-muos2606.img.gz` from the numbered repository
 release. If it is split into parts, follow the [joining instructions](../../HANDHELDS.md#install-and-update)
 before flashing. Local builds without a release tag use a `complete-v20-test` suffix.
 
