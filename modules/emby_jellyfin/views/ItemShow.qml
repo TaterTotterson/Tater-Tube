@@ -142,8 +142,8 @@ FocusScope {
         subtitle: libraryName
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125 //60
-        anchors.leftMargin: root.sw * 0.125 //80
+        anchors.topMargin: root.headerTop //60
+        anchors.leftMargin: root.headerLeft //80
     }
 
     Text {
@@ -152,17 +152,17 @@ FocusScope {
         color: root.tertiaryColor
         font.family: root.globalFont
         anchors.centerIn: parent
-        font.pixelSize: root.sh * 0.05 //24
+        font.pixelSize: root.uiFont(0.05) //24
     }
 
     Item {
         visible: !isLoading
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25 //120
-        anchors.leftMargin: root.sw * 0.115625 //74
-        width: root.sw * 0.76875 //492
-        height: root.sh * 0.525 //252
+        anchors.topMargin: root.contentTop //120
+        anchors.leftMargin: root.contentLeft //74
+        width: root.contentWidth //492
+        height: root.contentHeight //252
         clip: true
 
         Row {
@@ -184,7 +184,7 @@ FocusScope {
                     text: (item.viewOffset && item.viewOffset > 0) ? "RSUM \u25BA" : "PLAY \u25BA"
                     color: focusRow === 0 ? root.surfaceColor : root.primaryColor
                     font.family: root.globalFont
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
             }
 
@@ -201,7 +201,7 @@ FocusScope {
                     font.capitalization: Font.AllUppercase
                     elide: Text.ElideRight
                     width: parent.width
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
 
                 // Seasons & Year
@@ -218,7 +218,7 @@ FocusScope {
                     font.capitalization: Font.AllUppercase
                     elide: Text.ElideRight
                     width: parent.width
-                    font.pixelSize: root.sh * 0.0333333 //16
+                    font.pixelSize: root.uiFont(0.0333333) //16
                 }
 
                 Item {
@@ -236,7 +236,7 @@ FocusScope {
                         color: root.primaryColor
                         font.family: root.globalFont
                         wrapMode: Text.WordWrap
-                        font.pixelSize: root.sh * 0.0291667 //14
+                        font.pixelSize: root.uiFont(0.0291667) //14
                         lineHeight: 1.3
                     }
 
@@ -268,7 +268,7 @@ FocusScope {
             anchors.topMargin: root.sh * 0.0145833 //7
             leftPadding: root.sw * 0.009375 //6;
             rightPadding: root.sw * 0.009375 //6;
-            font.pixelSize: root.sh * 0.0291667 //14
+            font.pixelSize: root.uiFont(0.0291667) //14
         }
 
         // Season List
@@ -284,7 +284,7 @@ FocusScope {
 
             delegate: Item {
                 width: seasonList.width
-                height: root.sh * 0.0583333 //28
+                height: root.menuRowHeight //28
 
                 Item {
                     id: textClip
@@ -311,7 +311,7 @@ FocusScope {
                         leftPadding: root.sw * 0.009375 //6
                         rightPadding: root.sw * 0.009375 //6
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.sh * 0.05 //24
+                        font.pixelSize: root.uiFont(0.05) //24
                     }
 
                     SequentialAnimation {

@@ -115,8 +115,17 @@ FocusScope {
         title: root.vcrClockText
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125 //60
-        anchors.leftMargin: root.sw * 0.125 //80
+        anchors.topMargin: root.headerTop //60
+        anchors.leftMargin: root.headerLeft //80
+    }
+
+    BatteryInfo {
+        anchors.top: parent.top; anchors.topMargin: root.headerTop
+        anchors.right: parent.right; anchors.rightMargin: root.contentLeft
+        percent: root.handheldUi ? deviceSettingsBackend.batteryPercent : -1
+        charging: deviceSettingsBackend.charging
+        foreground: root.primaryColor; accent: root.accentColor
+        fontFamily: root.globalFont; fontSize: root.uiFont(0.04)
     }
 
     // Empty state
@@ -131,7 +140,7 @@ FocusScope {
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
             anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: root.sh * 0.05 //24
+            font.pixelSize: root.uiFont(0.05) //24
         }
         Text {
             text: "Please enable one in settings"
@@ -140,7 +149,7 @@ FocusScope {
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
             anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: root.sh * 0.0333333 //16
+            font.pixelSize: root.uiFont(0.0333333) //16
         }
     }
 
@@ -150,9 +159,9 @@ FocusScope {
         visible: source !== ""
         anchors.verticalCenter: menuList.verticalCenter
         anchors.right: parent.right
-        anchors.rightMargin: root.sw * 0.0625
-        width: root.sw * 0.32
-        height: root.sh * 0.55
+        anchors.rightMargin: root.handheldUi ? root.contentLeft : root.sw * 0.0625
+        width: root.sw * 0.32 * root.uiScale
+        height: root.sh * 0.55 * root.uiScale
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: true
@@ -163,16 +172,18 @@ FocusScope {
         id: menuList;
         model: [];
         anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: root.sw * 0.115625 //74
-        width: root.sw * 0.76875 //492
-        height: root.sh * 0.525 //252
+        y: root.handheldUi ? root.contentTop : (parent.height - height) / 2
+        anchors.leftMargin: root.contentLeft //74
+        width: root.handheldUi && moduleMascot.visible
+               ? Math.min(root.contentWidth, moduleMascot.x - x - root.sw * 0.025)
+               : root.contentWidth
+        height: root.contentHeight //252
         clip: true;
         focus: true;
 
         delegate: Item {
             width: menuList.width;
-            height: root.sh * 0.0583333 //28
+            height: root.menuRowHeight //28
 
             Item {
                 id: textClipContainer;
@@ -198,7 +209,7 @@ FocusScope {
                     leftPadding: root.sw * 0.009375 //6
                     rightPadding: root.sw * 0.009375 //6
                     bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
 
                 SequentialAnimation {

@@ -203,8 +203,8 @@ FocusScope {
         subtitle: libraryName
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Text {
@@ -213,17 +213,17 @@ FocusScope {
         color: root.tertiaryColor
         font.family: root.globalFont
         anchors.centerIn: parent
-        font.pixelSize: root.sh * 0.05
+        font.pixelSize: root.uiFont(0.05)
     }
 
     Item {
         visible: !isLoading
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
 
         Row {
@@ -249,7 +249,7 @@ FocusScope {
                     }
                     color: focusRow === 0 ? root.surfaceColor : root.primaryColor
                     font.family: root.globalFont
-                    font.pixelSize: root.sh * 0.05
+                    font.pixelSize: root.uiFont(0.05)
                 }
             }
 
@@ -265,7 +265,7 @@ FocusScope {
                     font.capitalization: Font.AllUppercase
                     elide: Text.ElideRight
                     width: parent.width
-                    font.pixelSize: root.sh * 0.05
+                    font.pixelSize: root.uiFont(0.05)
                 }
 
                 Text {
@@ -275,7 +275,7 @@ FocusScope {
                     font.capitalization: Font.AllUppercase
                     elide: Text.ElideRight
                     width: parent.width
-                    font.pixelSize: root.sh * 0.0333333
+                    font.pixelSize: root.uiFont(0.0333333)
                 }
             }
         }
@@ -289,7 +289,7 @@ FocusScope {
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
             leftPadding: root.sw * 0.009375
-            font.pixelSize: root.sh * 0.0291667
+            font.pixelSize: root.uiFont(0.0291667)
         }
 
         Text {
@@ -303,7 +303,7 @@ FocusScope {
             anchors.topMargin: root.sh * 0.0145833
             leftPadding: root.sw * 0.009375
             rightPadding: root.sw * 0.009375
-            font.pixelSize: root.sh * 0.0291667
+            font.pixelSize: root.uiFont(0.0291667)
         }
 
         ListView {
@@ -341,7 +341,7 @@ FocusScope {
         readonly property bool selected: list.currentIndex === rowIndex && focused
 
         width: list.width
-        height: root.sh * 0.0583333
+        height: root.menuRowHeight
 
         Item {
             id: textClip
@@ -367,7 +367,7 @@ FocusScope {
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
                 bottomPadding: root.sh * 0.00625
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
 
             SequentialAnimation {
@@ -408,7 +408,7 @@ FocusScope {
             horizontalAlignment: Text.AlignRight
             width: root.sw * 0.16
             elide: Text.ElideRight
-            font.pixelSize: root.sh * 0.032
+            font.pixelSize: root.uiFont(0.032)
         }
     }
 }

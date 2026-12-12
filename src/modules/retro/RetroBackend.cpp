@@ -1,5 +1,6 @@
 #include "RetroBackend.h"
 #include "GamePortCatalog.h"
+#include "platform/RuntimePlatform.h"
 
 #include <QByteArrayView>
 #include <QCoreApplication>
@@ -7,6 +8,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -29,6 +31,8 @@
 #include <cstring>
 #include <fcntl.h>
 #include <linux/vt.h>
+#include <signal.h>
+#include <sys/prctl.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
@@ -46,7 +50,7 @@ constexpr const char *kRetroMountHelper = "/usr/local/sbin/240mp-retro-mount";
 constexpr const char *kRetroCoreHelper = "/usr/local/sbin/240mp-retro-core-control";
 constexpr const char *kGameCacheFile = "game-cache.json";
 constexpr const char *kPortRomHashCacheFile = "port-rom-hashes.json";
-constexpr int kGameCacheVersion = 8;
+constexpr int kGameCacheVersion = 9;
 constexpr const char *kPortsSystemId = "ports";
 constexpr qsizetype kMaximumGamePortOutputBytes = 64 * 1024;
 
@@ -361,6 +365,37 @@ RetroBackend::RetroBackend(const QString &appRoot, const QString &dataRoot, QObj
     , m_appRoot(appRoot)
     , m_dataRoot(dataRoot)
 {
+    if (RuntimePlatform::handheldBuild()) {
+        m_preparationPowerGuard = new QProcess(this);
+        m_preparationPowerGuard->setStandardOutputFile(QProcess::nullDevice());
+        m_preparationPowerGuard->setStandardErrorFile(QProcess::nullDevice());
+        connect(this, &RetroBackend::gamePreparing, this, [this]() {
+            if (m_preparationPowerGuard->state() == QProcess::NotRunning)
+                m_preparationPowerGuard->start(QStringLiteral("/usr/bin/tater-muos-setup"),
+                    {QStringLiteral("guard"), QString::number(QCoreApplication::applicationPid())});
+        });
+        const auto releaseGuard = [this]() {
+            if (m_preparationPowerGuard->state() != QProcess::NotRunning) {
+                m_preparationPowerGuard->terminate();
+                if (!m_preparationPowerGuard->waitForFinished(500)) {
+                    m_preparationPowerGuard->kill();
+                    m_preparationPowerGuard->waitForFinished(500);
+                }
+            }
+        };
+        connect(this, &RetroBackend::gameStarted, this, releaseGuard);
+        connect(this, &RetroBackend::gameFinished, this, releaseGuard);
+        connect(this, &RetroBackend::errorOccurred, this, releaseGuard);
+    }
+
+    RomCache romCache(m_dataRoot);
+    for (const auto &port : GamePortCatalog::load(m_appRoot)) {
+        if (port.romAccess == QLatin1String("direct")) continue;
+        for (const auto &rom : port.romRequirements) {
+            const QString path = GamePortCatalog::stagedRomPath(m_dataRoot, port, rom.fileName);
+            if (QFileInfo(path).isFile()) romCache.touch(path, nullptr, true);
+        }
+    }
     QDir().mkpath(m_dataRoot + "/retroarch");
     QDir().mkpath(mountPoint());
 }
@@ -368,6 +403,11 @@ RetroBackend::RetroBackend(const QString &appRoot, const QString &dataRoot, QObj
 RetroBackend::~RetroBackend()
 {
     stop_game();
+    if (m_portPreparationWatcher) {
+        m_portPreparationWatcher->waitForFinished();
+        delete m_portPreparationWatcher;
+        m_portPreparationWatcher = nullptr;
+    }
     if (m_gameCacheWatcher) {
         m_gameCacheWatcher->cancel();
         m_gameCacheWatcher->waitForFinished();
@@ -383,7 +423,8 @@ RetroBackend::~RetroBackend()
 
 bool RetroBackend::isRunning() const
 {
-    return m_process && m_process->state() != QProcess::NotRunning;
+    return (m_portPreparationWatcher && m_portPreparationCancelled && !m_portPreparationCancelled->load())
+        || (m_process && m_process->state() != QProcess::NotRunning);
 }
 
 QVariantMap RetroBackend::moduleConfig() const
@@ -441,6 +482,9 @@ QVariantList RetroBackend::coreInstallStatusOptions() const
     QString label = m_coreInstallStatus;
     if (m_coreInstallProcess && m_coreInstallProcess->state() != QProcess::NotRunning) {
         label = QStringLiteral("INSTALLING...");
+    } else if (label.isEmpty() && RuntimePlatform::handheldBuild()) {
+        label = QDir(QStringLiteral("/opt/muos/share/core")).exists()
+            ? QStringLiteral("INSTALLED") : QStringLiteral("MISSING");
     } else if (label.isEmpty()) {
 #ifdef Q_OS_LINUX
         const QFileInfo helperInfo(QString::fromUtf8(kRetroCoreHelper));
@@ -470,7 +514,16 @@ void RetroBackend::emitCoreInstallStatus()
 
 QString RetroBackend::credentialsFilePath() const
 {
+    if (RuntimePlatform::handheldBuild())
+        return QDir(qEnvironmentVariable("XDG_RUNTIME_DIR")).absoluteFilePath("retronas.credentials");
     return QDir(m_dataRoot).absoluteFilePath("retronas.credentials");
+}
+
+QString RetroBackend::mountHelperPath() const
+{
+    if (RuntimePlatform::handheldBuild())
+        return QDir(m_appRoot).absoluteFilePath("vendor/handheld/libexec/retro-mount");
+    return QString::fromUtf8(kRetroMountHelper);
 }
 
 bool RetroBackend::writeCredentialsFile(const QString &username, const QString &password,
@@ -700,7 +753,7 @@ const RetroBackend::SystemDef *RetroBackend::systemById(const QString &systemId)
 
 QString RetroBackend::corePath(const SystemDef &def) const
 {
-    const QStringList roots{
+    QStringList roots{
         QDir(m_appRoot).absoluteFilePath(QStringLiteral("vendor/retroarch/cores")),
         "/usr/lib/aarch64-linux-gnu/libretro",
         "/usr/lib/arm-linux-gnueabihf/libretro",
@@ -709,6 +762,8 @@ QString RetroBackend::corePath(const SystemDef &def) const
         "/usr/local/lib/libretro",
         "/opt/homebrew/lib/libretro"
     };
+    if (RuntimePlatform::handheldBuild())
+        roots.prepend(QStringLiteral("/opt/muos/share/core"));
 
     for (const QString &root : roots) {
         for (const QString &name : def.coreNames) {
@@ -951,9 +1006,9 @@ QString RetroBackend::gamePortManifestKey() const
         if (!file.open(QIODevice::ReadOnly))
             continue;
         hash.addData(name.toUtf8());
-        hash.addData(QByteArrayView(separator, 1));
+        hash.addData(QByteArray(separator, 1));
         hash.addData(file.readAll());
-        hash.addData(QByteArrayView(separator, 1));
+        hash.addData(QByteArray(separator, 1));
     }
     return QString::fromLatin1(hash.result().toHex());
 }
@@ -1042,6 +1097,13 @@ bool RetroBackend::saveGameCache(const QVariantMap &cache) const
 
 QVariantMap RetroBackend::buildGameCache() const
 {
+    QElapsedTimer elapsed;
+    elapsed.start();
+    const auto progress = [this](const QString &message) {
+        auto *self = const_cast<RetroBackend *>(this);
+        QMetaObject::invokeMethod(self, [self, message]() { emit self->libraryScanProgress(message); }, Qt::QueuedConnection);
+    };
+    progress(QStringLiteral("READING GAME FOLDERS..."));
     GamePortCatalog::refreshLibraryFolderIndex(gamesRoot());
 
     QVariantMap cache;
@@ -1055,6 +1117,7 @@ QVariantMap RetroBackend::buildGameCache() const
 
     if (QDir(gamesRoot()).exists()) {
         for (const SystemDef &def : systemDefinitions()) {
+            progress(QStringLiteral("READING %1...").arg(def.label.toUpper()));
             const QString core = corePath(def);
             if (core.isEmpty())
                 continue;
@@ -1079,12 +1142,13 @@ QVariantMap RetroBackend::buildGameCache() const
         }
     }
 
+    progress(QStringLiteral("MATCHING PORT FILENAMES..."));
     appendPortsToCache(&systems, &gamesBySystem, localPortGames());
 
     cache[QStringLiteral("systems")] = systems;
     cache[QStringLiteral("games")] = gamesBySystem;
     saveGameCache(cache);
-    qInfo("[RetroBackend] cached %d game system(s)", int(systems.size()));
+    qInfo("[RetroBackend] cached %d game system(s) in %lld ms", int(systems.size()), elapsed.elapsed());
     return cache;
 }
 
@@ -1104,7 +1168,37 @@ QVariantList RetroBackend::cachedSystems() const
 QVariantList RetroBackend::cachedGamesForSystem(const QString &systemId) const
 {
     const QVariantMap gamesBySystem = ensureGameCache().value(QStringLiteral("games")).toMap();
-    return gamesBySystem.value(systemId).toList();
+    QVariantList games = gamesBySystem.value(systemId).toList();
+    if (systemId == QLatin1String(kPortsSystemId)) {
+        // Installing an engine must update its status immediately, without
+        // forcing a new hash/scan of the entire network ROM library.
+        const auto definitions = GamePortCatalog::load(m_appRoot);
+        for (QVariant &value : games) {
+            QVariantMap game = value.toMap();
+            for (const auto &port : definitions) {
+                if (port.id != game.value(QStringLiteral("portId")).toString())
+                    continue;
+                const QString engine = GamePortCatalog::findEngine(
+                    port, m_appRoot, m_dataRoot, configuredPortsPath());
+                const bool hasRom = !game.value(QStringLiteral("romPath")).toString().isEmpty();
+                QString status = game.value(QStringLiteral("status")).toString();
+                if (hasRom) {
+                    status = engine.isEmpty() ? QStringLiteral("ENGINE NEEDED")
+                                             : QStringLiteral("READY");
+                } else {
+                    status.remove(QStringLiteral("ENGINE + "));
+                    if (engine.isEmpty())
+                        status.prepend(QStringLiteral("ENGINE + "));
+                }
+                game.insert(QStringLiteral("enginePath"), engine);
+                game.insert(QStringLiteral("ready"), !engine.isEmpty() && hasRom);
+                game.insert(QStringLiteral("status"), status);
+                value = game;
+                break;
+            }
+        }
+    }
+    return games;
 }
 
 void RetroBackend::clearGameCache() const
@@ -1222,7 +1316,8 @@ void RetroBackend::mount_retronas(const QString &host,
     emit authStateChanged();
     return;
 #else
-    const QFileInfo helperInfo(QString::fromUtf8(kRetroMountHelper));
+    const QString helper = mountHelperPath();
+    const QFileInfo helperInfo(helper);
     if (!helperInfo.exists() || !helperInfo.isExecutable()) {
         emit mountFinished(false, QStringLiteral("RETRO MOUNT HELPER IS NOT INSTALLED"));
         return;
@@ -1234,8 +1329,6 @@ void RetroBackend::mount_retronas(const QString &host,
     const QString sudoPath = sudoInfo.exists() ? QStringLiteral("/usr/bin/sudo")
                                                : QStringLiteral("sudo");
     QStringList args{
-        QStringLiteral("-n"),
-        QString::fromUtf8(kRetroMountHelper),
         QStringLiteral("mount"),
         cleanHost,
         cleanShare,
@@ -1243,9 +1336,16 @@ void RetroBackend::mount_retronas(const QString &host,
         credPath.isEmpty() ? QStringLiteral("-") : credPath
     };
 
+    QString program = helper;
+    if (::geteuid() != 0) {
+        args.prepend(helper);
+        args.prepend(QStringLiteral("-n"));
+        program = sudoPath;
+    }
+
     QProcess process;
     process.setProcessChannelMode(QProcess::MergedChannels);
-    process.start(sudoPath, args);
+    process.start(program, args);
     if (!process.waitForStarted(2000)) {
         emit mountFinished(false, QStringLiteral("COULD NOT START RETRO MOUNT HELPER"));
         return;
@@ -1366,7 +1466,9 @@ QString RetroBackend::writeRetroarchConfig()
     out << "menu_show_start_screen = \"false\"\n";
     out << "savestate_directory = \"" << escapeRetroValue(QDir(retroRoot).absoluteFilePath("states")) << "\"\n";
     out << "savefile_directory = \"" << escapeRetroValue(QDir(retroRoot).absoluteFilePath("saves")) << "\"\n";
-    out << "system_directory = \"" << escapeRetroValue(QDir(retroRoot).absoluteFilePath("system")) << "\"\n";
+    const QString biosRoot = RuntimePlatform::handheldBuild()
+        ? QStringLiteral("/run/muos/storage/bios") : QDir(retroRoot).absoluteFilePath("system");
+    out << "system_directory = \"" << escapeRetroValue(biosRoot) << "\"\n";
     out << "assets_directory = \"" << escapeRetroValue(QDir(retroRoot).absoluteFilePath("assets")) << "\"\n";
 
     const QVariantMap controllerMapping = loadControllerMapping(m_dataRoot);
@@ -1439,6 +1541,11 @@ void RetroBackend::launch_game(const QString &systemId, const QString &path)
         return;
     }
 
+    launchLocalGame(systemId, path);
+}
+
+void RetroBackend::launchLocalGame(const QString &systemId, const QString &path, bool prepared)
+{
     const SystemDef *def = systemById(systemId);
     if (!def) {
         emit errorOccurred(QStringLiteral("UNKNOWN RETRO SYSTEM"));
@@ -1458,7 +1565,8 @@ void RetroBackend::launch_game(const QString &systemId, const QString &path)
     }
 
     const QString sysDir = systemDirectory(*def);
-    if (sysDir.isEmpty() || !pathIsInside(path, sysDir)) {
+    const bool cachedGame = prepared && pathIsInside(path, QDir(m_dataRoot).filePath("rom-cache/files"));
+    if (!cachedGame && (sysDir.isEmpty() || !pathIsInside(path, sysDir))) {
         emit errorOccurred(QStringLiteral("ROM PATH IS NOT IN THE SYSTEM FOLDER"));
         return;
     }
@@ -1469,6 +1577,11 @@ void RetroBackend::launch_game(const QString &systemId, const QString &path)
         return;
     }
 
+    if (!prepared && setting(QStringLiteral("local_path")).isEmpty()
+        && pathIsInside(path, mountPoint())) {
+        prepareLibraryGame(systemId, path);
+        return;
+    }
     stop_game();
 
     const QString cfgPath = writeRetroarchConfig();
@@ -1498,6 +1611,16 @@ void RetroBackend::launch_game(const QString &systemId, const QString &path)
     connect(m_process,
             QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, &RetroBackend::onProcessFinished);
+    connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart || !m_process)
+            return;
+        m_process->deleteLater();
+        m_process = nullptr;
+        restoreHeadlessDisplay();
+        emit runningChanged(false);
+        emit gameFinished();
+        emit errorOccurred(QStringLiteral("COULD NOT START GAME"));
+    });
 
     QStringList args{
         QStringLiteral("--config"), cfgPath,
@@ -1505,6 +1628,13 @@ void RetroBackend::launch_game(const QString &systemId, const QString &path)
         QStringLiteral("-L"), core,
         gameInfo.canonicalFilePath()
     };
+    if (RuntimePlatform::handheldBuild()) {
+        args = {QStringLiteral("--config"),
+                QStringLiteral("/opt/muos/share/emulator/retroarch/retroarch.default.cfg"),
+                QStringLiteral("--appendconfig"), cfgPath + QStringLiteral("|/opt/muos/device/control/retroarch.device.cfg"),
+                QStringLiteral("--verbose"), QStringLiteral("-L"), core,
+                gameInfo.canonicalFilePath()};
+    }
 
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("APP_ROOT"), m_appRoot);
@@ -1532,7 +1662,113 @@ void RetroBackend::launch_port(const QString &portId, const QString &romPath)
     launchLocalPort(portId, romPath);
 }
 
-void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath)
+RomCache::Progress RetroBackend::preparationProgress(const std::shared_ptr<std::atomic_bool> &cancelled)
+{
+    auto timer = std::make_shared<QElapsedTimer>();
+    auto last = std::make_shared<qint64>(-100);
+    timer->start();
+    return [this, cancelled, timer, last](qint64 received, qint64 total) {
+        const qint64 elapsed = timer->elapsed();
+        if (cancelled->load() || (received != total && elapsed - *last < 100)) return;
+        *last = elapsed;
+        const double speed = received * 1000.0 / std::max(qint64(1), elapsed);
+        QMetaObject::invokeMethod(this, [this, cancelled, received, total, speed]() {
+            if (!cancelled->load()) emit downloadProgress(received, total, speed);
+        }, Qt::QueuedConnection);
+    };
+}
+
+void RetroBackend::prepareLibraryGame(const QString &systemId, const QString &path)
+{
+    if (m_portPreparationWatcher) {
+        emit errorOccurred(QStringLiteral("THE PREVIOUS DOWNLOAD IS STILL CLOSING"));
+        return;
+    }
+    stop_game();
+    const QString sourceRoot = gamesRoot();
+    const QString sourceIdentity = setting(QStringLiteral("retronas_host")) + QLatin1Char('/')
+        + setting(QStringLiteral("retronas_share")) + QLatin1Char('/') + setting(QStringLiteral("retronas_path"));
+    const QString dataRoot = m_dataRoot;
+    const qint64 limit = RomCache::configuredLimit(setting(QStringLiteral("rom_cache_limit")));
+    auto cancelled = std::make_shared<std::atomic_bool>(false);
+    m_portPreparationCancelled = cancelled;
+    auto *watcher = new QFutureWatcher<QVariantMap>(this);
+    m_portPreparationWatcher = watcher;
+    const auto progress = preparationProgress(cancelled);
+    connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher, cancelled, systemId]() {
+        const auto result = watcher->result();
+        m_portPreparationWatcher = nullptr;
+        watcher->deleteLater();
+        emit runningChanged(false);
+        if (cancelled->load()) return;
+        if (!result.value("ok").toBool()) {
+            emit errorOccurred(result.value("error").toString());
+            return;
+        }
+        launchLocalGame(systemId, result.value("path").toString(), true);
+    });
+    emit runningChanged(true);
+    emit gamePreparing(cleanGameTitle(QFileInfo(path).fileName()));
+    emit downloadProgress(0, 0, 0);
+    watcher->setFuture(QtConcurrent::run([=]() {
+        RomCache cache(dataRoot, limit);
+        QString staged, error;
+        const bool ok = cache.stageLibraryGame(sourceRoot, path, &staged, &error,
+            [cancelled]() { return cancelled->load(); }, progress, sourceIdentity);
+        return QVariantMap{{"ok", ok}, {"path", staged},
+                           {"error", error.isEmpty() ? QStringLiteral("ROM DOWNLOAD FAILED") : error}};
+    }));
+}
+
+void RetroBackend::preparePort(const QString &portId, const QString &engine, const QString &romPath)
+{
+    if (m_portPreparationWatcher) {
+        emit errorOccurred(QStringLiteral("THE PREVIOUS PORT PREPARATION IS STILL CLOSING"));
+        return;
+    }
+    stop_game();
+    GamePortDefinition port;
+    for (const auto &candidate : GamePortCatalog::load(m_appRoot))
+        if (candidate.id == portId) { port = candidate; break; }
+    const QString sourceRoot = gamesRoot();
+    const QString sourceIdentity = setting(QStringLiteral("retronas_host")) + QLatin1Char('/')
+        + setting(QStringLiteral("retronas_share")) + QLatin1Char('/') + setting(QStringLiteral("retronas_path"));
+    const bool cacheDisc = port.romAccess == QLatin1String("direct") && pathIsInside(romPath, mountPoint());
+    const QString dataRoot = m_dataRoot;
+    const qint64 limit = RomCache::configuredLimit(setting(QStringLiteral("rom_cache_limit")));
+    auto cancelled = std::make_shared<std::atomic_bool>(false);
+    m_portPreparationCancelled = cancelled;
+    auto *watcher = new QFutureWatcher<QVariantMap>(this);
+    m_portPreparationWatcher = watcher;
+    connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher, cancelled, portId]() {
+        const QVariantMap result = watcher->result();
+        m_portPreparationWatcher = nullptr;
+        watcher->deleteLater();
+        emit runningChanged(false);
+        if (cancelled->load()) return;
+        if (!result.value(QStringLiteral("ok")).toBool()) {
+            emit errorOccurred(result.value(QStringLiteral("error")).toString());
+            return;
+        }
+        launchLocalPort(portId, result.value(QStringLiteral("path")).toString(), true);
+    });
+    const auto progress = preparationProgress(cancelled);
+    emit runningChanged(true);
+    emit gamePreparing(port.title);
+    emit downloadProgress(0, QFileInfo(romPath).size(), 0);
+    watcher->setFuture(QtConcurrent::run([port, engine, romPath, dataRoot, cancelled, progress, limit, sourceRoot, cacheDisc, sourceIdentity]() {
+        QString staged, error, source = romPath;
+        if (cacheDisc && !RomCache(dataRoot, limit).stageLibraryGame(sourceRoot, romPath, &source, &error,
+                [cancelled]() { return cancelled->load(); }, progress, sourceIdentity))
+            return QVariantMap{{"ok", false}, {"error", error}};
+        const bool ok = GamePortCatalog::stageRom(port, source, dataRoot, &staged, &error, engine,
+                                                  [cancelled]() { return cancelled->load(); }, progress, limit);
+        return QVariantMap{{QStringLiteral("ok"), ok}, {QStringLiteral("path"), staged},
+                           {QStringLiteral("error"), error.isEmpty() ? QStringLiteral("PORT ROM PREPARATION FAILED") : error}};
+    }));
+}
+
+void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath, bool prepared)
 {
     GamePortDefinition port;
     bool found = false;
@@ -1558,7 +1794,7 @@ void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath
     const bool headlessMode = detectHeadlessMode();
     QString launchProgram = engine;
     const bool useWaylandCompositor = port.id == QLatin1String("dusklight")
-        && headlessMode;
+        && headlessMode && !RuntimePlatform::handheldBuild();
     if (romPath.trimmed().isEmpty()) {
         emit errorOccurred(QStringLiteral("SUPPORTED ORIGINAL ROM NOT FOUND. REFRESH THE GAME LIST AFTER ADDING IT"));
         return;
@@ -1574,10 +1810,16 @@ void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath
     }
 
     const QString userRoot = GamePortCatalog::portUserRoot(m_dataRoot, port);
-    const bool allowedRom = pathIsInside(romPath, gamesRoot())
+    const bool allowedRom = (prepared && pathIsInside(romPath, QDir(m_dataRoot).filePath("rom-cache/files")))
+        || pathIsInside(romPath, gamesRoot())
         || pathIsInside(romPath, userRoot);
     if (!allowedRom) {
         emit errorOccurred(QStringLiteral("PORT ROM PATH IS OUTSIDE THE GAME LIBRARY"));
+        return;
+    }
+
+    if (!prepared) {
+        preparePort(portId, engine, romPath);
         return;
     }
 
@@ -1591,9 +1833,9 @@ void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath
         }
     }
 
-    QString stagedRom;
+    QString stagedRom = romPath;
     QString stageError;
-    if (!GamePortCatalog::stageRom(
+    if (!prepared && !GamePortCatalog::stageRom(
             port, romPath, m_dataRoot, &stagedRom, &stageError, engine)) {
         emit errorOccurred(stageError.isEmpty()
                                ? QStringLiteral("PORT ROM VALIDATION FAILED")
@@ -1604,12 +1846,36 @@ void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath
     stop_game();
 
     QDir().mkpath(userRoot);
+    QStringList preparationArchives;
+    if (RuntimePlatform::handheldBuild()) {
+        if (port.id == QLatin1String("starship"))
+            preparationArchives = {QStringLiteral("sf64.o2r")};
+        else if (port.id == QLatin1String("spaghettikart"))
+            preparationArchives = {QStringLiteral("mk64.o2r")};
+        else if (port.id == QLatin1String("2ship2harkinian"))
+            preparationArchives = {QStringLiteral("mm.o2r"), QStringLiteral("mm.otr")};
+        for (QString &path : preparationArchives)
+            path = QDir(userRoot).absoluteFilePath(path);
+    }
+    const auto archivesReady = [preparationArchives]() {
+        return std::any_of(preparationArchives.begin(), preparationArchives.end(),
+                           [](const QString &path) { return QFileInfo(path).size() > 0; });
+    };
+    const bool needsPreparation = !preparationArchives.isEmpty() && !archivesReady();
     m_currentTitle = port.title;
     m_currentPortId = port.id;
     m_gamePortOutput.clear();
     m_processLogName = QStringLiteral("game-port");
     m_processFailureMessage = QStringLiteral("GAME PORT CLOSED WITH AN ERROR");
     m_process = new QProcess(this);
+#ifdef Q_OS_LINUX
+    // Keep ROM extraction helpers in the port's own group so Home stops the
+    // complete launch, including a helper still generating local game assets.
+    m_process->setChildProcessModifier([]() {
+        ::setpgid(0, 0);
+        ::prctl(PR_SET_PDEATHSIG, SIGTERM);
+    });
+#endif
     m_process->setWorkingDirectory(QFileInfo(engine).absolutePath());
     m_process->setProcessChannelMode(QProcess::MergedChannels);
     connect(m_process, &QProcess::readyRead, this, [this]() {
@@ -1618,13 +1884,41 @@ void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath
         if (!out.isEmpty())
             qWarning("[%s] %s", qPrintable(m_processLogName), out.trimmed().constData());
     });
-    connect(m_process, &QProcess::started, this, [this]() {
+    connect(m_process, &QProcess::started, this, [this, needsPreparation, archivesReady]() {
         emit runningChanged(true);
-        emit gameStarted(m_currentTitle);
+        if (!needsPreparation) {
+            emit gameStarted(m_currentTitle);
+            return;
+        }
+        emit gamePreparing(m_currentTitle);
+        auto *timer = new QTimer(m_process);
+        timer->setInterval(100);
+        connect(timer, &QTimer::timeout, m_process, [this, timer, archivesReady]() {
+            if (!m_process || m_process->state() != QProcess::Running) {
+                timer->stop();
+                return;
+            }
+            if (archivesReady()) {
+                timer->stop();
+                prepareHeadlessLaunch();
+                emit gameStarted(m_currentTitle);
+            }
+        });
+        timer->start();
     });
     connect(m_process,
             QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, &RetroBackend::onProcessFinished);
+    connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart || !m_process)
+            return;
+        m_process->deleteLater();
+        m_process = nullptr;
+        restoreHeadlessDisplay();
+        emit runningChanged(false);
+        emit gameFinished();
+        emit errorOccurred(QStringLiteral("COULD NOT START GAME"));
+    });
 
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("APP_ROOT"), m_appRoot);
@@ -1673,7 +1967,10 @@ void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath
         env.remove(QStringLiteral("WAYLAND_DISPLAY"));
         if (useWaylandCompositor)
             env.insert(QStringLiteral("SDL_VIDEODRIVER"), QStringLiteral("wayland"));
-        prepareHeadlessLaunch();
+        if (needsPreparation)
+            m_framebufferSession.begin(false);
+        else
+            prepareHeadlessLaunch();
     } else {
         env.remove(QStringLiteral("WAYLAND_DISPLAY"));
     }
@@ -1692,15 +1989,32 @@ void RetroBackend::launchLocalPort(const QString &portId, const QString &romPath
 
 void RetroBackend::stop_game()
 {
+    if (m_portPreparationWatcher && m_portPreparationCancelled
+            && !m_portPreparationCancelled->exchange(true)) {
+        emit runningChanged(false);
+        emit gameFinished();
+    }
     if (!m_process)
         return;
 
     if (m_process->state() != QProcess::NotRunning) {
+#ifdef Q_OS_LINUX
+        const pid_t portGroup = m_currentPortId.isEmpty()
+            ? 0 : static_cast<pid_t>(m_process->processId());
+        if (portGroup > 0)
+            ::kill(-portGroup, SIGTERM);
+#endif
         m_process->terminate();
         if (!m_process->waitForFinished(2500)) {
-            m_process->kill();
-            m_process->waitForFinished(1000);
+            if (m_process) {
+                m_process->kill();
+                m_process->waitForFinished(1000);
+            }
         }
+#ifdef Q_OS_LINUX
+        if (portGroup > 0)
+            ::kill(-portGroup, SIGKILL);
+#endif
     }
 }
 
@@ -1724,6 +2038,12 @@ void RetroBackend::load_core_install_status_options()
 
 void RetroBackend::install_game_cores()
 {
+    if (RuntimePlatform::handheldBuild()) {
+        m_coreInstallStatus = QDir(QStringLiteral("/opt/muos/share/core")).exists()
+            ? QStringLiteral("ALREADY INSTALLED") : QStringLiteral("MISSING");
+        emitCoreInstallStatus();
+        return;
+    }
 #ifndef Q_OS_LINUX
     m_coreInstallStatus = QStringLiteral("PI ONLY");
     emitCoreInstallStatus();
@@ -1971,6 +2291,11 @@ int RetroBackend::findQtDrmFd() const
 
 void RetroBackend::prepareHeadlessLaunch()
 {
+    if (RuntimePlatform::handheldBuild()
+            && RuntimePlatform::framebufferVideo(QProcessEnvironment::systemEnvironment())) {
+        m_framebufferSession.begin();
+        return;
+    }
 #ifdef Q_OS_LINUX
     if (m_previousVt > 0)
         return;
@@ -1993,6 +2318,10 @@ void RetroBackend::prepareHeadlessLaunch()
 
 void RetroBackend::restoreHeadlessDisplay()
 {
+    if (m_framebufferSession.active()) {
+        m_framebufferSession.restore();
+        return;
+    }
 #ifdef Q_OS_LINUX
     if (m_qtDrmFd >= 0) {
         if (m_qtDrmMasterDropped && ::ioctl(m_qtDrmFd, DRM_IOCTL_SET_MASTER, 0) < 0)

@@ -6,102 +6,84 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
+concurrency:
+  group: tater-release
+  cancel-in-progress: false
+
 jobs:
+  prepare:
+    name: Validate release and select targets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      pi_matrix: ${{ steps.plan.outputs.pi_matrix }}
+      handheld_matrix: ${{ steps.plan.outputs.handheld_matrix }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Validate tag and release packaging
+        id: plan
+        run: |
+          test "$GITHUB_REF_TYPE" = tag || { echo 'Select a version tag when running this workflow manually.' >&2; exit 1; }
+          python3 tests/ReleaseArtifactsTest.py
+          python3 tests/ReleaseInventoryTest.py
+          python3 tests/MuosProfilesTest.py
+          python3 scripts/release-artifacts.py plan --output release-config
+      - name: Create the draft release for verified build uploads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-inventory.py draft
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: release-config
+          path: release-config/*
+          if-no-files-found: error
+
   # ──────────────────────────────────────────────────────────────────────────────
   # Linux arm64 app tarball — targets Raspberry Pi OS Trixie (Debian 13).
   # ──────────────────────────────────────────────────────────────────────────────
   build-linux-arm64:
     name: Linux arm64
+    needs: prepare
     runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
 
+      - name: Download release configuration
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: release-config
+          path: release-config
+      - name: Embed release version
+        run: cp release-config/update-manifest.json update-manifest.json
+
       - name: Validate generated helpers
         run: bash scripts/check-generated-helpers.sh
 
-      - name: Install build dependencies
+      - name: Build the tested Debian 13 application SDK
+        run: docker build --platform linux/arm64 -t tater-tube-release-builder:debian13 -f packaging/rg40xxh/Dockerfile.release packaging/rg40xxh
+
+      - name: Build, test and install the Pi application
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential \
-            bsdextrautils \
-            cmake \
-            qt6-base-dev \
-            qt6-declarative-dev \
-            libqt6svg6 \
-            qt6-svg-dev \
-            qml6-module-qtquick \
-            qml6-module-qtquick-controls \
-            qml6-module-qtquick-window \
-            libdrm-dev \
-            libglew-dev \
-            libopengl-dev \
-            libssl-dev \
-            libsdl2-dev \
-            libsdl2-net-dev \
-            git \
-            ninja-build \
-            libusb-dev \
-            libusb-1.0-0-dev \
-            libpng-dev \
-            libzip-dev \
-            zipcmp \
-            zipmerge \
-            ziptool \
-            nlohmann-json3-dev \
-            libtinyxml2-dev \
-            libspdlog-dev \
-            libogg-dev \
-            libopus-dev \
-            libopusfile-dev \
-            libvorbis-dev \
-            lsb-release \
-            libevdev-dev \
-            libavcodec-dev \
-            libavutil-dev \
-            libcurl4-openssl-dev \
-            libexpat1-dev \
-            libavahi-client-dev \
-            libasound2-dev \
-            libdbus-1-dev \
-            libdecor-0-dev \
-            libfreetype6-dev \
-            libglu1-mesa-dev \
-            libgtk-3-dev \
-            libncurses5-dev \
-            libpipewire-0.3-dev \
-            libpulse-dev \
-            libudev-dev \
-            libunwind-dev \
-            libvulkan-dev \
-            libwayland-dev \
-            libx11-xcb-dev \
-            libxcursor-dev \
-            libxi-dev \
-            libxinerama-dev \
-            libxkbcommon-dev \
-            libxrandr-dev \
-            libxss-dev \
-            python3-markupsafe \
-            wayland-protocols \
-            zlib1g-dev
-
-      - name: Install Rust toolchain for ARM64 disc support
-        uses: dtolnay/rust-toolchain@1.85.0
-
-      - name: Configure
-        run: |
-          cmake -B build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="${GITHUB_WORKSPACE}/install/usr/local"
-
-      - name: Build
-        run: cmake --build build --parallel
-
-      - name: Install
-        run: cmake --install build
+          docker run --rm --init --platform linux/arm64 --network none \
+            --env QT_QPA_PLATFORM=offscreen --env QT_QUICK_BACKEND=software --env QSG_RENDER_LOOP=basic \
+            --env "OUTPUT_UID=$(id -u)" --env "OUTPUT_GID=$(id -g)" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/src" \
+            --workdir /src --entrypoint bash tater-tube-release-builder:debian13 -lc '
+              set -euo pipefail
+              cmake -S /src -B /src/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/src/install/usr/local
+              cmake --build /src/build --parallel 2
+              ctest --test-dir /src/build --output-on-failure --no-tests=error
+              cmake --install /src/build
+              chown -R "$OUTPUT_UID:$OUTPUT_GID" /src/build /src/install
+            '
 
       - name: Fetch pinned ARM64 runtime bundle
         run: ./scripts/fetch-pi-runtime-bundle.sh "${GITHUB_WORKSPACE}/install/usr/local/share/240mp/vendor"
@@ -111,11 +93,17 @@ jobs:
           cd "${GITHUB_WORKSPACE}/install"
           tar -czf "${GITHUB_WORKSPACE}/Tater-Tube-${{ github.ref_name }}-linux-arm64.tar.gz" .
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4.6.2
+      - name: Stage the app in the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app-artifacts
+          mv Tater-Tube-*-linux-arm64.tar.gz app-artifacts/
+          python3 scripts/release-inventory.py stage --input app-artifacts --group tarball-linux-arm64 --output inventory
+      - uses: actions/upload-artifact@v4.6.2
         with:
-          name: tarball-linux-arm64
-          path: "Tater-Tube-*-linux-arm64.tar.gz"
+          name: inventory-tarball-linux-arm64
+          path: inventory/inventory.json
           if-no-files-found: error
 
   # ──────────────────────────────────────────────────────────────────────────────
@@ -123,19 +111,27 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────────
   build-pi-image:
     name: Raspberry Pi image (${{ matrix.image_profile }})
+    needs: prepare
     runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
     timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
-        image_profile:
-          - crt-ntsc
-          - crt-pal
-          - pi5-hdmi-auto
+        image_profile: ${{ fromJSON(needs.prepare.outputs.pi_matrix) }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
+
+      - name: Download release configuration
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: release-config
+          path: release-config
+      - name: Embed release version
+        run: cp release-config/update-manifest.json update-manifest.json
 
       - name: Validate generated helpers
         run: bash scripts/check-generated-helpers.sh
@@ -153,124 +149,129 @@ jobs:
           PI_RUNTIME_BUNDLE_DIR: ${{ github.workspace }}/out/pi-runtime
         run: ./scripts/build-pi-image.sh
 
-      - name: Prepare image artifacts
+      - name: Prepare image artifacts within GitHub asset limits
         run: |
-          set -euo pipefail
-          mkdir -p pi-image-artifacts
-          cp .cache/pi-gen-arm64/deploy/image_*.img.xz pi-image-artifacts/
-          cp .cache/pi-gen-arm64/deploy/*.info pi-image-artifacts/ || true
-          (
-            cd pi-image-artifacts
-            sha256sum image_*.img.xz > SHA256SUMS.txt
-            ls -lh
-          )
+          python3 scripts/release-artifacts.py pi-image \
+            --input .cache/pi-gen-arm64/deploy --target '${{ matrix.image_profile }}' \
+            --output pi-image-artifacts
 
-      - name: Upload image artifact
-        uses: actions/upload-artifact@v4.6.2
+      - name: Stage the image in the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_PROFILE: ${{ matrix.image_profile }}
+        run: python3 scripts/release-inventory.py stage --input pi-image-artifacts --group "pi-image-$IMAGE_PROFILE" --output inventory
+      - uses: actions/upload-artifact@v4.6.2
         with:
-          name: pi-image-${{ matrix.image_profile }}
-          path: pi-image-artifacts/*
+          name: inventory-pi-image-${{ matrix.image_profile }}
+          path: inventory/inventory.json
+          if-no-files-found: error
+
+  build-handheld-runtimes:
+    name: Shared handheld feature runtimes
+    needs: prepare
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    outputs:
+      sha256: ${{ steps.bundle.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Free space for native builds
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache
+          docker system prune --all --force
+      - name: Build pinned portable feature runtimes once
+        run: bash scripts/build-muos-image.sh --device rg40xxh --runtimes-only
+      - name: Archive with executable permissions intact
+        id: bundle
+        run: |
+          tar -czf out/muos/shared-feature-runtimes.tar.gz -C out/muos/features/runtime .
+          value=$(sha256sum out/muos/shared-feature-runtimes.tar.gz | cut -d ' ' -f 1)
+          echo "sha256=$value" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: shared-handheld-runtimes
+          path: out/muos/shared-feature-runtimes.tar.gz
           if-no-files-found: error
           compression-level: 0
 
-  # ──────────────────────────────────────────────────────────────────────────────
-  # Publish GitHub Release
-  # ──────────────────────────────────────────────────────────────────────────────
+  build-handheld:
+    name: Handheld (${{ matrix.device.name }})
+    needs: [prepare, build-handheld-runtimes]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(needs.prepare.outputs.handheld_matrix) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: release-config
+          path: release-config
+      - name: Embed release version
+        run: cp release-config/update-manifest.json update-manifest.json
+      - name: Free space for native runtimes and image files
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache
+          docker system prune --all --force
+          df -h .
+      - name: Test handheld integration
+        run: |
+          bash scripts/check-generated-helpers.sh
+          python3 -m unittest discover -s tests -p 'Muos*Test.py'
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: shared-handheld-runtimes
+          path: out/muos/shared
+      - name: Verify shared native runtimes
+        env:
+          RUNTIME_SHA256: ${{ needs.build-handheld-runtimes.outputs.sha256 }}
+        run: |
+          printf '%s  %s\n' "$RUNTIME_SHA256" out/muos/shared/shared-feature-runtimes.tar.gz | sha256sum -c -
+          mkdir -p out/muos/shared/features
+          tar -xzf out/muos/shared/shared-feature-runtimes.tar.gz -C out/muos/shared/features
+      - name: Build device image and matching OTA from pinned sources
+        env:
+          MUOS_RELEASE_TAG: ${{ github.ref_name }}
+          BUILD_SCRIPT: ${{ matrix.device.build_script }}
+          DEVICE_ID: ${{ matrix.device.id }}
+          MUOS_FEATURES_DIR: ${{ github.workspace }}/out/muos/shared/features
+        run: bash "$BUILD_SCRIPT" --device "$DEVICE_ID"
+      - name: Collect image and OTA artifacts
+        env:
+          DEVICE_ID: ${{ matrix.device.id }}
+        run: python3 scripts/release-artifacts.py handheld --target "$DEVICE_ID" --output handheld-artifacts
+      - name: Stage device artifacts in the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEVICE_ID: ${{ matrix.device.id }}
+        run: python3 scripts/release-inventory.py stage --input handheld-artifacts --group "handheld-$DEVICE_ID" --output inventory
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: inventory-handheld-${{ matrix.device.id }}
+          path: inventory/inventory.json
+          if-no-files-found: error
+
   release:
-    name: Publish Release
-    needs: [build-linux-arm64, build-pi-image]
+    name: Publish images and OTA feeds
+    needs: [prepare, build-linux-arm64, build-pi-image, build-handheld]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v4.2.2
         with:
           fetch-depth: 0
-
-      - name: Download artifacts
-        uses: actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@v4.3.0
         with:
-          path: artifacts
-
-      - name: Generate release notes
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-
-          previous_tag="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
-          app_assets=(artifacts/tarball-linux-arm64/Tater-Tube-*-linux-arm64.tar.gz)
-          image_assets=(artifacts/pi-image-*/image_*.img.xz)
-          release_highlights="$(python3 -c 'import json, pathlib; manifest=json.loads(pathlib.Path("update-manifest.json").read_text()); print("\n".join("- " + str(note).strip() for note in manifest.get("notes", []) if str(note).strip()))')"
-
-          app_asset_name="$(basename "${app_assets[0]}")"
-          download_base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
-
-          if [ "${#image_assets[@]}" -eq 0 ]; then
-            echo "No Raspberry Pi image assets found." >&2
-            exit 1
-          fi
-
-          : > SHA256SUMS.txt
-          for image_asset in "${image_assets[@]}"; do
-            sha256sum "$image_asset" | awk -v name="$(basename "$image_asset")" '{ print $1 "  " name }' >> SHA256SUMS.txt
-          done
-
-          {
-            if [ -n "$release_highlights" ]; then
-              echo "### Highlights"
-              echo
-              printf '%s\n' "$release_highlights"
-              echo
-            fi
-            echo "### Downloads"
-            echo
-            echo "| Platform | File |"
-            echo "|---|---|"
-            for image_asset in "${image_assets[@]}"; do
-              image_asset_name="$(basename "$image_asset")"
-              image_label="Ready-to-flash Raspberry Pi OS image"
-              case "$image_asset_name" in
-                *crt-ntsc*) image_label="Ready-to-flash Raspberry Pi OS image (NTSC composite)" ;;
-                *crt-pal*) image_label="Ready-to-flash Raspberry Pi OS image (PAL composite)" ;;
-                *pi5-hdmi-auto*) image_label="Ready-to-flash Raspberry Pi OS image (Pi 5 HDMI auto)" ;;
-              esac
-              echo "| ${image_label} | [\`${image_asset_name}\`](${download_base}/${image_asset_name}) |"
-            done
-            echo "| Image checksums | [\`SHA256SUMS.txt\`](${download_base}/SHA256SUMS.txt) |"
-            echo "| Raspberry Pi OS Trixie app update (arm64) | [\`${app_asset_name}\`](${download_base}/${app_asset_name}) |"
-            echo "| Installer | [\`install.sh\`](${download_base}/install.sh) |"
-            echo
-            if [ -n "$previous_tag" ]; then
-              echo "### Changes since ${previous_tag}"
-              echo
-              git log --pretty=format:'- %s (`%h`)' "${previous_tag}..${GITHUB_REF_NAME}"
-              echo
-            else
-              echo "### Changes"
-              echo
-              git log --pretty=format:'- %s (`%h`)' "${GITHUB_REF_NAME}"
-              echo
-            fi
-            echo
-            echo "### Install Instructions"
-            echo
-            echo "- Ready-to-flash image: download the NTSC composite, PAL composite, or Pi 5 HDMI auto image asset, flash it with Raspberry Pi Imager or Balena Etcher, then boot the Pi."
-            echo "- Raspberry Pi OS Trixie app update: [Instructions](INSTALL.md#update-an-existing-tater-tube-image)"
-          } > release-notes.md
-
-      - name: Publish
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: "Tater Tube ${{ github.ref_name }}"
-          draft: false
-          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}
-          files: |
-            artifacts/tarball-linux-arm64/*.tar.gz
-            artifacts/pi-image-*/*.img.xz
-            artifacts/pi-image-*/*.info
-            SHA256SUMS.txt
-            scripts/install.sh
-          body_path: release-notes.md
+          pattern: inventory-*
+          path: inventories
+      - name: Verify every configured target without downloading all SD images
+        run: python3 scripts/release-inventory.py collect --input inventories --output publish
+      - name: Publish complete release and advance stable OTA feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-inventory.py publish --input publish

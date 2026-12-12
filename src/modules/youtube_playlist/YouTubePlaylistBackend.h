@@ -15,6 +15,7 @@ class YouTubePlaylistBackend : public QObject {
 public:
     explicit YouTubePlaylistBackend(const QString &appRoot, const QString &dataRoot,
                                     QObject *parent = nullptr);
+    ~YouTubePlaylistBackend() override;
 
     Q_INVOKABLE QString get_auth_state();
     Q_INVOKABLE QString get_saved_playlist_input() const;
@@ -29,6 +30,7 @@ public:
                                           const QString &quality);
     Q_INVOKABLE void cancel_video_stream_resolve();
     Q_INVOKABLE void load_playlist(const QString &input);
+    Q_INVOKABLE void cancel_playlist_load();
     Q_INVOKABLE void refresh_playlist_cache();
     Q_INVOKABLE void refresh_playlist(const QString &input);
     Q_INVOKABLE void load_playlist_remove_options();
@@ -62,11 +64,14 @@ private:
     void clearPlaylistCache() const;
     void clearPlaylistCache(const QString &playlistUrl) const;
     void fetchPlaylist(const QString &input, bool forceRefresh);
+    void startPlaylistFetch(const QString &playlistUrl, bool htmlFallback,
+                            const QString &previousError = QString());
     QVariantMap inspectPlaylist(const QString &playlistUrl, int limit, QString *errorOut) const;
     QString directStreamFormatForQuality(const QString &quality) const;
 
     QString m_appRoot;
     QString m_dataRoot;
     QProcess *m_streamResolver = nullptr;
+    QProcess *m_playlistLoader = nullptr;
     QString m_streamResolveRequestId;
 };

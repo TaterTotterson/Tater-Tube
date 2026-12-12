@@ -1,0 +1,4 @@
+FROM tater-tube-rg40xxh-release-builder:debian13
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pil pigz aria2 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /work

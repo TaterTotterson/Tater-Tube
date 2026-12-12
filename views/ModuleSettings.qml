@@ -233,8 +233,8 @@ FocusScope {
         subtitle: moduleName
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125 //60
-        anchors.leftMargin: root.sw * 0.125 //80
+        anchors.topMargin: root.headerTop //60
+        anchors.leftMargin: root.headerLeft //80
     }
 
     ListView {
@@ -242,10 +242,10 @@ FocusScope {
         model: schemaItems
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25 //120
-        anchors.leftMargin: root.sw * 0.115625 //74
-        width: root.sw * 0.76875 //492
-        height: root.sh * 0.525 //252
+        anchors.topMargin: root.contentTop //120
+        anchors.leftMargin: root.contentLeft //74
+        width: root.contentWidth //492
+        height: root.contentHeight //252
         clip: true
         focus: true
 
@@ -298,7 +298,7 @@ FocusScope {
 
         delegate: Item {
             width: settingsList.width
-            height: root.sh * 0.0583333 //28
+            height: root.menuRowHeight //28
 
             Rectangle {
                 anchors.fill: parent
@@ -316,7 +316,7 @@ FocusScope {
                     leftPadding: root.sw * 0.009375 //6
                     rightPadding: root.sw * 0.009375 //6
                     bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
 
                 // Right-side value/arrow
@@ -335,7 +335,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         topPadding: root.sh * 0.0041667 //2
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.sh * 0.0375 //18
+                        font.pixelSize: root.uiFont(0.0375) //18
                     }
 
                     // Current value text (cycled types + directory_browser) with marquee scroll
@@ -358,7 +358,7 @@ FocusScope {
                             leftPadding: root.sw * 0.009375 //6
                             rightPadding: root.sw * 0.009375 //6
                             bottomPadding: root.sh * 0.00625 //3
-                            font.pixelSize: root.sh * 0.05 //24
+                            font.pixelSize: root.uiFont(0.05) //24
                         }
 
                         SequentialAnimation {
@@ -386,7 +386,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         topPadding: root.sh * 0.0041667 //2
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.sh * 0.0375 //18
+                        font.pixelSize: root.uiFont(0.0375) //18
                     }
                 }
             }
@@ -401,9 +401,9 @@ FocusScope {
         font.family: root.globalFont
         anchors.bottom: parent.bottom
         anchors.left: parent.left
-        anchors.bottomMargin: root.sh * 0.1041667 //50
-        anchors.leftMargin: root.sw * 0.125 //80
-        font.pixelSize: root.sh * 0.0333333 //16
+        anchors.bottomMargin: root.footerBottom //50
+        anchors.leftMargin: root.headerLeft //80
+        font.pixelSize: root.uiFont(0.0333333) //16
     }
 
     Text {
@@ -417,7 +417,7 @@ FocusScope {
         anchors.bottomMargin: root.sh * 0.01875
         width: root.sw * 0.75
         elide: Text.ElideRight
-        font.pixelSize: root.sh * 0.0333333
+        font.pixelSize: root.uiFont(0.0333333)
     }
 
     Timer {
@@ -461,8 +461,8 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: root.sw * 0.115625
-            anchors.rightMargin: root.sw * 0.115625
+            anchors.leftMargin: root.contentLeft
+            anchors.rightMargin: root.contentLeft
             spacing: root.sh * 0.025
 
             Text {
@@ -470,7 +470,7 @@ FocusScope {
                 color: root.secondaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.0333333
+                font.pixelSize: root.uiFont(0.0333333)
             }
 
             Rectangle {
@@ -488,7 +488,7 @@ FocusScope {
                     selectedTextColor: root.surfaceColor
                     selectionColor: root.tertiaryColor
                     font.family: root.globalFont
-                    font.pixelSize: root.sh * 0.05
+                    font.pixelSize: root.uiFont(0.05)
                     clip: true
 
                     function openInputKeyboard() {
@@ -515,7 +515,7 @@ FocusScope {
                 text: "A:KEYBOARD  DONE:SAVE  " + root.hints.back + ":CANCEL"
                 color: root.tertiaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.0333333
+                font.pixelSize: root.uiFont(0.0333333)
             }
         }
     }

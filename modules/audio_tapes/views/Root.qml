@@ -676,8 +676,8 @@ FocusScope {
         title: "TAPE DECK"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Text {
@@ -690,7 +690,7 @@ FocusScope {
         horizontalAlignment: Text.AlignHCenter
         width: root.sw * 0.78
         wrapMode: Text.WordWrap
-        font.pixelSize: root.sh * 0.045
+        font.pixelSize: root.uiFont(0.045)
     }
 
     ListView {
@@ -699,10 +699,10 @@ FocusScope {
         model: tapeRoot.libraries
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
 
@@ -727,7 +727,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -752,7 +752,7 @@ FocusScope {
             color: root.accentColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.045
+            font.pixelSize: root.uiFont(0.045)
         }
 
         delegate: Item {
@@ -777,7 +777,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.041
+                font.pixelSize: root.uiFont(0.041)
             }
 
             Text {
@@ -791,7 +791,7 @@ FocusScope {
                 anchors.leftMargin: root.sw * 0.012
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
-                font.pixelSize: root.sh * 0.031
+                font.pixelSize: root.uiFont(0.031)
             }
         }
     }
@@ -817,7 +817,7 @@ FocusScope {
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
             elide: Text.ElideRight
-            font.pixelSize: root.sh * 0.045
+            font.pixelSize: root.uiFont(0.045)
         }
 
         delegate: Item {
@@ -842,7 +842,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.041
+                font.pixelSize: root.uiFont(0.041)
             }
 
             Text {
@@ -851,7 +851,7 @@ FocusScope {
                 font.family: root.globalFont
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: root.sh * 0.033
+                font.pixelSize: root.uiFont(0.033)
             }
         }
     }
@@ -893,7 +893,7 @@ FocusScope {
                     anchors.leftMargin: root.sw * 0.012
                     anchors.rightMargin: root.sw * 0.012
                     elide: Text.ElideRight
-                    font.pixelSize: root.sh * 0.042
+                    font.pixelSize: root.uiFont(0.042)
                 }
             }
 
@@ -912,7 +912,7 @@ FocusScope {
                     color: root.primaryColor
                     font.family: root.globalFont
                     anchors.centerIn: parent
-                    font.pixelSize: root.sh * 0.045
+                    font.pixelSize: root.uiFont(0.045)
                 }
             }
 
@@ -941,7 +941,7 @@ FocusScope {
                         color: root.secondaryColor
                         font.family: root.globalFont
                         anchors.centerIn: parent
-                        font.pixelSize: root.sh * 0.05
+                        font.pixelSize: root.uiFont(0.05)
                     }
                 }
             }
@@ -958,7 +958,7 @@ FocusScope {
             font.capitalization: Font.AllUppercase
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: root.sh * 0.033
+            font.pixelSize: root.uiFont(0.033)
         }
 
         Text {
@@ -968,7 +968,7 @@ FocusScope {
             text: formatTime(mpvController.position) + " / " + (currentTrack().durationDisplay || "--:--")
             color: root.primaryColor
             font.family: root.globalFont
-            font.pixelSize: root.sh * 0.042
+            font.pixelSize: root.uiFont(0.042)
         }
 
         Row {

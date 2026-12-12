@@ -1,0 +1,9 @@
+FROM tater-tube-rg40xxh-release-builder:debian13
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libavcodec-dev libavutil-dev libswscale-dev libcurl4-openssl-dev \
+    libopus-dev libssl-dev libevdev-dev libexpat1-dev libavahi-client-dev \
+    libasound2-dev libudev-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work

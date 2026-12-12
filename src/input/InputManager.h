@@ -9,9 +9,11 @@
 #include <QDateTime>
 #include <QVariantMap>
 #include <QFileSystemWatcher>
+#include <QPointer>
 #include <SDL.h>
 
 class QQuickWindow;
+class QQuickItem;
 class QKeyEvent;
 #ifdef Q_OS_LINUX
 class QSocketNotifier;
@@ -34,6 +36,7 @@ public:
     ~InputManager() override;
 
     void setTargetWindow(QQuickWindow *window);
+    void setExternalGameActive(bool active);
 
     bool gamepadConnected() const { return !m_controllers.isEmpty() || !m_rawJoystickNames.isEmpty(); }
     Q_INVOKABLE QVariantMap getControllerMapping() const;
@@ -134,9 +137,13 @@ private:
 #endif
 
     QQuickWindow *m_window = nullptr;
+    QPointer<QQuickItem> m_lastKeyFocus;
+    QMetaObject::Connection m_keyFocusConnection;
+    bool m_framebufferKeys = false;
     QString m_dataRoot;
     bool m_sdlReady = false;
     bool m_controllerMappingActive = false;
+    bool m_externalGameActive = false;
 
     QTimer m_pollTimer;
     QTimer m_repeatDelayTimer;

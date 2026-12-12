@@ -1,4 +1,5 @@
 #include "YouTubePlaylistBackend.h"
+#include "platform/RuntimePlatform.h"
 
 #include "../../media/CommercialLibrary.h"
 
@@ -19,12 +20,46 @@
 #include <QUrl>
 #include <QUrlQuery>
 #include <QVariantMap>
+#ifdef Q_OS_LINUX
+#include <signal.h>
+#include <unistd.h>
+#endif
 
 namespace {
 constexpr const char *kModuleId = "com.240mp.youtube_playlist";
 constexpr const char *kLegacyPlaylistCacheFile = "public-access-cache.json";
 constexpr int kPlaylistCacheVersion = 3;
 constexpr int kPlaylistLimit = 500;
+
+void prepareResolverProcess(QProcess *process)
+{
+#ifdef Q_OS_LINUX
+    if (RuntimePlatform::handheldBuild()) {
+        process->setChildProcessModifier([]() { ::setpgid(0, 0); });
+        process->setProperty("taterResolverGroup", true);
+    }
+#else
+    Q_UNUSED(process)
+#endif
+}
+
+void stopResolverProcess(QProcess *process)
+{
+    if (process->state() == QProcess::NotRunning)
+        return;
+#ifdef Q_OS_LINUX
+    const auto pid = static_cast<pid_t>(process->processId());
+    if (process->property("taterResolverGroup").toBool() && pid > 1) {
+        ::kill(-pid, SIGTERM);
+        process->waitForFinished(300);
+        ::kill(-pid, SIGKILL);
+    }
+#endif
+    if (process->state() != QProcess::NotRunning) {
+        process->kill();
+        process->waitForFinished(1000);
+    }
+}
 
 QStringList executableSearchPaths()
 {
@@ -356,36 +391,46 @@ void collectRendererVideos(const QJsonValue &value,
     }
 }
 
-QVariantMap playlistDataFromHtml(const QString &playlistUrl, int limit)
+QVariantList playlistItemsFromJson(const QVariantMap &rootMap)
+{
+    QVariantList items;
+        const QJsonArray entries = QJsonArray::fromVariantList(rootMap.value(QStringLiteral("entries")).toList());
+        int position = 0;
+        for (const QJsonValue &value : entries) {
+            if (!value.isObject())
+                continue;
+            const QJsonObject entry = value.toObject();
+            const QString id = entry.value(QStringLiteral("id")).toString().trimmed();
+            QString url = entry.value(QStringLiteral("url")).toString().trimmed();
+            if (url.isEmpty() && id.isEmpty())
+                continue;
+            if (!url.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) &&
+                !url.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive)) {
+                const QString videoId = id.isEmpty() ? url : id;
+                url = QStringLiteral("https://www.youtube.com/watch?v=%1").arg(videoId);
+            }
+
+            QVariantMap item;
+            item["id"] = id.isEmpty() ? url : id;
+            item["url"] = url;
+            item["title"] = cleanTitle(entry.value(QStringLiteral("title")).toString(),
+                                       QStringLiteral("VIDEO %1").arg(position + 1));
+            double duration = durationFromJsonValue(entry.value(QStringLiteral("duration")));
+            if (duration <= 0.0)
+                duration = durationFromJsonValue(entry.value(QStringLiteral("duration_string")));
+            if (duration > 0.0)
+                item["duration"] = duration;
+            item["index"] = position;
+            items.append(item);
+            ++position;
+        }
+    return items;
+}
+
+QVariantMap playlistDataFromHtmlText(const QString &html, int limit)
 {
     QVariantMap result;
     QVariantList items;
-    const QString curlPath = QStandardPaths::findExecutable(QStringLiteral("curl"),
-                                                            executableSearchPaths());
-    if (curlPath.isEmpty())
-        return result;
-
-    QProcess process;
-    process.setProcessChannelMode(QProcess::SeparateChannels);
-    process.start(curlPath, {
-        QStringLiteral("-L"),
-        QStringLiteral("-sS"),
-        QStringLiteral("--compressed"),
-        QStringLiteral("--max-time"),
-        QStringLiteral("20"),
-        playlistUrl
-    });
-    if (!process.waitForStarted(2000))
-        return result;
-    if (!process.waitForFinished(25000)) {
-        process.kill();
-        process.waitForFinished(1000);
-        return result;
-    }
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
-        return result;
-
-    const QString html = QString::fromUtf8(process.readAllStandardOutput());
     const QString initialData = extractJsonObjectAfter(html, QStringLiteral("ytInitialData"));
     if (!initialData.isEmpty()) {
         QJsonParseError jsonError;
@@ -442,6 +487,38 @@ QVariantMap playlistDataFromHtml(const QString &playlistUrl, int limit)
     return result;
 }
 
+QVariantMap playlistDataFromHtml(const QString &playlistUrl, int limit)
+{
+    QVariantMap result;
+    QVariantList items;
+    const QString curlPath = QStandardPaths::findExecutable(QStringLiteral("curl"),
+                                                            executableSearchPaths());
+    if (curlPath.isEmpty())
+        return result;
+
+    QProcess process;
+    process.setProcessChannelMode(QProcess::SeparateChannels);
+    process.start(curlPath, {
+        QStringLiteral("-L"),
+        QStringLiteral("-sS"),
+        QStringLiteral("--compressed"),
+        QStringLiteral("--max-time"),
+        QStringLiteral("20"),
+        playlistUrl
+    });
+    if (!process.waitForStarted(2000))
+        return result;
+    if (!process.waitForFinished(25000)) {
+        process.kill();
+        process.waitForFinished(1000);
+        return result;
+    }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+        return result;
+
+    return playlistDataFromHtmlText(QString::fromUtf8(process.readAllStandardOutput()), limit);
+}
+
 }
 
 YouTubePlaylistBackend::YouTubePlaylistBackend(const QString &appRoot,
@@ -451,6 +528,12 @@ YouTubePlaylistBackend::YouTubePlaylistBackend(const QString &appRoot,
     , m_appRoot(appRoot)
     , m_dataRoot(dataRoot)
 {
+}
+
+YouTubePlaylistBackend::~YouTubePlaylistBackend()
+{
+    cancel_playlist_load();
+    cancel_video_stream_resolve();
 }
 
 QVariantMap YouTubePlaylistBackend::moduleConfig() const
@@ -707,7 +790,7 @@ QString YouTubePlaylistBackend::normalize_playlist_input(const QString &input) c
 QString YouTubePlaylistBackend::ytdl_format_for_quality(const QString &quality) const
 {
     const QString q = quality.trimmed().toLower();
-    if (runningOnRaspberryPi3() && q == QLatin1String("best"))
+    if ((RuntimePlatform::handheldBuild() || runningOnRaspberryPi3()) && q == QLatin1String("best"))
         return QStringLiteral("best[height<=480][ext=mp4]/bestvideo[height<=480][vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[height<=480]/best");
     if (q == QLatin1String("best"))
         return QStringLiteral("bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/best");
@@ -719,7 +802,7 @@ QString YouTubePlaylistBackend::ytdl_format_for_quality(const QString &quality) 
 QString YouTubePlaylistBackend::directStreamFormatForQuality(const QString &quality) const
 {
     const QString q = quality.trimmed().toLower();
-    if (runningOnRaspberryPi3() && q == QLatin1String("best"))
+    if ((RuntimePlatform::handheldBuild() || runningOnRaspberryPi3()) && q == QLatin1String("best"))
         return QStringLiteral("best[height<=480][ext=mp4]/best[height<=480]/best");
     if (q == QLatin1String("best"))
         return QStringLiteral("best[ext=mp4]/best");
@@ -737,10 +820,7 @@ void YouTubePlaylistBackend::cancel_video_stream_resolve()
     m_streamResolver = nullptr;
     m_streamResolveRequestId.clear();
     process->disconnect(this);
-    if (process->state() != QProcess::NotRunning) {
-        process->kill();
-        process->waitForFinished(1000);
-    }
+    stopResolverProcess(process);
     process->deleteLater();
 }
 
@@ -777,6 +857,7 @@ void YouTubePlaylistBackend::resolve_video_stream(const QString &requestId,
     };
 
     QProcess *process = new QProcess(this);
+    prepareResolverProcess(process);
     process->setProcessChannelMode(QProcess::SeparateChannels);
     m_streamResolver = process;
     m_streamResolveRequestId = requestId;
@@ -833,11 +914,14 @@ void YouTubePlaylistBackend::resolve_video_stream(const QString &requestId,
         emit videoStreamResolved(requestId, result);
     });
 
-    QTimer::singleShot(30000, process, [this, process, requestId, trimmedUrl]() {
+    // A cold JavaScript challenge takes over a minute on the handheld's A53
+    // cores. Keep the UI cancellable while allowing that measured workload.
+    const int resolveTimeoutMs = RuntimePlatform::handheldBuild() ? 120000 : 30000;
+    QTimer::singleShot(resolveTimeoutMs, process, [this, process, requestId, trimmedUrl]() {
         if (process != m_streamResolver || process->state() == QProcess::NotRunning)
             return;
 
-        process->kill();
+        cancel_video_stream_resolve();
         QVariantMap result;
         result[QStringLiteral("ok")] = false;
         result[QStringLiteral("sourceUrl")] = trimmedUrl;
@@ -879,6 +963,7 @@ QVariantMap YouTubePlaylistBackend::inspectPlaylist(const QString &playlistUrl, 
 
     QProcess process;
     process.setProcessChannelMode(QProcess::SeparateChannels);
+    prepareResolverProcess(&process);
     process.start(bin, args);
     if (!process.waitForStarted(2000)) {
         if (errorOut)
@@ -887,8 +972,7 @@ QVariantMap YouTubePlaylistBackend::inspectPlaylist(const QString &playlistUrl, 
     }
 
     if (!process.waitForFinished(90000)) {
-        process.kill();
-        process.waitForFinished(1000);
+        stopResolverProcess(&process);
         if (errorOut)
             *errorOut = QStringLiteral("YOUTUBE PLAYLIST TIMED OUT");
         return result;
@@ -1120,14 +1204,25 @@ void YouTubePlaylistBackend::rename_selected_playlist()
     emit authStateChanged();
 }
 
+void YouTubePlaylistBackend::cancel_playlist_load()
+{
+    if (!m_playlistLoader)
+        return;
+    QProcess *process = m_playlistLoader;
+    m_playlistLoader = nullptr;
+    process->disconnect(this);
+    stopResolverProcess(process);
+    process->deleteLater();
+}
+
 void YouTubePlaylistBackend::fetchPlaylist(const QString &input, bool forceRefresh)
 {
+    cancel_playlist_load();
     const QString playlistUrl = normalize_playlist_input(input);
     if (playlistUrl.isEmpty()) {
         emit errorOccurred(QStringLiteral("ENTER PLAYLIST CODE"));
         return;
     }
-
     if (!forceRefresh) {
         const QVariantMap cache = loadPlaylistCache(playlistUrl);
         if (!cache.isEmpty()) {
@@ -1135,64 +1230,85 @@ void YouTubePlaylistBackend::fetchPlaylist(const QString &input, bool forceRefre
                                 cache.value(QStringLiteral("items")).toList());
             return;
         }
-    }
-
-    if (forceRefresh)
+    } else {
         clearPlaylistCache(playlistUrl);
+    }
+    startPlaylistFetch(playlistUrl, false);
+}
 
-    QString error;
-    const QVariantMap rootMap = inspectPlaylist(playlistUrl, kPlaylistLimit, &error);
-    QVariantList items;
-    if (error.isEmpty()) {
-        const QJsonArray entries = QJsonArray::fromVariantList(rootMap.value(QStringLiteral("entries")).toList());
-        int position = 0;
-        for (const QJsonValue &value : entries) {
-            if (!value.isObject())
-                continue;
-            const QJsonObject entry = value.toObject();
-            const QString id = entry.value(QStringLiteral("id")).toString().trimmed();
-            QString url = entry.value(QStringLiteral("url")).toString().trimmed();
-            if (url.isEmpty() && id.isEmpty())
-                continue;
-            if (!url.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) &&
-                !url.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive)) {
-                const QString videoId = id.isEmpty() ? url : id;
-                url = QStringLiteral("https://www.youtube.com/watch?v=%1").arg(videoId);
-            }
-
-            QVariantMap item;
-            item["id"] = id.isEmpty() ? url : id;
-            item["url"] = url;
-            item["title"] = cleanTitle(entry.value(QStringLiteral("title")).toString(),
-                                       QStringLiteral("VIDEO %1").arg(position + 1));
-            double duration = durationFromJsonValue(entry.value(QStringLiteral("duration")));
-            if (duration <= 0.0)
-                duration = durationFromJsonValue(entry.value(QStringLiteral("duration_string")));
-            if (duration > 0.0)
-                item["duration"] = duration;
-            item["index"] = position;
-            items.append(item);
-            ++position;
+void YouTubePlaylistBackend::startPlaylistFetch(const QString &playlistUrl, bool htmlFallback,
+                                                const QString &previousError)
+{
+    const QString bin = htmlFallback
+        ? QStandardPaths::findExecutable(QStringLiteral("curl"), executableSearchPaths())
+        : ytDlpPath();
+    if (bin.isEmpty()) {
+        if (!htmlFallback) {
+            startPlaylistFetch(playlistUrl, true, QStringLiteral("YT-DLP IS NOT INSTALLED"));
+        } else {
+            emit errorOccurred(previousError.isEmpty() ? QStringLiteral("COULD NOT OPEN PLAYLIST") : previousError);
         }
-    }
-
-    QVariantMap fallbackData;
-    if (items.isEmpty()) {
-        fallbackData = playlistDataFromHtml(playlistUrl, kPlaylistLimit);
-        items = fallbackData.value(QStringLiteral("items")).toList();
-    }
-
-    if (items.isEmpty()) {
-        emit errorOccurred(error.isEmpty() ? QStringLiteral("PLAYLIST HAS NO VIDEOS") : error);
         return;
     }
 
-    const QString title = cleanTitle(
-        rootMap.value(QStringLiteral("title")).toString(),
-        cleanTitle(fallbackData.value(QStringLiteral("title")).toString(),
-                   QStringLiteral("YOUTUBE PLAYLIST")));
-    savePlaylistCache(playlistUrl, title, items);
-    emit playlistLoaded(title, items);
+    QProcess *process = new QProcess(this);
+    prepareResolverProcess(process);
+    process->setProcessChannelMode(QProcess::SeparateChannels);
+    m_playlistLoader = process;
+    const auto finish = [this, process, playlistUrl, htmlFallback, previousError]
+                        (int exitCode, QProcess::ExitStatus exitStatus) {
+        if (process != m_playlistLoader)
+            return;
+        m_playlistLoader = nullptr;
+        process->disconnect(this);
+        const QByteArray output = process->readAllStandardOutput();
+        const QString diagnostic = QString::fromUtf8(process->readAllStandardError()).trimmed().left(160);
+        process->deleteLater();
+        QVariantMap data;
+        if (exitStatus == QProcess::NormalExit && exitCode == 0) {
+            if (htmlFallback) {
+                data = playlistDataFromHtmlText(QString::fromUtf8(output), kPlaylistLimit);
+            } else {
+                data = QJsonDocument::fromJson(output).object().toVariantMap();
+                data[QStringLiteral("items")] = playlistItemsFromJson(data);
+            }
+        }
+        const QVariantList items = data.value(QStringLiteral("items")).toList();
+        if (items.isEmpty()) {
+            const QString error = diagnostic.isEmpty() ? previousError : diagnostic;
+            if (!htmlFallback)
+                startPlaylistFetch(playlistUrl, true, error);
+            else
+                emit errorOccurred(error.isEmpty() ? QStringLiteral("PLAYLIST HAS NO VIDEOS") : error);
+            return;
+        }
+        const QString title = cleanTitle(data.value(QStringLiteral("title")).toString(),
+                                         QStringLiteral("YOUTUBE PLAYLIST"));
+        savePlaylistCache(playlistUrl, title, items);
+        emit playlistLoaded(title, items);
+    };
+    connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, finish);
+    connect(process, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            finish(-1, QProcess::CrashExit);
+    });
+    QTimer::singleShot(htmlFallback ? 25000 : 90000, process,
+                      [this, process, playlistUrl, htmlFallback]() {
+        if (process != m_playlistLoader)
+            return;
+        cancel_playlist_load();
+        if (!htmlFallback)
+            startPlaylistFetch(playlistUrl, true, QStringLiteral("YOUTUBE PLAYLIST TIMED OUT"));
+        else
+            emit errorOccurred(QStringLiteral("YOUTUBE PLAYLIST TIMED OUT"));
+    });
+    const QStringList args = htmlFallback
+        ? QStringList{QStringLiteral("-L"), QStringLiteral("-sS"), QStringLiteral("--compressed"),
+                      QStringLiteral("--max-time"), QStringLiteral("20"), playlistUrl}
+        : QStringList{QStringLiteral("--flat-playlist"), QStringLiteral("--dump-single-json"),
+                      QStringLiteral("--no-warnings"), QStringLiteral("--playlist-end"),
+                      QString::number(kPlaylistLimit), playlistUrl};
+    process->start(bin, args);
 }
 
 void YouTubePlaylistBackend::onSettingChanged(const QString &moduleId,

@@ -1,0 +1,33 @@
+#!/bin/bash
+# Launch inside ROCKNIX's existing Wayland session, including its audio setup.
+# Upstream profiles contain Bash functions and expect optional variables to be unset.
+# shellcheck source=/dev/null
+. /etc/profile
+set -euo pipefail
+
+export APP_ROOT=/usr/share/240mp
+export DATA_ROOT=/storage/.local/share/240-MP
+mkdir -p "$DATA_ROOT" /storage/.cache/tater-tube
+export XDG_CACHE_HOME=/storage/.cache/tater-tube
+export QT_QPA_PLATFORM=wayland
+export QSG_RHI_BACKEND=opengl
+export QT_QUICK_CONTROLS_STYLE=Basic
+export QML2_IMPORT_PATH=/usr/qml
+export QT_PLUGIN_PATH=/usr/plugins
+export MP240_MPV_NATIVE_WAYLAND=1
+
+if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    echo 'Tater Tube needs the ROCKNIX display session. Launch it from Tools.' >&2
+    exit 1
+fi
+
+# The official-release image carries a private Qt runtime. Use the loader's
+# per-process search path so mpv and other OS children keep their own libraries.
+if [ -d "$APP_ROOT/runtime/lib" ]; then
+    export QML2_IMPORT_PATH="$APP_ROOT/runtime/qml"
+    export QT_PLUGIN_PATH="$APP_ROOT/runtime/plugins"
+    exec /lib/ld-linux-aarch64.so.1 --library-path "$APP_ROOT/runtime/lib" \
+        --argv0 /usr/bin/240mp /usr/bin/240mp "$@"
+fi
+
+exec /usr/bin/240mp "$@"

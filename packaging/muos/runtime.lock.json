@@ -1,0 +1,58 @@
+{
+  "architecture": "aarch64",
+  "assets": {
+    "yt-dlp": {
+      "version": "2026.12.06",
+      "filename": "yt-dlp_linux_aarch64",
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux_aarch64",
+      "sha256": "08f4e51c5b8ed97db1a9ee4b0a30d4865472223f8ebb8684dc343f726e2cac31",
+      "source": "https://github.com/yt-dlp/yt-dlp/tree/2026.12.06"
+    },
+    "quickjs": {
+      "version": "0.18.0",
+      "filename": "qjs-linux-aarch64",
+      "url": "https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-linux-aarch64",
+      "sha256": "2c005c7171424a598d31c53c8dc4a0ae2e4958eb6fbb37908c885a307c78187c",
+      "source": "https://github.com/quickjs-ng/quickjs/tree/v0.18.0"
+    },
+    "rclone": {
+      "version": "1.76.1",
+      "filename": "rclone-v1.76.1-linux-arm64.zip",
+      "url": "https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-linux-arm64.zip",
+      "sha256": "3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698",
+      "source": "https://github.com/rclone/rclone/tree/v1.76.1"
+    },
+    "rclone-license": {
+      "filename": "rclone-COPYING",
+      "url": "https://raw.githubusercontent.com/rclone/rclone/v1.76.1/COPYING",
+      "sha256": "8cd2e9e750b90a04b7d82dbbca3930c696ae0309d7c10464f90a44f45754cd04"
+    },
+    "quickjs-license": {
+      "filename": "quickjs-LICENSE",
+      "url": "https://raw.githubusercontent.com/quickjs-ng/quickjs/v0.18.0/LICENSE",
+      "sha256": "96f73f9d2a16c21a36b418f06073be26e7d6d5e7c1bc99756b21a4f2c74ef171"
+    },
+    "yt-dlp-license": {
+      "filename": "yt-dlp-LICENSE",
+      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.06/LICENSE",
+      "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
+    },
+    "deno": {
+      "version": "2.9.9",
+      "filename": "deno-aarch64-unknown-linux-gnu.zip",
+      "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-unknown-linux-gnu.zip",
+      "sha256": "038787cef2029b4c8260abfea17bbfd7b7af2d62e023d4d629d0006848c36df1",
+      "source": "https://github.com/denoland/deno/tree/v2.9.9"
+    },
+    "deno-license": {
+      "filename": "deno-LICENSE",
+      "url": "https://raw.githubusercontent.com/denoland/deno/v2.9.9/LICENSE.md",
+      "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
+    }
+  },
+  "moonlight": {
+    "repository": "https://github.com/moonlight-stream/moonlight-embedded.git",
+    "revision": "f32e415aea6797d261d6b470dcf8bf18727341c2",
+    "build_script": "scripts/build-moonlight-sdl.sh"
+  }
+}

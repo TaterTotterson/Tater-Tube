@@ -23,6 +23,7 @@ FocusScope {
     property double startedAtMs: 0
     property bool loading: true
     property bool loadingServerLineup: false
+    property bool refreshingServerLineup: false
     property bool leaving: false
     property bool tuningStaticVisible: true
     property bool noSignalVisible: false
@@ -232,19 +233,17 @@ FocusScope {
             return 0
         var elapsed = Math.max(0, (guideTimelineNowMs() - guideScrollBaseMs()) / 1000.0)
         var offset = (elapsed * guideScrollSpeed()) % cycleHeight
-        return -offset
+        return offset
     }
 
-    function guideRepeatedChannels(viewportHeight) {
+    function guideVisibleChannels(viewportHeight, firstRow) {
         var base = guideDisplayChannels || []
-        if (base.length === 0)
-            return []
-        var cycleHeight = Math.max(1, guideCycleHeight())
-        var repeats = Math.max(3, Math.ceil((Math.max(0, viewportHeight) + cycleHeight) / cycleHeight) + 1)
+        if (base.length === 0) return []
+        var count = Math.ceil(Math.max(0, viewportHeight) / guideRowPitch()) + 1
         var rows = []
-        for (var repeat = 0; repeat < repeats; repeat++) {
-            for (var i = 0; i < base.length; i++)
-                rows.push(base[i])
+        for (var i = 0; i < count; i++) {
+            var index = (firstRow + i) % base.length
+            rows.push({ channel: base[index], stripe: firstRow + i })
         }
         return rows
     }
@@ -1489,8 +1488,21 @@ FocusScope {
         usenetBackend.load_tube_tv_lineup()
     }
 
-    function applyServerLineup(rows, metadata) {
+    function refreshServerLineup() {
+        if (loading || refreshingServerLineup || leaving) return
+        refreshingServerLineup = true
+        usenetBackend.load_tube_tv_lineup()
+    }
+
+    function applyServerLineup(rows, metadata, refreshing) {
+        var oldChannel = selectedChannel() || ({})
+        var oldNumber = String(oldChannel.number || "")
+        var oldPreviousNumber = previousIndex >= 0 && channels[previousIndex]
+            ? String(channels[previousIndex].number || "") : ""
+        var oldItem = currentScheduleIndex >= 0 && oldChannel.schedule
+            ? oldChannel.schedule[currentScheduleIndex] : null
         var realChannels = asList(rows)
+        if (refreshing && realChannels.length === 0) return
         guideDisplayChannels = realChannels
         guideLineupMetadata = metadata || ({})
         var serverNowMs = dateMs(guideLineupMetadata.serverNow)
@@ -1503,7 +1515,7 @@ FocusScope {
         loading = false
         loadingServerLineup = false
         currentScheduleIndex = -1
-        previousIndex = -1
+        if (!refreshing) previousIndex = -1
         var serverStartMs = dateMs(guideLineupMetadata.startedAt)
         startedAtMs = serverStartMs > 0 ? serverStartMs : Date.now()
 
@@ -1514,6 +1526,27 @@ FocusScope {
             return
         }
 
+        if (refreshing) {
+            previousIndex = -1
+            for (var p = 0; p < channels.length; p++)
+                if (String(channels[p].number || "") === oldPreviousNumber) previousIndex = p
+            for (var i = 0; i < channels.length; i++) {
+                if (String(channels[i].number || "") !== oldNumber) continue
+                currentIndex = i
+                var schedule = channels[i].schedule || []
+                for (var j = 0; oldItem && j < schedule.length; j++) {
+                    if (schedule[j].start === oldItem.start) {
+                        currentScheduleIndex = j
+                        break
+                    }
+                }
+                if (currentScheduleIndex < 0 && schedule.length > 0) {
+                    var live = findScheduleItem(channels[i])
+                    if (live) currentScheduleIndex = live.index
+                }
+                return
+            }
+        }
         tuneIndex(startupChannelIndex(realChannels), false)
     }
 
@@ -1587,6 +1620,9 @@ FocusScope {
     }
 
     function learnCurrentPlaybackDuration(finalPositionMs, finalDurationMs) {
+        // A window retains the server's absolute timeline, including omitted
+        // rows. Local duration estimates must not shift that timeline.
+        if (guideLineupMetadata.windowedSchedules === true) return
         var channel = selectedChannel()
         if (!channel || currentScheduleIndex < 0)
             return
@@ -1916,6 +1952,14 @@ FocusScope {
     }
 
     Timer {
+        interval: 240000
+        repeat: true
+        running: !tvRoot.loading && !tvRoot.leaving
+                 && tvRoot.guideLineupMetadata.windowedSchedules === true
+        onTriggered: tvRoot.refreshServerLineup()
+    }
+
+    Timer {
         id: guideClockTimer
         interval: 100
         repeat: true
@@ -1946,6 +1990,10 @@ FocusScope {
         }
 
         function onErrorOccurred(message) {
+            if (tvRoot.refreshingServerLineup) {
+                tvRoot.refreshingServerLineup = false
+                return
+            }
             if (!tvRoot.loading)
                 return
             if (tvRoot.loadingServerLineup) {
@@ -1965,6 +2013,11 @@ FocusScope {
         }
 
         function onTubeTvLineupLoaded(rows, metadata) {
+            if (tvRoot.refreshingServerLineup) {
+                tvRoot.refreshingServerLineup = false
+                tvRoot.applyServerLineup(rows || [], metadata || ({}), true)
+                return
+            }
             if (!tvRoot.loadingServerLineup)
                 return
             tvRoot.applyServerLineup(rows || [], metadata || ({}))
@@ -2088,6 +2141,12 @@ FocusScope {
         color: tvRoot.tuningStaticVisible ? "transparent" : "black"
     }
 
+    Loader {
+        anchors.fill: parent
+        active: tvRoot.guideChannelVisible && !tvRoot.loading
+        visible: active
+        z: 4
+        sourceComponent: Component {
     Rectangle {
         id: guideScreen
         anchors.fill: parent
@@ -2126,7 +2185,7 @@ FocusScope {
                 color: root.primaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.078
+                font.pixelSize: root.uiFont(0.078)
                 horizontalAlignment: Text.AlignLeft
             }
 
@@ -2138,7 +2197,7 @@ FocusScope {
                 color: root.secondaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.055
+                font.pixelSize: root.uiFont(0.055)
             }
         }
 
@@ -2159,7 +2218,7 @@ FocusScope {
                 text: "CHANNEL"
                 color: root.secondaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.032
+                font.pixelSize: root.uiFont(0.032)
             }
 
             Text {
@@ -2169,7 +2228,7 @@ FocusScope {
                 text: "NOW SHOWING"
                 color: root.secondaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.032
+                font.pixelSize: root.uiFont(0.032)
             }
 
             Text {
@@ -2179,7 +2238,7 @@ FocusScope {
                 text: "UP NEXT"
                 color: root.secondaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.032
+                font.pixelSize: root.uiFont(0.032)
             }
         }
 
@@ -2194,28 +2253,21 @@ FocusScope {
             Column {
                 id: guideRowsColumn
                 width: guideViewport.width
-                y: {
-                    var cycleHeight = tvRoot.guideCycleHeight()
-                    var guideY = 0
-                    if (cycleHeight > 0) {
-                        var elapsed = Math.max(0, (tvRoot.guideTimelineNowMs() - tvRoot.guideScrollBaseMs()) / 1000.0)
-                        guideY = -((elapsed * tvRoot.guideScrollSpeed()) % cycleHeight)
-                    }
-                    guideY
-                }
+                readonly property int firstVisibleRow: Math.floor(tvRoot.guideScrollY() / tvRoot.guideRowPitch())
+                y: -(tvRoot.guideScrollY() % tvRoot.guideRowPitch())
                 spacing: Math.max(1, root.sh * 0.006)
 
                 Repeater {
-                    model: tvRoot.guideRepeatedChannels(guideViewport.height)
+                    model: tvRoot.guideVisibleChannels(guideViewport.height, guideRowsColumn.firstVisibleRow)
 
                     Rectangle {
                         width: guideViewport.width
                         height: root.sh * 0.14
-                        color: index % 2 === 0 ? "#15110d" : "#0d0a07"
+                        color: modelData.stripe % 2 === 0 ? "#15110d" : "#0d0a07"
                         border.color: "#33ff7a00"
                         border.width: Math.max(1, root.sh * 0.0018)
 
-                        property var channel: modelData || ({})
+                        property var channel: modelData.channel || ({})
                         property var resolved: tvRoot.findScheduleItem(channel, tvRoot.guideTimelineNowMs())
                         property var currentItem: resolved ? resolved.item : ({})
                         property var nextRows: tvRoot.guideNextRows(channel, resolved ? resolved.index : -1, 2)
@@ -2228,7 +2280,7 @@ FocusScope {
                             text: "CH " + (channel.number || "--") + "\n" + String(channel.title || "").toUpperCase()
                             color: root.primaryColor
                             font.family: root.globalFont
-                            font.pixelSize: root.sh * 0.034
+                            font.pixelSize: root.uiFont(0.034)
                             lineHeight: 0.9
                             elide: Text.ElideRight
                             wrapMode: Text.WordWrap
@@ -2248,7 +2300,7 @@ FocusScope {
                                 text: tvRoot.scheduleTitle(currentItem)
                                 color: "#f4efe7"
                                 font.family: root.globalFont
-                                font.pixelSize: root.sh * 0.04
+                                font.pixelSize: root.uiFont(0.04)
                                 elide: Text.ElideRight
                             }
 
@@ -2257,7 +2309,7 @@ FocusScope {
                                 text: tvRoot.scheduleKindLabel(currentItem) + " / " + tvRoot.formatShortDuration(currentItem.duration || 0)
                                 color: "#9f9488"
                                 font.family: root.globalFont
-                                font.pixelSize: root.sh * 0.026
+                                font.pixelSize: root.uiFont(0.026)
                                 elide: Text.ElideRight
                             }
                         }
@@ -2296,7 +2348,7 @@ FocusScope {
                         text: "NO CHANNEL DATA AVAILABLE"
                         color: root.primaryColor
                         font.family: root.globalFont
-                        font.pixelSize: root.sh * 0.045
+                        font.pixelSize: root.uiFont(0.045)
                     }
                 }
             }
@@ -2310,7 +2362,15 @@ FocusScope {
             border.width: Math.max(1, root.sh * 0.002)
         }
     }
+        }
+    }
 
+    Loader {
+        anchors.fill: parent
+        active: tvRoot.teletextVisible && !tvRoot.loading
+        visible: active
+        z: 4
+        sourceComponent: Component {
     Rectangle {
         id: teletextScreen
         anchors.fill: parent
@@ -2334,7 +2394,7 @@ FocusScope {
                 color: "#ffff00"
                 font.family: tvRoot.teletextFont
                 font.bold: true
-                font.pixelSize: root.sh * 0.055
+                font.pixelSize: root.uiFont(0.055)
             }
 
             Text {
@@ -2343,7 +2403,7 @@ FocusScope {
                 color: "#ffffff"
                 font.family: tvRoot.teletextFont
                 font.bold: true
-                font.pixelSize: root.sh * 0.062
+                font.pixelSize: root.uiFont(0.062)
             }
 
             Text {
@@ -2354,7 +2414,7 @@ FocusScope {
                 color: "#00ffff"
                 font.family: tvRoot.teletextFont
                 font.bold: true
-                font.pixelSize: root.sh * 0.047
+                font.pixelSize: root.uiFont(0.047)
             }
         }
 
@@ -2376,7 +2436,7 @@ FocusScope {
                 color: "#00ff00"
                 font.family: tvRoot.teletextFont
                 font.bold: true
-                font.pixelSize: root.sh * 0.034
+                font.pixelSize: root.uiFont(0.034)
                 elide: Text.ElideRight
                 width: parent.width * 0.7
             }
@@ -2389,7 +2449,7 @@ FocusScope {
                 color: "#ffff00"
                 font.family: tvRoot.teletextFont
                 font.bold: true
-                font.pixelSize: root.sh * 0.034
+                font.pixelSize: root.uiFont(0.034)
             }
         }
 
@@ -2425,7 +2485,7 @@ FocusScope {
                             color: modelData.color || "#ffffff"
                             font.family: tvRoot.teletextFont
                             font.bold: true
-                            font.pixelSize: root.sh * 0.023
+                            font.pixelSize: root.uiFont(0.023)
                             elide: Text.ElideRight
                             horizontalAlignment: Text.AlignLeft
                         }
@@ -2460,7 +2520,7 @@ FocusScope {
                         color: modelData.label === "GUIDE" ? "#000000" : "#ffffff"
                         font.family: tvRoot.teletextFont
                         font.bold: true
-                        font.pixelSize: root.sh * 0.032
+                        font.pixelSize: root.uiFont(0.032)
                     }
                 }
             }
@@ -2471,6 +2531,9 @@ FocusScope {
             color: "transparent"
             border.color: "#444444"
             border.width: Math.max(1, root.sh * 0.002)
+        }
+    }
+
         }
     }
 
@@ -2493,7 +2556,7 @@ FocusScope {
         horizontalAlignment: Text.AlignHCenter
         width: root.sw * 0.78
         wrapMode: Text.WordWrap
-        font.pixelSize: root.sh * 0.045
+        font.pixelSize: root.uiFont(0.045)
         z: 6
     }
 
@@ -2520,7 +2583,7 @@ FocusScope {
             color: root.primaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.055
+            font.pixelSize: root.uiFont(0.055)
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
         }

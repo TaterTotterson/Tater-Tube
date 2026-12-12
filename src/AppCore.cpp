@@ -1,4 +1,5 @@
 #include "AppCore.h"
+#include "platform/HandheldUpdate.h"
 #include <algorithm>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -27,7 +28,7 @@
 
 namespace {
 constexpr const char *kDefaultUpdateManifestUrl =
-    "https://raw.githubusercontent.com/TaterTotterson/Tater-Tube/main/update-manifest.json";
+    "https://github.com/TaterTotterson/Tater-Tube/releases/download/pi-stable/update-manifest.json";
 constexpr const char *kPiUpdateHelper = "/usr/local/sbin/240mp-update";
 constexpr const char *kSshControlHelper = "/usr/local/sbin/240mp-ssh-control";
 constexpr const char *kBluetoothControlHelper = "/usr/local/sbin/240mp-bluetooth-control";
@@ -568,6 +569,12 @@ AppCore::AppCore(const QString &appRoot, const QString &dataRoot, QObject *paren
     : QObject(parent), m_appRoot(appRoot), m_dataRoot(dataRoot)
 {
     m_updateNetwork = new QNetworkAccessManager(this);
+    if (handheldBuild()) {
+        m_handheldUpdateTimer = new QTimer(this);
+        m_handheldUpdateTimer->setInterval(250);
+        connect(m_handheldUpdateTimer, &QTimer::timeout, this, &AppCore::pollHandheldUpdate);
+        m_handheldUpdateTimer->start();
+    }
     m_taterRecommendationsTimer = new QTimer(this);
     m_taterRecommendationsTimer->setInterval(5 * 60 * 1000);
     connect(m_taterRecommendationsTimer, &QTimer::timeout,
@@ -1470,10 +1477,17 @@ QString AppCore::updateManifestUrl() const {
     const QByteArray envUrl = qgetenv("MP240_UPDATE_MANIFEST_URL");
     if (!envUrl.isEmpty())
         return QString::fromUtf8(envUrl);
-    return QString::fromUtf8(kDefaultUpdateManifestUrl);
+    if (handheldBuild()) {
+        const QString deviceFeed = handheldReleaseInfo().value("manifest_url").toString();
+        if (!deviceFeed.isEmpty()) return deviceFeed;
+    }
+    return QString::fromUtf8(handheldBuild() ? HandheldUpdate::Feed : kDefaultUpdateManifestUrl);
 }
 
 bool AppCore::canInstallUpdates() const {
+    if (handheldBuild())
+        return QFileInfo(handheldUpdateHelper()).isExecutable()
+            && QFileInfo(QStringLiteral("/usr/bin/tater-muos-update-recover")).isExecutable();
     if (!isAutostartSession() && qEnvironmentVariableIntValue("MP240_ALLOW_UPDATE_INSTALL") != 1)
         return false;
 
@@ -1481,20 +1495,74 @@ bool AppCore::canInstallUpdates() const {
     return helperInfo.exists() && helperInfo.isExecutable();
 }
 
+QString AppCore::handheldUpdateHelper() const {
+    return QDir::cleanPath(QDir(m_appRoot).absoluteFilePath(QStringLiteral("../../../ota-update.py")));
+}
+
+QJsonObject AppCore::handheldReleaseInfo() const {
+    QFile file(QDir(m_appRoot).absoluteFilePath(QStringLiteral("../../../build-info.json")));
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 1024 * 1024) return {};
+    return QJsonDocument::fromJson(file.readAll()).object().value("ota").toObject();
+}
+
 QVariantMap AppCore::getUpdateInfo() const {
-    return QVariantMap{
+    QVariantMap info{
         {"currentVersion", appVersion()},
         {"manifestUrl", updateManifestUrl()},
         {"repo", "https://github.com/TaterTotterson/Tater-Tube"},
         {"canInstall", canInstallUpdates()}
     };
+    if (handheldBuild()) {
+        info["currentRevision"] = handheldReleaseInfo().value("revision").toInt();
+        info["target"] = handheldReleaseInfo().value("target").toString(QString::fromUtf8(HandheldUpdate::Target));
+        QFile last(QStringLiteral("/opt/muos/config/tater-ota/last-result.json"));
+        if (last.open(QIODevice::ReadOnly) && last.size() <= 16384)
+            info["lastUpdate"] = QJsonDocument::fromJson(last.readAll()).object().toVariantMap();
+    }
+    return info;
+}
+
+void AppCore::pollHandheldUpdate() {
+    QFile file(QStringLiteral("/run/muos/tater-tube/update-state.json"));
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 65536) {
+        if (!m_handheldUpdatePid) { m_handheldUpdateTimer->stop(); return; }
+        if (QFileInfo(QStringLiteral("/proc/%1").arg(m_handheldUpdatePid)).exists()) return;
+        m_handheldUpdateTimer->stop();
+        emit updateInstallFinished(QVariantMap{{"status", "error"}, {"ok", false},
+            {"message", "THE UPDATE HELPER COULD NOT START. CHECK UPDATE.LOG."}});
+        return;
+    }
+    const QByteArray raw = file.readAll();
+    const QVariantMap state = QJsonDocument::fromJson(raw).object().toVariantMap();
+    const QString status = state.value("status").toString();
+    if (status == QLatin1String("running")) {
+        const qint64 pid = state.value("pid").toLongLong();
+        if (pid > 0 && !QFileInfo(QStringLiteral("/proc/%1").arg(pid)).exists()) {
+            m_handheldUpdateTimer->stop();
+            emit updateInstallFinished(QVariantMap{{"ok", false}, {"status", "error"},
+                {"message", "UPDATE WAS INTERRUPTED. RESTART THE HANDHELD TO RECOVER."}});
+            return;
+        }
+    }
+    if (raw == m_handheldUpdateState) return;
+    m_handheldUpdateState = raw;
+    if (status == QLatin1String("running")) {
+        emit updateInstallProgress(state);
+    } else if (status == QLatin1String("error") || status == QLatin1String("installed")) {
+        m_handheldUpdateTimer->stop();
+        QVariantMap result = state;
+        result["ok"] = status == QLatin1String("installed");
+        result["message"] = state.value("message").toString() + QStringLiteral(" ") + state.value("detail").toString();
+        emit updateInstallFinished(result);
+    }
 }
 
 void AppCore::checkForUpdates() {
+    m_checkedHandheldUpdate = {};
     QUrl url(updateManifestUrl());
     QVariantMap result = getUpdateInfo();
 
-    if (!url.isValid() || url.scheme().isEmpty()) {
+    if (!url.isValid() || url.scheme().isEmpty() || (handheldBuild() && url.scheme() != QLatin1String("https"))) {
         result["ok"] = false;
         result["status"] = "error";
         result["message"] = "UPDATE MANIFEST URL IS INVALID.";
@@ -1504,8 +1572,11 @@ void AppCore::checkForUpdates() {
 
     QNetworkRequest request(url);
     request.setRawHeader("User-Agent", QByteArray("Tater Tube/") + appVersion().toUtf8());
-
+    request.setTransferTimeout(15000);
     QNetworkReply *reply = m_updateNetwork->get(request);
+    connect(reply, &QNetworkReply::downloadProgress, this, [reply](qint64 received, qint64) {
+        if (received > 65536) reply->abort();
+    });
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         QVariantMap result = getUpdateInfo();
         result["ok"] = false;
@@ -1513,6 +1584,14 @@ void AppCore::checkForUpdates() {
 
         const QVariant statusAttr = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
         const int httpStatus = statusAttr.isValid() ? statusAttr.toInt() : 0;
+        if (handheldBuild() && httpStatus == 404 && updateManifestUrl() == QLatin1String(HandheldUpdate::Feed)) {
+            result["ok"] = true;
+            result["status"] = "current";
+            result["message"] = "NO HANDHELD UPDATES HAVE BEEN PUBLISHED YET.";
+            reply->deleteLater();
+            emit updateCheckFinished(result);
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError || httpStatus >= 400) {
             const QString detail = reply->errorString().isEmpty()
                 ? QStringLiteral("HTTP %1").arg(httpStatus)
@@ -1524,16 +1603,36 @@ void AppCore::checkForUpdates() {
         }
 
         QJsonParseError parseError;
-        const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
+        const QByteArray manifestData = reply->read(65537);
+        const QJsonDocument doc = QJsonDocument::fromJson(manifestData, &parseError);
         reply->deleteLater();
 
-        if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        if (manifestData.size() > 65536 || parseError.error != QJsonParseError::NoError || !doc.isObject()) {
             result["message"] = "UPDATE MANIFEST IS NOT VALID JSON.";
             emit updateCheckFinished(result);
             return;
         }
 
         const QJsonObject manifest = doc.object();
+        if (handheldBuild()) {
+            QString error;
+            if (!HandheldUpdate::validManifest(manifest, &error, handheldReleaseInfo())) {
+                result["message"] = error;
+                emit updateCheckFinished(result);
+                return;
+            }
+            m_checkedHandheldUpdate = manifest;
+            const QString latest = manifest.value("app_version").toString();
+            const int revision = manifest.value("revision").toInt();
+            const bool newer = HandheldUpdate::isNewer(manifest, appVersion(), handheldReleaseInfo().value("revision").toInt());
+            result["latestVersion"] = latest;
+            result["latestRevision"] = revision;
+            result["ok"] = true;
+            result["status"] = newer ? "available" : "current";
+            result["message"] = newer ? "A HANDHELD UPDATE IS READY." : "YOUR HANDHELD IS UP TO DATE.";
+            emit updateCheckFinished(result);
+            return;
+        }
         const QString manifestVersion = manifest.value("version").toString();
         const QString latestVersion = manifest.value("app_version").toString(manifestVersion);
         const QString sourceArchive = manifest.value("source_archive").toString();
@@ -1571,7 +1670,52 @@ void AppCore::installUpdate() {
     result["status"] = "error";
 
     if (!canInstallUpdates()) {
-        result["message"] = "UPDATES INSTALL FROM THE RASPBERRY PI IMAGE ONLY.";
+        result["message"] = handheldBuild() ? "THIS HANDHELD NEEDS THE ONE-TIME OTA SETUP UPDATE." : "UPDATES INSTALL FROM THE RASPBERRY PI IMAGE ONLY.";
+        emit updateInstallFinished(result);
+        return;
+    }
+
+    if (handheldBuild()) {
+        if (m_checkedHandheldUpdate.isEmpty()) {
+            result["message"] = "CHECK FOR UPDATES BEFORE INSTALLING.";
+            emit updateInstallFinished(result);
+            return;
+        }
+        QFile current(QStringLiteral("/run/muos/tater-tube/update-state.json"));
+        if (current.open(QIODevice::ReadOnly)) {
+            const auto state = QJsonDocument::fromJson(current.readAll()).object();
+            const qint64 pid = state.value("pid").toInteger();
+            QFile args(QStringLiteral("/proc/%1/cmdline").arg(pid));
+            if (state.value("status").toString() == QLatin1String("running") && args.open(QIODevice::ReadOnly)
+                && args.readAll().contains("ota-update.py")) {
+                result["message"] = "AN UPDATE IS ALREADY RUNNING.";
+                emit updateInstallFinished(result);
+                return;
+            }
+        }
+        current.close();
+        QFile::remove(QStringLiteral("/run/muos/tater-tube/update-state.json"));
+        QProcess helper;
+        RuntimePlatform::prepareDetachedHelper(helper);
+        helper.setProgram(QStringLiteral("/usr/bin/python3"));
+        helper.setArguments({handheldUpdateHelper(), QStringLiteral("--manifest"), updateManifestUrl(),
+            QStringLiteral("--expected-sha256"), m_checkedHandheldUpdate.value("archive_sha256").toString(),
+            QStringLiteral("--data-root"), m_dataRoot});
+        helper.setWorkingDirectory(m_dataRoot);
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        for (const QString &key : {QStringLiteral("LD_LIBRARY_PATH"), QStringLiteral("LD_PRELOAD"),
+                                   QStringLiteral("PYTHONHOME"), QStringLiteral("PYTHONPATH")}) env.remove(key);
+        helper.setProcessEnvironment(env);
+        helper.setStandardOutputFile(m_dataRoot + QStringLiteral("/update.log"), QIODevice::Append);
+        helper.setStandardErrorFile(m_dataRoot + QStringLiteral("/update.log"), QIODevice::Append);
+        const bool started = helper.startDetached(&m_handheldUpdatePid);
+        result["ok"] = started;
+        result["status"] = started ? "started" : "error";
+        result["message"] = started ? "DOWNLOADING UPDATE. KEEP POWER CONNECTED." : "COULD NOT START THE HANDHELD UPDATER.";
+        if (started) {
+            m_handheldUpdateState.clear();
+            m_handheldUpdateTimer->start();
+        }
         emit updateInstallFinished(result);
         return;
     }

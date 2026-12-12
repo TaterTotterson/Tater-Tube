@@ -999,7 +999,7 @@ FocusScope {
         horizontalAlignment: Text.AlignHCenter
         width: root.sw * 0.78
         wrapMode: Text.WordWrap
-        font.pixelSize: root.sh * 0.045
+        font.pixelSize: root.uiFont(0.045)
         z: 6
     }
 
@@ -1027,7 +1027,7 @@ FocusScope {
             color: root.primaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.055
+            font.pixelSize: root.uiFont(0.055)
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
         }

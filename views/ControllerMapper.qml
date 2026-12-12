@@ -138,8 +138,8 @@ FocusScope {
         subtitle: saved ? "Saved" : "Global"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Rectangle {
@@ -147,8 +147,8 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: root.sw * 0.115625
-        anchors.rightMargin: root.sw * 0.115625
+        anchors.leftMargin: root.contentLeft
+        anchors.rightMargin: root.contentLeft
         height: root.sh * 0.52
         color: "black"
         border.color: root.primaryColor
@@ -172,7 +172,7 @@ FocusScope {
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: root.sh * 0.0333333
+            font.pixelSize: root.uiFont(0.0333333)
         }
 
         Text {
@@ -193,7 +193,7 @@ FocusScope {
             elide: Text.ElideRight
             fontSizeMode: Text.Fit
             minimumPixelSize: root.sh * 0.08
-            font.pixelSize: root.sh * 0.19
+            font.pixelSize: root.uiFont(0.19)
         }
 
         Column {
@@ -215,7 +215,7 @@ FocusScope {
                 fontSizeMode: Text.Fit
                 minimumPixelSize: root.sh * 0.035
                 elide: Text.ElideRight
-                font.pixelSize: root.sh * 0.07
+                font.pixelSize: root.uiFont(0.07)
             }
 
             Text {
@@ -226,7 +226,7 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 width: parent.width
                 elide: Text.ElideRight
-                font.pixelSize: root.sh * 0.0333333
+                font.pixelSize: root.uiFont(0.0333333)
             }
 
             Rectangle {
@@ -247,7 +247,7 @@ FocusScope {
                     elide: Text.ElideRight
                     fontSizeMode: Text.Fit
                     minimumPixelSize: root.sh * 0.028
-                    font.pixelSize: root.sh * 0.05
+                    font.pixelSize: root.uiFont(0.05)
                 }
             }
 
@@ -261,7 +261,7 @@ FocusScope {
                 elide: Text.ElideRight
                 fontSizeMode: Text.Fit
                 minimumPixelSize: root.sh * 0.021
-                font.pixelSize: root.sh * 0.0291667
+                font.pixelSize: root.uiFont(0.0291667)
             }
         }
     }

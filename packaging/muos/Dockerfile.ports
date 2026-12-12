@@ -1,0 +1,10 @@
+FROM tater-tube-muos-runtimes-builder:debian13
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libbz2-dev liblzma-dev libzip-dev libogg-dev libvorbis-dev libopusfile-dev \
+    libtinyxml2-dev libspdlog-dev libfmt-dev libsdl2-net-dev \
+    nlohmann-json3-dev libglew-dev libgles2-mesa-dev lsb-release \
+    libpng-dev libfreetype-dev libunwind-dev zipcmp zipmerge ziptool \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work

@@ -21,6 +21,7 @@ FocusScope {
     property int updateChoiceIndex: 0
     property string updateMessage: ""
     property string updateDetail: ""
+    property real updatePercent: -1
     property var updateOptions: []
     property var sshInfo: ({})
     property var bluetoothInfo: ({})
@@ -225,23 +226,28 @@ FocusScope {
             value: clockParts.period
         })
 
-        var ssh = settingsRoot.refreshSshInfo()
-        items.push({
-            type: "ssh_toggle",
-            label: "SSH Access",
-            value: settingsRoot.sshRowValue(ssh),
-            available: !!ssh.available,
-            enabled: !!ssh.enabled
-        })
+        if (!appCore.handheldBuild) {
+            var ssh = settingsRoot.refreshSshInfo()
+            items.push({
+                type: "ssh_toggle",
+                label: "SSH Access",
+                value: settingsRoot.sshRowValue(ssh),
+                available: !!ssh.available,
+                enabled: !!ssh.enabled
+            })
 
-        var fan = settingsRoot.refreshArgonFanInfo()
-        items.push({
-            type: "argon_fan",
-            label: "Argon Fan",
-            value: settingsRoot.argonFanRowValue(fan),
-            available: !!fan.available,
-            options: ["AUTO","OFF","25%","50%","75%","100%"]
-        })
+            var fan = settingsRoot.refreshArgonFanInfo()
+            items.push({
+                type: "argon_fan",
+                label: "Argon Fan",
+                value: settingsRoot.argonFanRowValue(fan),
+                available: !!fan.available,
+                options: ["AUTO","OFF","25%","50%","75%","100%"]
+            })
+        }
+        if (appCore.handheldBuild)
+            items.push({ type: "action", action: "device_settings",
+                         label: "Device Settings", value: "OPEN" })
         items.push({ type: "action", action: "check_updates", label: "Check For Updates", value: root.appVersion })
     }
 
@@ -303,6 +309,12 @@ FocusScope {
     }
 
     function buildBluetoothItems(items) {
+        if (appCore.handheldBuild) {
+            items.push({ type: "action", action: "device_bluetooth", label: "Bluetooth Devices", value: "OPEN" })
+            items.push({ type: "action", action: "map_controller", label: "Map Controller",
+                         value: inputManager.gamepadConnected ? "READY" : "NO PAD" })
+            return
+        }
         var bt = settingsRoot.refreshBluetoothInfo()
         var knownDevices = []
         var devices = bt.devices || []
@@ -710,6 +722,7 @@ FocusScope {
     }
 
     function beginUpdateCheck() {
+        updatePercent = -1
         updateBusy = true
         updateChoiceIndex = 0
         updateMessage = "CHECKING FOR UPDATES..."
@@ -728,6 +741,9 @@ FocusScope {
         updateDetail = latestVersion.length > 0
             ? "CURRENT " + currentVersion + "  LATEST " + latestVersion
             : "CURRENT " + currentVersion
+        if (result.currentRevision !== undefined)
+            updateDetail = "CURRENT " + currentVersion + " / " + result.currentRevision
+                    + (latestVersion.length > 0 ? "    LATEST " + latestVersion + " / " + (result.latestRevision || 0) : "")
 
         if (status === "available" && result.canInstall) {
             updateOptions = [
@@ -736,7 +752,7 @@ FocusScope {
             ]
         } else {
             if (status === "available" && !result.canInstall)
-                updateMessage = updateMessage + " INSTALL FROM THE PI IMAGE."
+                updateMessage = updateMessage + (appCore.handheldBuild ? " OTA SETUP IS REQUIRED." : " INSTALL FROM THE PI IMAGE.")
             updateOptions = [{ label: "OK", action: "cancel" }]
         }
         updateChoiceIndex = 0
@@ -746,7 +762,7 @@ FocusScope {
         if ((result.status || "") === "started") {
             updateBusy = true
             updateMessage = result.message || "INSTALLING UPDATE. TATER TUBE WILL RESTART."
-            updateDetail = "SWITCHING TO UPDATE PROGRESS"
+            updateDetail = appCore.handheldBuild ? "KEEP POWER CONNECTED" : "SWITCHING TO UPDATE PROGRESS"
             updateOptions = []
         } else {
             updateBusy = false
@@ -773,6 +789,13 @@ FocusScope {
         }
         function onUpdateInstallFinished(result) {
             settingsRoot.handleUpdateInstallResult(result)
+        }
+        function onUpdateInstallProgress(state) {
+            updateOverlayVisible = true
+            updateBusy = true
+            updateMessage = state.message || "UPDATING TATER"
+            updateDetail = state.detail || "KEEP POWER CONNECTED"
+            updatePercent = state.percent === undefined ? -1 : state.percent
         }
         function onBluetoothScanFinished(result) {
             settingsRoot.finishBluetoothScan(result)
@@ -806,8 +829,8 @@ FocusScope {
             : (settingsMode === "section" ? sectionTitle(activeSection) : root.appVersion)
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125 //60
-        anchors.leftMargin: root.sw * 0.125 //80
+        anchors.topMargin: root.headerTop //60
+        anchors.leftMargin: root.headerLeft //80
     }
 
     ListView {
@@ -815,10 +838,10 @@ FocusScope {
         model: settingsItems
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25 //120
-        anchors.leftMargin: root.sw * 0.115625 //74
-        width: root.sw * 0.76875 //492
-        height: root.sh * 0.525 //252
+        anchors.topMargin: root.contentTop //120
+        anchors.leftMargin: root.contentLeft //74
+        width: root.contentWidth //492
+        height: root.contentHeight //252
         clip: true
         focus: true
 
@@ -873,6 +896,10 @@ FocusScope {
                     currentIndex: settingsList.currentIndex,
                     sectionKey: activeSection
                 })
+            } else if (row && row.type === "action" && (row.action === "device_settings" || row.action === "device_bluetooth")) {
+                settingsRoot.navigateTo("views/DeviceSettings.qml", { section: row.action === "device_bluetooth" ? "bluetooth" : "home" }, {
+                    currentIndex: settingsList.currentIndex, sectionKey: activeSection
+                })
             } else if (row && row.type === "action" && row.action === "check_updates") {
                 settingsRoot.beginUpdateCheck()
             } else if (row && row.type === "action" && row.action === "scan_bluetooth") {
@@ -918,7 +945,7 @@ FocusScope {
 
         delegate: Item {
             width: settingsList.width
-            height: root.sh * 0.0583333 //28
+            height: root.menuRowHeight //28
 
             // --- SECTION LABEL ---
             Text {
@@ -931,7 +958,7 @@ FocusScope {
                 topPadding: root.sh * 0.0020833 //1
                 leftPadding: root.sw * 0.009375 //6
                 rightPadding: root.sw * 0.009375 //6
-                font.pixelSize: root.sh * 0.0291667 //14
+                font.pixelSize: root.uiFont(0.0291667) //14
             }
 
             // --- SELECTABLE ROW ---
@@ -954,7 +981,7 @@ FocusScope {
                     leftPadding: root.sw * 0.009375 //6
                     rightPadding: root.sw * 0.009375 //6
                     bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
 
                 // Value / arrow indicator
@@ -972,7 +999,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         topPadding: root.sh * 0.0041667 //2
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.sh * 0.0375 //18
+                        font.pixelSize: root.uiFont(0.0375) //18
                     }
                     Text {
                         visible: modelData.type === "list_single" || modelData.type === "clock_part" || modelData.type === "toggle" || modelData.type === "argon_fan" || modelData.value !== undefined
@@ -985,7 +1012,7 @@ FocusScope {
                         leftPadding: root.sw * 0.009375 //6
                         rightPadding: root.sw * 0.009375 //6
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize:root.sh * 0.05 //24
+                        font.pixelSize:root.uiFont(0.05) //24
                     }
                     Text {
                         visible: modelData.type === "settings_category" || modelData.type === "submenu" || modelData.type === "list_single" || modelData.type === "clock_part" || modelData.type === "toggle" || (modelData.type === "argon_fan" && modelData.available === true) || modelData.type === "action" || modelData.type === "bluetooth_device" || modelData.type === "bluetooth_known" || modelData.type === "bluetooth_forget" || (modelData.type === "ssh_toggle" && modelData.available === true) || (modelData.type === "bluetooth_toggle" && modelData.available === true)
@@ -995,7 +1022,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         topPadding: root.sh * 0.0041667 //2
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.sh * 0.0375 //18
+                        font.pixelSize: root.uiFont(0.0375) //18
                     }
                 }
             }
@@ -1046,7 +1073,7 @@ FocusScope {
         Rectangle {
             color: root.staticBackgroundEnabled ? "transparent" : root.surfaceColor
             anchors.centerIn: parent
-            width: root.sw * 0.76875 //492
+            width: root.contentWidth //492
             height: root.sh * 0.4166667 //200
 
             Column {
@@ -1058,7 +1085,7 @@ FocusScope {
                     text: "SOFTWARE UPDATE"
                     color: root.secondaryColor
                     font.family: root.globalFont
-                    font.pixelSize: root.sh * 0.0333333 //16
+                    font.pixelSize: root.uiFont(0.0333333) //16
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
 
@@ -1070,7 +1097,7 @@ FocusScope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     width: updateDialogColumn.width
-                    font.pixelSize: root.sh * 0.0416667 //20
+                    font.pixelSize: root.uiFont(0.0416667) //20
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
 
@@ -1082,8 +1109,20 @@ FocusScope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     width: updateDialogColumn.width
-                    font.pixelSize: root.sh * 0.0333333 //16
+                    font.pixelSize: root.uiFont(0.0333333) //16
                     anchors.horizontalCenter: parent.horizontalCenter
+                }
+
+                Rectangle {
+                    visible: updateBusy && updatePercent >= 0
+                    width: updateDialogColumn.width
+                    height: Math.max(5, root.sh * 0.014)
+                    color: root.secondaryColor
+                    Rectangle {
+                        width: parent.width * Math.max(0, Math.min(100, updatePercent)) / 100
+                        height: parent.height
+                        color: root.accentColor
+                    }
                 }
 
                 Column {
@@ -1092,7 +1131,7 @@ FocusScope {
                         model: updateOptions
                         delegate: Item {
                             width: updateDialogColumn.width
-                            height: root.sh * 0.0583333 //28
+                            height: root.menuRowHeight //28
 
                             Rectangle {
                                 anchors.fill: updateOptionText
@@ -1112,7 +1151,7 @@ FocusScope {
                                 leftPadding: root.sw * 0.009375 //6
                                 rightPadding: root.sw * 0.009375 //6
                                 bottomPadding: root.sh * 0.00625 //3
-                                font.pixelSize: root.sh * 0.05 //24
+                                font.pixelSize: root.uiFont(0.05) //24
                             }
                         }
                     }

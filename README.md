@@ -19,7 +19,12 @@
 
 # Tater Tube
 
-Tater Tube is a retro VCR-style media frontend for Raspberry Pi appliance builds.
+Tater Tube is a retro VCR-style media frontend for Raspberry Pi and Linux handhelds.
+
+Version **1.9.8** adds 14 muOS handheld models with built-in Wi-Fi, Tater device
+setup and recovery, ROM download progress and managed storage, and matching OTA
+packages. See [what changed](CHANGELOG.md) and the
+[handheld device list and installation guide](HANDHELDS.md).
 
 It ships as ready-to-flash Raspberry Pi images for:
 
@@ -81,6 +86,26 @@ Run Tater Tube Server on a NAS, desktop, or home server, usually through Docker.
 - Launches directly into RetroArch
 - Supports common Pi-friendly systems through Nintendo 64 and PlayStation when matching cores are available
 - Uses one global RetroPad controller map across cores
+- Matches native-port ROMs by filename without MD5/SHA scans
+- Shows ROM download progress; Home cancels preparation
+- Bounds downloaded ROM storage and removes the least recently played copies
+- Supports device-specific in-app OTA updates across the 14 included muOS Wi-Fi handheld profiles
+
+
+Downloaded ROMs use a shared least-recently-played cache. The default budget is
+50% of the filesystem containing Tater's data, capped at 128 GiB. Game Center →
+ROM Download Cache Limit also offers fixed limits up to 256 GiB. Every download
+leaves 5% of the filesystem free (at least 512 MiB, at most 2 GiB), even when the
+selected cache limit is larger. If a game cannot fit, Tater explains the problem
+before launching; existing saves are preserved.
+
+The preparation screen shows the game title, transferred bytes, percentage and
+speed; Home cancels. Network games are prepared locally before the emulator
+starts, including CUE/BIN and M3U companions. Missing cache files are downloaded
+again on the next selection. Only registered ROM copies are evicted, in order
+of recent use; source libraries, saves, states, settings and generated port
+assets are retained. Local ROM libraries are played in place. Port ROM copies
+share the same budget. No ROM checksums are calculated for these downloads.
 
 ### PC Link
 
@@ -141,6 +166,10 @@ Search results return launch IDs such as `vod:movie:...`, `vod:show:...`, and `g
 
 ## Install
 
+- [muOS handheld images](HANDHELDS.md) — model selection and builds for the
+  14 included devices with built-in Wi-Fi, with Tater startup/setup, media and
+  game runtimes, device settings and per-model OTA packages. The original
+  [RG40XX H development history](RG40XXH.md) remains available.
 - [Flash the ready-to-flash Raspberry Pi image](INSTALL.md#flash-the-ready-to-flash-image)
 - [Update an existing Tater Tube image](INSTALL.md#update-an-existing-tater-tube-image)
 - [Build a custom image](INSTALL.md#build-a-custom-image)

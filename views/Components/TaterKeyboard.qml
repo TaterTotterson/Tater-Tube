@@ -15,6 +15,7 @@ FocusScope {
     property bool uppercase: false
     property real screenWidth: width
     property real screenHeight: height
+    property bool handheldLayout: false
     property color primaryColor: "#FFFFFF"
     property color secondaryColor: "#E8E8E8"
     property color surfaceColor: "#050505"
@@ -145,7 +146,7 @@ FocusScope {
     Column {
         id: keyboardPanel
         anchors.centerIn: parent
-        width: keyboard.screenWidth * 0.82
+        width: keyboard.screenWidth * (keyboard.handheldLayout ? 0.92 : 0.82)
         spacing: keyboard.screenHeight * 0.012
 
         Text {
@@ -155,12 +156,12 @@ FocusScope {
             color: keyboard.secondaryColor
             font.family: keyboard.fontFamily
             font.capitalization: Font.AllUppercase
-            font.pixelSize: keyboard.screenHeight * 0.034
+            font.pixelSize: keyboard.screenHeight * (keyboard.handheldLayout ? 0.0425 : 0.034)
         }
 
         Rectangle {
             width: keyboardPanel.width
-            height: keyboard.screenHeight * 0.065
+            height: keyboard.screenHeight * (keyboard.handheldLayout ? 0.08 : 0.065)
             color: "transparent"
             border.color: keyboard.secondaryColor
             border.width: Math.max(1, keyboard.screenHeight * 0.002)
@@ -177,7 +178,7 @@ FocusScope {
                       : ""
                 color: keyboard.primaryColor
                 font.family: keyboard.fontFamily
-                font.pixelSize: keyboard.screenHeight * 0.038
+                font.pixelSize: keyboard.screenHeight * (keyboard.handheldLayout ? 0.0475 : 0.038)
                 elide: Text.ElideLeft
             }
         }
@@ -192,7 +193,7 @@ FocusScope {
                 property int rowIndex: index
                 property var rowKeys: modelData
                 width: keyboardPanel.width
-                height: keyboard.screenHeight * 0.064
+                height: keyboard.screenHeight * (keyboard.handheldLayout ? 0.078 : 0.064)
                 spacing: keyboard.screenWidth * 0.005
 
                 Repeater {
@@ -232,8 +233,8 @@ FocusScope {
                             font.family: keyboard.fontFamily
                             font.pixelSize:
                                 keyboardKeyDelegate.modelData.length > 1
-                                ? keyboard.screenHeight * 0.024
-                                : keyboard.screenHeight * 0.036
+                                ? keyboard.screenHeight * (keyboard.handheldLayout ? 0.03 : 0.024)
+                                : keyboard.screenHeight * (keyboard.handheldLayout ? 0.045 : 0.036)
                         }
                     }
                 }
@@ -246,7 +247,7 @@ FocusScope {
             horizontalAlignment: Text.AlignHCenter
             color: keyboard.secondaryColor
             font.family: keyboard.fontFamily
-            font.pixelSize: keyboard.screenHeight * 0.022
+            font.pixelSize: keyboard.screenHeight * (keyboard.handheldLayout ? 0.0275 : 0.022)
         }
     }
 }

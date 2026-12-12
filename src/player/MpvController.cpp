@@ -1,5 +1,7 @@
 #include "MpvController.h"
+#include "MpvIpc.h"
 #include "../AppCore.h"
+#include "../platform/RuntimePlatform.h"
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -233,6 +235,7 @@ MpvController::MpvController(const QString &appRoot, AppCore *appCore, QObject *
         m_connectTimer->stop();
         m_lastIpcEventMs = QDateTime::currentMSecsSinceEpoch();
         m_watchdogTimer->start();
+        sendCommand({"get_property", "command-list"}, 24001);
         sendCommand({"observe_property", 1, "time-pos"});
         sendCommand({"observe_property", 2, "duration"});
         sendCommand({"observe_property", 3, "playlist-pos"});
@@ -282,8 +285,12 @@ MpvController::MpvController(const QString &appRoot, AppCore *appCore, QObject *
 MpvController::~MpvController() {
     if (m_process && m_process->state() != QProcess::NotRunning) {
         m_process->terminate();
-        m_process->waitForFinished(2000);
+        if (!m_process->waitForFinished(2000)) {
+            m_process->kill();
+            m_process->waitForFinished(1000);
+        }
     }
+    restoreFramebufferState();
 }
 
 void MpvController::loadAndPlay(const QString &url, float startSeconds,
@@ -348,6 +355,8 @@ void MpvController::loadAndPlay(const QString &url, float startSeconds,
     }
     m_watchdogTimer->stop();
     m_ipc->abort();
+    m_loadfileSchemaKnown = false;
+    m_pendingLoadRequestId = 0;
     QFile::remove(m_socketPath);
     m_position    = 0;
     m_duration    = 0;
@@ -574,13 +583,29 @@ void MpvController::loadAndPlay(const QString &url, float startSeconds,
     connect(m_process,
             QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, &MpvController::onProcessFinished);
+    connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart || !m_framebufferVideo)
+            return;
+        m_connectTimer->stop();
+        restoreFramebufferState();
+        resumeQtWindows();
+        m_headlessMode = false;
+        setVideoTransitionActive(false);
+        emit playbackFailed();
+    });
     connect(m_process, &QProcess::readyRead, this, [this]() {
         const QByteArray out = m_process->readAll();
         if (!out.isEmpty())
             qWarning("[mpv] %s", out.trimmed().constData());
     });
 
+    if (audioOnly && m_framebufferVideo) {
+        restoreFramebufferState();
+        resumeQtWindows();
+    }
     m_headlessMode = detectHeadlessMode();
+    m_framebufferVideo = RuntimePlatform::handheldBuild()
+        && RuntimePlatform::framebufferVideo(QProcessEnvironment::systemEnvironment());
     if (m_headlessMode && isOtaMode && !muteAudio
             && !connectedPiHdmiAudioCard().isEmpty()) {
         // Raspberry Pi HDMI audio can latch its MAI FIFO underrun state while
@@ -607,7 +632,18 @@ void MpvController::loadAndPlay(const QString &url, float startSeconds,
         return;
     }
 
-    if (m_headlessMode) {
+    if (m_framebufferVideo) {
+        saveFramebufferState();
+        suspendQtWindows();
+        m_process->setProcessEnvironment(mpvProcessEnvironment(m_appRoot));
+        args << QString("--input-conf=%1").arg(m_inputConfPath)
+             << "--video-sync=audio" << "--no-input-terminal";
+        appendVideoArgs(args);
+        qDebug("[MpvController] framebuffer launch: mpv %s",
+               qPrintable(redactedMpvArgs(args).join(" ")));
+        m_process->start(bin, args);
+        m_connectTimer->start();
+    } else if (m_headlessMode) {
         {
             m_process->setProcessEnvironment(mpvProcessEnvironment(m_appRoot));
         }
@@ -678,12 +714,12 @@ void MpvController::loadAndPlay(const QString &url, float startSeconds,
         m_connectTimer->start();
     } else {
         // Desktop: X11 or Wayland compositor present.
-        // Remove WAYLAND_DISPLAY so mpv uses X11/Xwayland — the Wayland VO
-        // stalls waiting for wl_surface frame-done callbacks from labwc.
+        // Pi desktop sessions prefer Xwayland to avoid labwc frame-callback
+        // stalls. Preserve native Wayland on handhelds and Wayland-only sessions.
         // --no-native-fs avoids macOS Space-transition delays that can
         // prevent early OSD renders from appearing.
-        QProcessEnvironment env = mpvProcessEnvironment(m_appRoot);
-        env.remove("WAYLAND_DISPLAY");
+        QProcessEnvironment env = RuntimePlatform::videoEnvironment(
+            mpvProcessEnvironment(m_appRoot));
         m_process->setProcessEnvironment(env);
         args << QString("--input-conf=%1").arg(m_inputConfPath)
              << "--video-sync=audio"
@@ -726,7 +762,7 @@ bool MpvController::replaceCurrentFile(const QString &url,
 }
 
 bool MpvController::canReuseCurrentPlayback(const PlaybackRequest &request) const {
-    if (request.url.isEmpty() || request.audioOnly || m_currentAudioOnly ||
+    if (!m_loadfileSchemaKnown || request.url.isEmpty() || request.audioOnly || m_currentAudioOnly ||
         !m_hasLastPlaybackRequest || !isRunning() ||
         m_ipc->state() != QLocalSocket::ConnectedState)
         return false;
@@ -758,7 +794,7 @@ bool MpvController::canReuseCurrentPlayback(const PlaybackRequest &request) cons
 }
 
 bool MpvController::replaceCurrentPlayback(const PlaybackRequest &request) {
-    if (request.url.isEmpty() || !isRunning() ||
+    if (!m_loadfileSchemaKnown || request.url.isEmpty() || !isRunning() ||
         m_ipc->state() != QLocalSocket::ConnectedState)
         return false;
 
@@ -818,14 +854,9 @@ bool MpvController::replaceCurrentPlayback(const PlaybackRequest &request) {
         request.oscMode == QStringLiteral("ota-tv-quiet"))
         sendScriptMessage(QStringLiteral("240mp-ota-quiet-next-file"));
 
-    QJsonArray command{
-        QStringLiteral("loadfile"),
-        request.url,
-        QStringLiteral("replace"),
-        -1,
-        options
-    };
-    sendCommand(command);
+    m_pendingLoadRequestId = ++m_nextLoadRequestId;
+    sendCommand(MpvIpc::loadfile(request.url, options, m_loadfileHasIndex),
+                m_pendingLoadRequestId);
     m_lastPlaybackRequest = request;
     m_hasLastPlaybackRequest = true;
     m_currentStayIdle = !request.audioOnly;
@@ -1070,6 +1101,22 @@ void MpvController::onIpcReadyRead() {
         const QByteArray line = m_ipc->readLine().trimmed();
         const QJsonObject obj = QJsonDocument::fromJson(line).object();
         if (obj.isEmpty()) continue;
+        const int requestId = obj.value("request_id").toInt();
+        if (requestId == 24001) {
+            const auto commands = obj.value("data").toArray();
+            m_loadfileSchemaKnown = !commands.isEmpty();
+            m_loadfileHasIndex = MpvIpc::loadfileHasIndex(commands);
+            continue;
+        }
+        if (requestId != 0 && requestId == m_pendingLoadRequestId) {
+            m_pendingLoadRequestId = 0;
+            const QString error = obj.value("error").toString();
+            if (error != QStringLiteral("success")) {
+                qWarning("[MpvController] File handoff failed: %s", qPrintable(error));
+                emit playbackFailed();
+            }
+            continue;
+        }
         const QString event = obj["event"].toString();
         // property-change is the hot path (fires many times per second), so test
         // it first; only other events pay for the end-file check below.
@@ -1270,6 +1317,7 @@ void MpvController::onProcessFinished() {
 void MpvController::doHeadlessRestore(int pos, int dur, bool naturalEof,
                                       bool playbackError,
                                       bool completionAlreadyDelivered) {
+    restoreFramebufferState();
 #ifdef Q_OS_LINUX
     if (m_qtDrmFd >= 0) {
         if (m_qtDrmMasterDropped && ::ioctl(m_qtDrmFd, DRM_IOCTL_SET_MASTER, 0) < 0) {
@@ -1317,14 +1365,64 @@ void MpvController::suspendQtWindows() {
         m_suspendedQtWindows.append(QPointer<QWindow>(window));
         window->setVisible(false);
     }
+    RuntimePlatform::displayOwnership(true);
 }
 
 void MpvController::resumeQtWindows() {
+    RuntimePlatform::displayOwnership(false);
     for (const QPointer<QWindow> &window : m_suspendedQtWindows) {
         if (window)
             window->setVisible(true);
     }
     m_suspendedQtWindows.clear();
+}
+
+void MpvController::saveFramebufferState() {
+#ifdef Q_OS_LINUX
+    if (qEnvironmentVariableIntValue("TATER_TUBE_DRM_HANDOFF") == 1)
+        return;
+    if (m_framebufferFd >= 0)
+        return;
+    m_framebufferFd = ::open("/dev/fb0", O_RDWR | O_CLOEXEC);
+    if (m_framebufferFd < 0
+            || ::ioctl(m_framebufferFd, FBIOGET_VSCREENINFO, &m_savedFramebuffer) < 0) {
+        qWarning("[MpvController] Could not save framebuffer state: %s", strerror(errno));
+        if (m_framebufferFd >= 0)
+            ::close(m_framebufferFd);
+        m_framebufferFd = -1;
+        return;
+    }
+    qDebug("[MpvController] Saved framebuffer %ux%u, %u bpp, offset %u,%u",
+           m_savedFramebuffer.xres, m_savedFramebuffer.yres,
+           m_savedFramebuffer.bits_per_pixel,
+           m_savedFramebuffer.xoffset, m_savedFramebuffer.yoffset);
+#endif
+}
+
+void MpvController::restoreFramebufferState() {
+#ifdef Q_OS_LINUX
+    if (m_framebufferFd < 0)
+        return;
+    fb_var_screeninfo current = {};
+    if (::ioctl(m_framebufferFd, FBIOGET_VSCREENINFO, &current) == 0) {
+        if (current.xres != m_savedFramebuffer.xres
+                || current.yres != m_savedFramebuffer.yres
+                || current.xres_virtual != m_savedFramebuffer.xres_virtual
+                || current.yres_virtual != m_savedFramebuffer.yres_virtual
+                || current.bits_per_pixel != m_savedFramebuffer.bits_per_pixel) {
+            m_savedFramebuffer.activate = FB_ACTIVATE_NOW;
+            if (::ioctl(m_framebufferFd, FBIOPUT_VSCREENINFO, &m_savedFramebuffer) < 0)
+                qWarning("[MpvController] Could not restore framebuffer mode: %s", strerror(errno));
+        }
+        if (::ioctl(m_framebufferFd, FBIOPAN_DISPLAY, &m_savedFramebuffer) < 0)
+            qWarning("[MpvController] Could not restore framebuffer offset: %s", strerror(errno));
+        else
+            qDebug("[MpvController] Restored framebuffer offset %u,%u",
+                   m_savedFramebuffer.xoffset, m_savedFramebuffer.yoffset);
+    }
+    ::close(m_framebufferFd);
+    m_framebufferFd = -1;
+#endif
 }
 
 void MpvController::setAudioLevel(double level) {
@@ -1390,10 +1488,11 @@ bool MpvController::shouldRetryPi3SoftwareFallback(bool playbackError) const {
            !m_lastPlaybackRequest.url.isEmpty();
 }
 
-void MpvController::sendCommand(const QJsonArray &args) {
+void MpvController::sendCommand(const QJsonArray &args, int requestId) {
     if (m_ipc->state() != QLocalSocket::ConnectedState) return;
     QJsonObject cmd;
     cmd["command"] = args;
+    if (requestId != 0) cmd["request_id"] = requestId;
     m_ipc->write(QJsonDocument(cmd).toJson(QJsonDocument::Compact) + "\n");
 }
 
@@ -1456,7 +1555,14 @@ void MpvController::appendVideoArgs(QStringList &args) const {
         }
     }
 
-    if (m_headlessMode) {
+    if (m_framebufferVideo) {
+        args << "--vo=sdl" << "--hwdec=no" << "--input-gamepad=no";
+    } else if (RuntimePlatform::handheldBuild() && !m_headlessMode
+            && !qgetenv("WAYLAND_DISPLAY").isEmpty()) {
+        // InputManager owns the gamepad; mpv keeps the normal hardware keys.
+        args << "--vo=gpu" << "--gpu-context=wayland" << "--hwdec=auto-safe"
+             << "--profile=fast" << "--input-gamepad=no";
+    } else if (m_headlessMode) {
         if (m_videoProfile == VideoProfile::Pi4) {
             // Keep decoded H.264 frames in DRM Prime buffers. The video uses the
             // hardware overlay plane while mpv's OSD stays on the primary plane,

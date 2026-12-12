@@ -1,0 +1,24 @@
+# Tater Tube integration for the source revision in rocknix.lock.json.
+PKG_NAME="tater-tube"
+PKG_VERSION="@SNAPSHOT@"
+PKG_LICENSE="GPL-3.0-only"
+PKG_SITE="https://github.com/TaterTotterson/Tater-Tube"
+PKG_URL=""
+PKG_ARCH="aarch64"
+PKG_DEPENDS_TARGET="toolchain qt6 SDL2 libdrm mpv emulationstation"
+PKG_LONGDESC="Experimental Tater Tube frontend for the Anbernic RG40XX H"
+PKG_TOOLCHAIN="cmake"
+
+PKG_CMAKE_OPTS_TARGET="-DCMAKE_INSTALL_PREFIX=/usr \
+                       -DCMAKE_INSTALL_LIBDIR=lib \
+                       -DQT_HOST_PATH=${TOOLCHAIN}/usr/local/qt6 \
+                       -DTATER_TUBE_HANDHELD=ON \
+                       -DBUILD_TESTING=OFF"
+
+post_makeinstall_target() {
+  cp -a "${PKG_DIR}/files/usr/." "${INSTALL}/usr/"
+  mkdir -p "${INSTALL}/usr/lib/systemd/system/essway.service.d"
+  cp "${PKG_DIR}/files/tater-tube-session.conf" \
+     "${INSTALL}/usr/lib/systemd/system/essway.service.d/50-tater-tube.conf"
+  cp "${PKG_DIR}/build-info.json" "${INSTALL}/usr/share/240mp/handheld-build.json"
+}

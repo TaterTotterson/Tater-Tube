@@ -1,0 +1,47 @@
+#pragma once
+#include <QObject>
+#include <QPointer>
+#include <QProcess>
+#include <QVariantMap>
+#include <QTimer>
+
+class DeviceSettingsBackend : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool available READ available CONSTANT)
+    Q_PROPERTY(bool supervised READ supervised CONSTANT)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
+    Q_PROPERTY(int batteryPercent READ batteryPercent NOTIFY batteryChanged)
+    Q_PROPERTY(bool charging READ charging NOTIFY batteryChanged)
+    Q_PROPERTY(QVariantMap setupState READ setupState NOTIFY setupStateChanged)
+public:
+    explicit DeviceSettingsBackend(QObject *parent = nullptr);
+    ~DeviceSettingsBackend() override;
+    bool available() const;
+    bool supervised() const;
+    bool busy() const { return !m_process.isNull(); }
+    QVariantMap state() const { return m_state; }
+    int batteryPercent() const { return m_batteryPercent; }
+    bool charging() const { return m_charging; }
+    QVariantMap setupState() const { return m_setupState; }
+    static QVariantMap readBatteryInfo(const QString &capacityPath, const QString &chargerPath);
+    Q_INVOKABLE void refreshBattery();
+    Q_INVOKABLE bool request(const QString &operation, const QVariantMap &params = {});
+    Q_INVOKABLE bool sessionAction(const QString &action);
+signals:
+    void busyChanged();
+    void stateChanged();
+    void batteryChanged();
+    void setupStateChanged();
+    void completed(const QString &operation, const QVariantMap &result);
+private:
+    void finish(QProcess *process, const QString &operation, bool started);
+    QString m_helper;
+    QPointer<QProcess> m_process;
+    QVariantMap m_state;
+    int m_batteryPercent = -1;
+    bool m_charging = false;
+    QTimer m_batteryTimer;
+    QTimer m_setupTimer;
+    QVariantMap m_setupState;
+};

@@ -1,0 +1,23 @@
+{
+  "mpv": {
+    "version": "0.35.1",
+    "revision": "140ec21c89d671d392877a7f3b91d67e7d7b9239",
+    "url": "https://codeload.github.com/mpv-player/mpv/tar.gz/140ec21c89d671d392877a7f3b91d67e7d7b9239",
+    "filename": "mpv-0.35.1.tar.gz",
+    "sha256": "0b543029e212b8ed7379ab59eca784b81dfdc266f12598549f79bc7b490ea6e5"
+  },
+  "ffmpeg_headers": {
+    "version": "4.4.4",
+    "revision": "71fb6132637a2a430375c24afc381fff8b854fe7",
+    "url": "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/71fb6132637a2a430375c24afc381fff8b854fe7",
+    "filename": "ffmpeg-4.4.4-headers.tar.gz",
+    "sha256": "8d15d3ce21b271b3ec1c341999035494488b2acc9b4fd581502b84a87a0e9ea5"
+  },
+  "waf": {
+    "version": "2.0.24",
+    "url": "https://waf.io/waf-2.0.24",
+    "sha256": "93909bca823a675f9f40af7c65b24887c3a3c0efdf411ff1978ba827194bdeb0"
+  },
+  "target": "muOS 2606.0_ANDROMEDA db2a3bd0 RG40XX H",
+  "native_media_abi": "FFmpeg 4.4 / SDL2 2.28.5 / libass 9 / ALSA 2"
+}

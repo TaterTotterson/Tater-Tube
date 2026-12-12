@@ -14,7 +14,7 @@ FocusScope {
     property string moduleIcon: _moduleInfo.icon || ""
 
     property string mode: "loading"
-    readonly property bool menuSoundSessionActive: mode === "playing" || mode === "tv"
+    readonly property bool menuSoundSessionActive: mode === "playing" || mode === "resolving" || mode === "tv"
     property string statusText: "LOADING PLAYLISTS..."
     property string playlistTitle: "YOUTUBE PLAYLIST"
     property string playlistInput: ""
@@ -40,6 +40,12 @@ FocusScope {
     property bool loadingPlaylist: false
     property bool addingPlaylist: false
     property bool stoppingPlayback: false
+    property int videoResolveSerial: 0
+    property string pendingVideoResolveId: ""
+    property var pendingVideoItem: ({})
+    property int openingSeconds: 0
+    property int tvResolveFailures: 0
+    property string tvStreamError: ""
     property string addPlaylistKind: "regular"
     property string addReturnMode: "library"
     property string pendingPlaylistKind: "regular"
@@ -173,6 +179,8 @@ FocusScope {
     }
 
     function loadPlaylistLibrary(preferredIndex) {
+        cancelPlaylistPlaybackResolve()
+        youtubePlaylistBackend.cancel_playlist_load()
         tvTuneTimer.stop()
         cancelTvResolve()
         tvModeActive = false
@@ -190,6 +198,8 @@ FocusScope {
     }
 
     function showTvMenu() {
+        youtubePlaylistBackend.cancel_playlist_load()
+        loadingPlaylist = false
         tvTuneTimer.stop()
         cancelTvResolve()
         tvModeActive = false
@@ -612,6 +622,8 @@ FocusScope {
             return
 
         cancelTvResolve()
+        tvStreamError = ""
+        openingSeconds = 0
         var channel = tvChannels[tvCurrentChannelIndex]
         var resolved = findTvScheduleItem(channel)
         if (!resolved || !resolved.item || !resolved.item.url) {
@@ -663,9 +675,32 @@ FocusScope {
             return
         }
 
+        if (root.handheldUi) {
+            failTvStream(result && result.message ? result.message : "VIDEO UNAVAILABLE")
+            return
+        }
+
         launchTvPlayback(pending.url || "", pending.offset || 0.0,
                          pending.label || statusText, true, pending.format || "",
                          pending.item)
+    }
+
+    function failTvStream(message) {
+        tvResolveFailures++
+        tvStreamError = message || "VIDEO UNAVAILABLE"
+        tvTransitionBlankVisible = false
+        tvTuningStaticVisible = true
+        tvStreamStarted = false
+        if (mpvController.running) {
+            tvStoppingForTune = true
+            mpvController.stop()
+        }
+        // Skip a bad playlist entry, but stop retrying an unavailable channel.
+        if (tvResolveFailures < 3 && tvChannels.length > 0) {
+            playNextTvScheduleItem()
+        } else {
+            statusText = "CHANNEL UNAVAILABLE"
+        }
     }
 
     function playNextTvScheduleItem() {
@@ -695,6 +730,14 @@ FocusScope {
             index = tvChannels.length - 1
         if (index >= tvChannels.length)
             index = 0
+        // Wrapping a one-playlist lineup selects the channel already playing.
+        // Keep that stream (or its pending lookup) instead of covering it and
+        // starting the same expensive YouTube extraction again.
+        if (index === tvCurrentChannelIndex &&
+                (tvStreamStarted || tvPendingResolveId !== "" || tvTuneTimer.running))
+            return
+        tvResolveFailures = 0
+        tvStreamError = ""
         if (tvCurrentChannelIndex !== index)
             tvPreviousChannelIndex = tvCurrentChannelIndex
         tvCurrentChannelIndex = index
@@ -865,6 +908,8 @@ FocusScope {
     }
 
     function exitTvMode() {
+        youtubePlaylistBackend.cancel_playlist_load()
+        loadingPlaylist = false
         tvTuneTimer.stop()
         cancelTvResolve()
         tvModeActive = false
@@ -902,6 +947,30 @@ FocusScope {
         currentVideoIndex = Math.max(0, Math.min(videos.length - 1, videoIndexForItem(item, index)))
         videoList.currentIndex = videoRowForVideoIndex(currentVideoIndex)
 
+        if (root.handheldUi) {
+            cancelPlaylistPlaybackResolve()
+            mode = "resolving"
+            statusText = "OPENING " + (item.title || "VIDEO")
+            openingSeconds = 0
+            if (mpvController.running)
+                mpvController.stop()
+            pendingVideoItem = item
+            pendingVideoResolveId = "video-" + (++videoResolveSerial)
+            youtubePlaylistBackend.resolve_video_stream(pendingVideoResolveId, item.url || "", playbackQuality())
+            return
+        }
+        launchPlaylistVideo(item, item.url || "", true)
+    }
+
+    function cancelPlaylistPlaybackResolve() {
+        if (pendingVideoResolveId !== "")
+            youtubePlaylistBackend.cancel_video_stream_resolve()
+        pendingVideoResolveId = ""
+        pendingVideoItem = ({})
+    }
+
+    function launchPlaylistVideo(item, url, allowYtdl) {
+
         var title = item.title || "VIDEO"
         statusText = "LOADING " + title
         mode = "playing"
@@ -915,8 +984,8 @@ FocusScope {
             series_title: currentPlaylist.title || playlistTitle || "",
             module_id: moduleId
         })
-        mpvController.loadAndPlay(item.url || "", 0.0, 0, -1, [], false, -1, 0.0,
-                                  "", false, "", false, title, false, true, format)
+        mpvController.loadAndPlay(url, 0.0, 0, -1, [], false, -1, 0.0,
+                                  "", false, "", false, title, false, allowYtdl, format)
     }
 
     function publicAccessSeriesKey() {
@@ -997,6 +1066,7 @@ FocusScope {
     }
 
     function returnToVideoList() {
+        cancelPlaylistPlaybackResolve()
         mode = videos.length > 0 ? "list" : "message"
         if (videos.length > 0)
             setVideoRowIndex(videoRowForVideoIndex(currentVideoIndex))
@@ -1014,6 +1084,13 @@ FocusScope {
     }
 
     Keys.onPressed: function(event) {
+        if (mode === "resolving") {
+            if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
+                returnToVideoList()
+                event.accepted = true
+            }
+            return
+        }
         if (mode === "library") {
             if (event.key === Qt.Key_Up) {
                 libraryList.currentIndex = Math.max(0, libraryList.currentIndex - 1)
@@ -1194,10 +1271,20 @@ FocusScope {
     Component.onCompleted: loadPlaylistLibrary(0)
 
     Component.onDestruction: {
+        cancelPlaylistPlaybackResolve()
+        cancelTvResolve()
+        youtubePlaylistBackend.cancel_playlist_load()
         if (menuSoundPlayer)
             menuSoundPlayer.setContextActive("qml:youtube-playback", false)
         if (mpvController.running)
             mpvController.stop()
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: mixRoot.mode === "resolving" || (mixRoot.tvModeActive && (mixRoot.tvLoading || mixRoot.tvPendingResolveId !== ""))
+        onTriggered: mixRoot.openingSeconds++
     }
 
     Timer {
@@ -1271,6 +1358,18 @@ FocusScope {
         }
 
         function onVideoStreamResolved(requestId, result) {
+            if (requestId === pendingVideoResolveId && pendingVideoResolveId !== "") {
+                var item = pendingVideoItem
+                pendingVideoResolveId = ""
+                pendingVideoItem = ({})
+                if (result && result.ok === true && result.url) {
+                    launchPlaylistVideo(item, result.url, false)
+                } else {
+                    mode = "message"
+                    statusText = result && result.message ? result.message : "VIDEO UNAVAILABLE"
+                }
+                return
+            }
             handleTvStreamResolved(requestId, result)
         }
     }
@@ -1330,6 +1429,10 @@ FocusScope {
                     tvStoppingForTune = false
                     return
                 }
+                if (root.handheldUi) {
+                    failTvStream("VIDEO COULD NOT PLAY")
+                    return
+                }
                 tvTransitionBlankVisible = false
                 tvTuningStaticVisible = true
                 tvStreamStarted = false
@@ -1355,6 +1458,8 @@ FocusScope {
             if (!tvModeActive)
                 return
             if (message === "240mp-ota-file-loaded") {
+                tvResolveFailures = 0
+                tvStreamError = ""
                 var showTunedChannel = tvChannelTunePending
                 tvChannelTunePending = false
                 tvTransitionBlankVisible = false
@@ -1407,13 +1512,18 @@ FocusScope {
                     )
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Text {
-        visible: mode === "loading" || mode === "message" || mode === "playing" || (mode === "tv" && tvLoading)
-        text: mode === "playing" ? statusText : statusText
+        visible: mode === "loading" || mode === "message" || mode === "playing" || mode === "resolving"
+                 || (mode === "tv" && (tvLoading || tvPendingResolveId !== "" || tvStreamError !== ""))
+        text: mode === "resolving" || (mode === "tv" && tvPendingResolveId !== "")
+              ? statusText + "\nOPENING VIDEO  " + openingSeconds + "S\nFIRST PLAY CAN TAKE A MINUTE\nB: BACK"
+              : (mode === "tv" && tvStreamError !== ""
+                 ? statusText + "\n" + tvStreamError + "\nUP / DOWN: CHANNEL   B: BACK"
+                 : statusText)
         color: root.primaryColor
         font.family: root.globalFont
         font.capitalization: Font.AllUppercase
@@ -1421,7 +1531,7 @@ FocusScope {
         horizontalAlignment: Text.AlignHCenter
         width: root.sw * 0.78
         wrapMode: Text.WordWrap
-        font.pixelSize: root.sh * 0.045
+        font.pixelSize: root.uiFont(0.045)
     }
 
     Rectangle {
@@ -1445,7 +1555,7 @@ FocusScope {
             color: root.primaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.055
+            font.pixelSize: root.uiFont(0.055)
         }
     }
 
@@ -1454,8 +1564,8 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: root.sw * 0.115625
-        anchors.rightMargin: root.sw * 0.115625
+        anchors.leftMargin: root.contentLeft
+        anchors.rightMargin: root.contentLeft
         spacing: root.sh * 0.025
 
         Text {
@@ -1463,7 +1573,7 @@ FocusScope {
             color: root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.0333333
+            font.pixelSize: root.uiFont(0.0333333)
         }
 
         Rectangle {
@@ -1481,7 +1591,7 @@ FocusScope {
                 selectedTextColor: root.surfaceColor
                 selectionColor: root.tertiaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.045
+                font.pixelSize: root.uiFont(0.045)
                 clip: true
 
                 function openInputKeyboard() {
@@ -1515,7 +1625,7 @@ FocusScope {
             color: root.tertiaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.03
+            font.pixelSize: root.uiFont(0.03)
         }
     }
 
@@ -1525,17 +1635,17 @@ FocusScope {
         model: playlistRows
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
         onCurrentIndexChanged: currentPlaylistIndex = currentIndex
 
         delegate: Item {
             width: libraryList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: playlistText
@@ -1554,7 +1664,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -1565,16 +1675,16 @@ FocusScope {
         model: tvMenuRows
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
 
         delegate: Item {
             width: tvMenuList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: tvMenuText
@@ -1593,7 +1703,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -1604,16 +1714,16 @@ FocusScope {
         model: commercialCategoryRows
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
 
         delegate: Item {
             width: commercialCategoryList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: commercialCategoryText
@@ -1632,7 +1742,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -1643,16 +1753,16 @@ FocusScope {
         model: storePlaylists
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
 
         delegate: Item {
             width: storeList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: storeText
@@ -1671,7 +1781,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -1682,16 +1792,16 @@ FocusScope {
         model: videoRows
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
 
         delegate: Item {
             width: videoList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: videoText
@@ -1712,7 +1822,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }

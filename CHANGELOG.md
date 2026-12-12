@@ -1,0 +1,31 @@
+# Changes
+
+## 1.9.8 — December 12, 2026
+
+- Adds images for 14 muOS handhelds with built-in Wi-Fi. Each model keeps its
+  own pinned firmware base, display configuration, controller mapping and OTA
+  identity. Models that require external Wi-Fi adapters are excluded. See the
+  [device list](HANDHELDS.md).
+- Adds Tater boot/reboot artwork, automatic SD preparation, first-run Wi-Fi
+  setup, device settings, battery/charging status and Tater recovery. App
+  crashes restart Tater; repeated failures open recovery.
+- Bundles native video playback, YouTube tools, Moonlight, RetroNAS and six
+  game-port engines for the handheld images. Improves playback handoffs,
+  Public Access retuning, Tube TV memory use, Tape Deck metering, HDHomeRun
+  discovery and playback idle handling.
+- Matches bundled port ROMs by filename without MD5/SHA scans. Shows the game
+  title, downloaded bytes, percentage and speed while preparing games; Home
+  cancels preparation and discards partial downloads.
+- Bounds ROM downloads with a least-recently-played cache. The default uses
+  50% of the data filesystem, capped at 128 GiB; settings offer fixed limits
+  up to 256 GiB. Downloads reserve free space and preserve saves, settings,
+  generated engine assets and source libraries.
+- Builds the three Pi image profiles, Pi application package and all 14
+  handheld image/OTA pairs from one version tag. Packages carry SHA-256
+  checksums, handheld updates support recovery, and stable OTA feeds advance
+  after all builds pass. Large SD images include numbered parts and a verified
+  [join tool](scripts/join-images.py).
+
+Release preparation keeps the published Pi OTA manifest unchanged until the
+new downloads are available. Release notes are read from
+[packaging/release-notes.json](packaging/release-notes.json).

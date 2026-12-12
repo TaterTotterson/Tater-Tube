@@ -1,4 +1,5 @@
 #include "MoonlightBackend.h"
+#include "platform/RuntimePlatform.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -821,7 +822,7 @@ QStringList MoonlightBackend::streamArguments(const QString &appName, bool force
     };
 
     const QString renderer = setting(QStringLiteral("renderer"), QStringLiteral("Auto"));
-    if (forceSdl)
+    if (forceSdl || RuntimePlatform::handheldBuild())
         args << QStringLiteral("-platform") << QStringLiteral("sdl");
     else if (renderer == QStringLiteral("Pi"))
         args << QStringLiteral("-platform") << QStringLiteral("pi");
@@ -889,6 +890,16 @@ void MoonlightBackend::launch_app(const QString &appName)
     connect(m_streamProcess,
             QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, &MoonlightBackend::onStreamProcessFinished);
+    connect(m_streamProcess, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart || !m_streamProcess)
+            return;
+        m_streamProcess->deleteLater();
+        m_streamProcess = nullptr;
+        restoreHeadlessDisplay();
+        emit runningChanged(false);
+        emit streamFinished();
+        emit errorOccurred(QStringLiteral("COULD NOT START PC LINK"));
+    });
 
     m_headlessMode = detectHeadlessMode();
 
@@ -1085,6 +1096,11 @@ int MoonlightBackend::findQtDrmFd() const
 
 void MoonlightBackend::prepareHeadlessLaunch()
 {
+    if (RuntimePlatform::handheldBuild()
+            && RuntimePlatform::framebufferVideo(QProcessEnvironment::systemEnvironment())) {
+        m_framebufferSession.begin();
+        return;
+    }
 #ifdef Q_OS_LINUX
     if (m_previousVt > 0)
         return;
@@ -1107,6 +1123,10 @@ void MoonlightBackend::prepareHeadlessLaunch()
 
 void MoonlightBackend::restoreHeadlessDisplay()
 {
+    if (m_framebufferSession.active()) {
+        m_framebufferSession.restore();
+        return;
+    }
 #ifdef Q_OS_LINUX
     if (m_qtDrmFd >= 0) {
         if (m_qtDrmMasterDropped && ::ioctl(m_qtDrmFd, DRM_IOCTL_SET_MASTER, 0) < 0)

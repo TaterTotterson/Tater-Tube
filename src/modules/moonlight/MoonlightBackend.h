@@ -4,6 +4,7 @@
 #include <QProcess>
 #include <QVariantList>
 #include <QVariantMap>
+#include "platform/FramebufferSession.h"
 
 #ifdef Q_OS_LINUX
 #include <xf86drm.h>
@@ -115,6 +116,7 @@ private:
     QString m_streamOutput;
     QString m_currentTitle;
     bool m_headlessMode = false;
+    FramebufferSession m_framebufferSession;
     int m_previousVt = -1;
     int m_qtDrmFd = -1;
     bool m_qtDrmMasterDropped = false;

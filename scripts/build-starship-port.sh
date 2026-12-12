@@ -35,16 +35,23 @@ cmake -E remove_directory "${OUTPUT_DIR}"
 cmake -E make_directory "${BUILD_ROOT}"
 cmake -E make_directory "${OUTPUT_DIR}"
 
-git clone --filter=blob:none --no-checkout "${UPSTREAM_URL}" "${SOURCE_DIR}"
-git -C "${SOURCE_DIR}" checkout --detach "${UPSTREAM_REF}"
-test "$(git -C "${SOURCE_DIR}" rev-parse HEAD)" = "${UPSTREAM_REF}"
-git -C "${SOURCE_DIR}" submodule update --init --recursive --depth 1
+if [ -n "${TATER_PORT_SOURCE_DIR:-}" ]; then
+    cp -a "${TATER_PORT_SOURCE_DIR}" "${SOURCE_DIR}"
+    test "$(git -C "${SOURCE_DIR}" rev-parse HEAD)" = "${UPSTREAM_REF}"
+else
+    git clone --filter=blob:none --no-checkout "${UPSTREAM_URL}" "${SOURCE_DIR}"
+    git -C "${SOURCE_DIR}" checkout --detach "${UPSTREAM_REF}"
+    test "$(git -C "${SOURCE_DIR}" rev-parse HEAD)" = "${UPSTREAM_REF}"
+    git -C "${SOURCE_DIR}" submodule update --init --recursive --depth 1
+fi
+
 git -C "${SOURCE_DIR}" apply --check "${PATCH_FILE}"
 git -C "${SOURCE_DIR}" apply "${PATCH_FILE}"
 git -C "${SOURCE_DIR}/libultraship" apply --check "${CRT_PATCH_FILE}"
 git -C "${SOURCE_DIR}/libultraship" apply "${CRT_PATCH_FILE}"
 
 cmake -S "${SOURCE_DIR}" -B "${BUILD_DIR}" -G Ninja \
+    -DUSE_OPENGLES="${TATER_PORT_USE_OPENGLES:-OFF}" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS=-w \
     -DCMAKE_CXX_FLAGS=-w

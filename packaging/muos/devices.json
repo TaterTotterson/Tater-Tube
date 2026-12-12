@@ -1,0 +1,1429 @@
+{
+  "schema_version": 1,
+  "release": "2606.0_ANDROMEDA",
+  "source_revision": "db2a3bd08b718320e9f237ba3d8262373473f042",
+  "source_url": "https://github.com/MustardOS/internal/tree/db2a3bd08b718320e9f237ba3d8262373473f042",
+  "official_devices_url": "https://muos.dev/devices",
+  "excluded_without_builtin_wifi": [
+    "rg28xx-h",
+    "rg35xx-2024",
+    "rk-g350-v",
+    "rk-pixel-2"
+  ],
+  "devices": [
+    {
+      "id": "rg-vita-pro",
+      "board": "rg-vita-pro",
+      "name": "Anbernic RG Vita Pro",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 1920,
+        "height": 1080,
+        "device": "/dev/dri/card0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 2,
+      "clamshell": false,
+      "controller_mapping": "060000006d750000033500006f730000,muOS-Keys,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,guide:b10,start:b9,back:b8,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b14,volumeup:b15,special:b13,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b11,rightstick:b12,platform:Linux,",
+      "root_partition": 4,
+      "boot_partition": 3,
+      "base": {
+        "filename": "MustardOS_RG-VITA-PRO_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3557604185,
+        "sha256": "fcc3f7ccebe5f51d0142f76256c3eaa76899a90665291a9f2dd5960a27b5e144",
+        "torrent": "MustardOS_RG-VITA-PRO_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "ec9823b6f723545abc8a73ef6c9090ea89c9e8aa579b0eb61b9d69046c192c50",
+        "official_download_folder": "https://gofile.io/d/IygzdLKO"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "board/name": {
+          "value": "rg-vita-pro",
+          "git_blob": "17c71f6025ceb79b95286a69fd034dcf77265c54"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000033500006f730000,muOS-Keys,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,guide:b10,start:b9,back:b8,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b14,volumeup:b15,special:b13,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b11,rightstick:b12,platform:Linux,",
+          "git_blob": "409475fa24c20bc3569059ceebcd70bad42ab906"
+        },
+        "screen/device": {
+          "value": "/dev/dri/card0",
+          "git_blob": "b95921902882e46849dbbd5185fcd78d2bb0ccd4"
+        },
+        "screen/height": {
+          "value": "1080",
+          "git_blob": "1143d3eeb285486e5888451faf12af44624b6d9c"
+        },
+        "screen/internal/height": {
+          "value": "1080",
+          "git_blob": "1143d3eeb285486e5888451faf12af44624b6d9c"
+        },
+        "screen/internal/width": {
+          "value": "1920",
+          "git_blob": "fff5ffc8dc8dc8f26318329a4b902b6787356229"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "1920",
+          "git_blob": "fff5ffc8dc8dc8f26318329a4b902b6787356229"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "3",
+          "git_blob": "00750edc07d6415dcc07ae0351e9397b0222b7ba"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk1",
+          "git_blob": "b46f56c15809ec88854ebd2e23d700d1d005965b"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "5",
+          "git_blob": "7ed6ff82de6bcc2a78243fc9c54d3ef5ac14da69"
+        },
+        "storage/root/num": {
+          "value": "4",
+          "git_blob": "b8626c4cff2849624fb67f87cd0ad72b163671ad"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rg34xx-h",
+      "board": "rg34xx-h",
+      "name": "Anbernic RG34XX H",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 720,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 0,
+      "clamshell": false,
+      "controller_mapping": "060000006d750000030700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RG34XX-H_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3524822426,
+        "sha256": "bb3e697fdb7c46173a7ac4c07484b3562223750e6904ffd11332c8b4a6799076",
+        "torrent": "MustardOS_RG34XX-H_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "e716e1fa14dca62189a71cccec45c05b814075d88081b29ad7855e24cee7fc93",
+        "official_download_folder": "https://gofile.io/d/96V08E6D"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rg34xx-h",
+          "git_blob": "cb590f79faa98835ca012d024f41b15954d31dde"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000030700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+          "git_blob": "c7dcd28e6203e719275cda1fb5adab8a52b73154"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rg34xx-sp",
+      "board": "rg34xx-sp",
+      "name": "Anbernic RG34XX SP",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 720,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 2,
+      "clamshell": true,
+      "controller_mapping": "060000006d750000040700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RG34XX-SP_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3553578878,
+        "sha256": "e0af0d2909ac72f5457fb4e593f94a3780f89f270aecc7db35d4881d4d500d59",
+        "torrent": "MustardOS_RG34XX-SP_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "a68c7022b088df1f0543df67cc03bbe9bd07ab62e1035c6602910ed42fdeafae",
+        "official_download_folder": "https://gofile.io/d/6Mj6mdXQ"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rg34xx-sp",
+          "git_blob": "dd41f3cff82325868bcbb829a31022b516c9422c"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000040700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+          "git_blob": "aaed9c77e8bac07b268ab5c677192e061fddf792"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rg35xx-h",
+      "board": "rg35xx-h",
+      "name": "Anbernic RG35XX H",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 640,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 2,
+      "clamshell": false,
+      "controller_mapping": "060000006d750000060700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RG35XX-H_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3617219652,
+        "sha256": "1c4ec46b83780d984b9316e6c59fa7d77e1cdfaeabcf2988527484a0e1ae6b0b",
+        "torrent": "MustardOS_RG35XX-H_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "4ca899b7b6acc1ed85e4815aea12652a4662858f6752631b3bcf443f2b91c133",
+        "official_download_folder": "https://gofile.io/d/Z5mjpA05"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rg35xx-h",
+          "git_blob": "314b3f947764b820d4aac338be70639c0af7b3d7"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000060700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+          "git_blob": "b9e99d10376dfadd0af7cded3f5ddd970c652bc8"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rg35xx-plus",
+      "board": "rg35xx-plus",
+      "name": "Anbernic RG35XX PLUS",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 640,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 0,
+      "clamshell": false,
+      "controller_mapping": "060000006d750000070700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RG35XX-PLUS_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3617604051,
+        "sha256": "1417ed2b379a246282237d373fd97c2d0be851ebc3d3887821f4a2f2b72c7a2d",
+        "torrent": "MustardOS_RG35XX-PLUS_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "f25ea05d16c1aa8b6f0de278c34befa6bdc383c296f4044640929654c9889556",
+        "official_download_folder": "https://gofile.io/d/aqbcuW8O"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rg35xx-plus",
+          "git_blob": "90978ebfeaf4918eb4c538e9db2c4d860304dfe7"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000070700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+          "git_blob": "33b67767d739db9678a356e3f51ff424d0041efb"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rg35xx-pro",
+      "board": "rg35xx-pro",
+      "name": "Anbernic RG35XX PRO",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 640,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 2,
+      "clamshell": false,
+      "controller_mapping": "060000006d750000080700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RG35XX-PRO_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3617227007,
+        "sha256": "e0268b5b8bc66cf8950c925384ec888df5186ac2ffbcd6a34b5b6900e86a8540",
+        "torrent": "MustardOS_RG35XX-PRO_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "d483cd02f40ffb26ada5fa72259842a2e1abf9c7fab7aa4fbb55b31b79f25247",
+        "official_download_folder": "https://gofile.io/d/gJb4l34S"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rg35xx-pro",
+          "git_blob": "96b8f0d3f816c703dbb088c8e8de1efcc40d9bfd"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000080700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+          "git_blob": "1b731cb1e3e3873b0f4a3e8f53bf8cf3f0066fbc"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rg35xx-sp",
+      "board": "rg35xx-sp",
+      "name": "Anbernic RG35XX SP",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 640,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 0,
+      "clamshell": true,
+      "controller_mapping": "060000006d750000090700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RG35XX-SP_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3617139864,
+        "sha256": "af386567548372e55a0a3bbf7db21df059441c3fe678a057243bdcb66f8d4771",
+        "torrent": "MustardOS_RG35XX-SP_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "0cf0fcaadf43c8f9c1839ffe9c4c7714a831e35056477d83d20faf42863daec5",
+        "official_download_folder": "https://gofile.io/d/SxV6O24D"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rg35xx-sp",
+          "git_blob": "4f90876bcffaa4a89ab0b6ef195a00074f3852e0"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000090700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+          "git_blob": "ae03186b9f54e4b5139d4e7c79be65d6e5918933"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rg40xxh",
+      "board": "rg40xx-h",
+      "name": "Anbernic RG40XX H",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 640,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 2,
+      "clamshell": false,
+      "controller_mapping": "060000006d7500000a0700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RG40XX-H_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3617106040,
+        "sha256": "b4154328ab0ee7b0f83fe77f8aa6a86343caaf52651059b74060470c56f08649",
+        "torrent": "MustardOS_RG40XX-H_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "582cd086aed3a1d2dbf1f42e4ac7e08b54de6e859ef3f4ee293a2afa5d38e72d",
+        "official_download_folder": "https://gofile.io/d/4RXQapOK"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rg40xx-h",
+          "git_blob": "d9f084869164936c0b5fd22dab73670435958bfe"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d7500000a0700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+          "git_blob": "98697ec1e8e8bd985b912b3b475d4df2bd367df3"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rg40xx-v",
+      "board": "rg40xx-v",
+      "name": "Anbernic RG40XX V",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 640,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 1,
+      "clamshell": false,
+      "controller_mapping": "060000006d7500000b0700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RG40XX-V_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3617331803,
+        "sha256": "834e559dc67c80f2ce7a5f37ce5c82a53c183b76add36c027e45bc29a3eeced9",
+        "torrent": "MustardOS_RG40XX-V_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "894a658a2d4917c7964c04b6aed32803d16918523045ff8c99207c108f1e941c",
+        "official_download_folder": "https://gofile.io/d/X4ikPexn"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rg40xx-v",
+          "git_blob": "a42c8c76413a7a0c43e63ec307c1389cd3b815bb"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d7500000b0700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+          "git_blob": "e53f64edbead6832f1335a2e3b1787b2216f21f2"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "640",
+          "git_blob": "c3282600a47c138af5401a9733cee2ed706d3023"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rgcubexx-h",
+      "board": "rgcubexx-h",
+      "name": "Anbernic RGCUBEXX",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 720,
+        "height": 720,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 2,
+      "clamshell": false,
+      "controller_mapping": "060000006d7500000c0700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RGCUBEXX-H_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3616990992,
+        "sha256": "9515e0a5562c83f846050ab1e11253eb8454268aa7d3bae82b3d5a054130ea63",
+        "torrent": "MustardOS_RGCUBEXX-H_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "02bfb79b5113d34dbc6b845f9270e2a2517966882b6f066e5414cff182827472",
+        "official_download_folder": "https://gofile.io/d/k2S8KsbW"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rgcubexx-h",
+          "git_blob": "a98301a89dfd3555e285f4f888948330918c56bd"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d7500000c0700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+          "git_blob": "b3ea88fbb89b9860fa52bb9580c8b5a02a8a6929"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "screen/internal/height": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "screen/internal/width": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "rgsp",
+      "board": "rgsp",
+      "name": "Anbernic RG SP",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 720,
+        "height": 480,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 0,
+      "clamshell": true,
+      "controller_mapping": "060000006d750000010700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 2,
+      "base": {
+        "filename": "MustardOS_RGSP_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3554288857,
+        "sha256": "35e5886a307a7a61263b437dbb5cee3ded6a5e623fe8aaea0e1e11b131a77c7d",
+        "torrent": "MustardOS_RGSP_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "b18fdaa775fd50d2bb6822137bcb190b8b9768070c7fbff7d4fcb8229fb8e011",
+        "official_download_folder": "https://gofile.io/d/e6MOIDHz"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "rgsp",
+          "git_blob": "474bc7e553d84cb3ac3823bf9217009748cfdffc"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000010700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+          "git_blob": "9938aee42f16259cd904a433e30332c716873d4e"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/height": {
+          "value": "480",
+          "git_blob": "7ad80225027a26278893c2ea0e8f1b2bae19b6dd"
+        },
+        "screen/internal/width": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "2",
+          "git_blob": "d8263ee9860594d2806b0dfd1bfd17528b0ba2a4"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "tui-brick-pro",
+      "board": "tui-brick-pro",
+      "name": "TrimUI Brick Pro",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 1024,
+        "height": 768,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 2,
+      "clamshell": false,
+      "controller_mapping": "060000006d750000030000006f730000,muOS-Keys,a:b6,b:b5,x:b7,y:b8,leftshoulder:b9,rightshoulder:b10,lefttrigger:b11,righttrigger:b12,leftstick:b16,rightstick:b17,start:b14,back:b13,guide:b15,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 4,
+      "base": {
+        "filename": "MustardOS_TUI-BRICK-PRO_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3674040964,
+        "sha256": "f5afad0c50788fe948297af3509f4f469c688b007fde0b8bde30c60467852eb9",
+        "torrent": "MustardOS_TUI-BRICK-PRO_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "363cdc4b326e08f01dfd755390520075c9326d2431d471caf816d4d8fa870a02",
+        "official_download_folder": "https://gofile.io/d/unIKu4qW"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "tui-brick-pro",
+          "git_blob": "a07b74753da93177fea4dcdcea4aabc506be7063"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000030000006f730000,muOS-Keys,a:b6,b:b5,x:b7,y:b8,leftshoulder:b9,rightshoulder:b10,lefttrigger:b11,righttrigger:b12,leftstick:b16,rightstick:b17,start:b14,back:b13,guide:b15,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,",
+          "git_blob": "fdb674c4102dad92bb33ee88388b58d5c9b0a23b"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "768",
+          "git_blob": "988e00fe6b2996b85c3c171cf2b3bed3e896795a"
+        },
+        "screen/internal/height": {
+          "value": "768",
+          "git_blob": "988e00fe6b2996b85c3c171cf2b3bed3e896795a"
+        },
+        "screen/internal/width": {
+          "value": "1024",
+          "git_blob": "23cbfa77041465fea2370d2b3bb8d00f71a621ee"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "1024",
+          "git_blob": "23cbfa77041465fea2370d2b3bb8d00f71a621ee"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "ROMS",
+          "git_blob": "cf87fcfe30e195a450020516d1e3a595e8dc3746"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "tui-brick",
+      "board": "tui-brick",
+      "name": "TrimUI Brick",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 1024,
+        "height": 768,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 0,
+      "clamshell": false,
+      "controller_mapping": "060000006d750000020000006f730000,muOS-Keys,x:b6,a:b5,b:b4,y:b7,back:b12,guide:b14,start:b13,dpleft:h0.8,dpdown:h0.4,dpright:h0.2,dpup:h0.1,leftshoulder:b8,lefttrigger:b10,rightshoulder:b9,righttrigger:b11,leftstick:b15,rightstick:b16,leftx:a0,lefty:a1,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 4,
+      "base": {
+        "filename": "MustardOS_TUI-BRICK_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3673782944,
+        "sha256": "a2967670f336286793984786f1a85e22cf8dbdfba8bc6f1f957ffdf859619c1f",
+        "torrent": "MustardOS_TUI-BRICK_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "0fc03c47c8b8dd13b80115c0f4226abc350fd7e5baf92239d38e2eaa3e68c868",
+        "official_download_folder": "https://gofile.io/d/mNwgH5MC"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "tui-brick",
+          "git_blob": "16c9f9221e9db32a793904c64594abef1936e4a0"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000020000006f730000,muOS-Keys,x:b6,a:b5,b:b4,y:b7,back:b12,guide:b14,start:b13,dpleft:h0.8,dpdown:h0.4,dpright:h0.2,dpup:h0.1,leftshoulder:b8,lefttrigger:b10,rightshoulder:b9,righttrigger:b11,leftstick:b15,rightstick:b16,leftx:a0,lefty:a1,platform:Linux,",
+          "git_blob": "cdebd7d3208cd69115cc653759e386e83d473bf9"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "768",
+          "git_blob": "988e00fe6b2996b85c3c171cf2b3bed3e896795a"
+        },
+        "screen/internal/height": {
+          "value": "768",
+          "git_blob": "988e00fe6b2996b85c3c171cf2b3bed3e896795a"
+        },
+        "screen/internal/width": {
+          "value": "1024",
+          "git_blob": "23cbfa77041465fea2370d2b3bb8d00f71a621ee"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "1024",
+          "git_blob": "23cbfa77041465fea2370d2b3bb8d00f71a621ee"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "ROMS",
+          "git_blob": "cf87fcfe30e195a450020516d1e3a595e8dc3746"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    },
+    {
+      "id": "tui-spoon",
+      "board": "tui-spoon",
+      "name": "TrimUI Smart Pro",
+      "architecture": "aarch64",
+      "firmware": "2606.0_ANDROMEDA",
+      "firmware_build": "db2a3bd0",
+      "display": {
+        "width": 1280,
+        "height": 720,
+        "device": "/dev/fb0",
+        "rotation": 0,
+        "splash_rotation": 0
+      },
+      "builtin_wifi": true,
+      "bluetooth": true,
+      "sticks": 2,
+      "clamshell": false,
+      "controller_mapping": "060000006d750000010000006f730000,muOS-Keys,x:b2,a:b0,b:b1,y:b3,back:b8,guide:b10,start:b9,dpleft:h0.8,dpdown:h0.4,dpright:h0.2,dpup:h0.1,leftshoulder:b4,lefttrigger:b6,rightshoulder:b5,righttrigger:b7,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,",
+      "root_partition": 5,
+      "boot_partition": 4,
+      "base": {
+        "filename": "MustardOS_TUI-SPOON_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+        "bytes": 3676065577,
+        "sha256": "71d97e8488ee457dd1d8336c935421428e5b8efb92b269551af7b37a1649311d",
+        "torrent": "MustardOS_TUI-SPOON_2606.0_ANDROMEDA-db2a3bd0.torrent",
+        "torrent_sha256": "f1a316b161ee98dfd24dbf0a8ef7b81a9a058be91ee98262d46ca8764ebfe704",
+        "official_download_folder": "https://gofile.io/d/jd7ANrQu"
+      },
+      "upstream_config": {
+        "board/bluetooth": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/event": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "board/name": {
+          "value": "tui-spoon",
+          "git_blob": "df21346539ea997551e102bc6dfbef24f15f87a2"
+        },
+        "board/network": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
+        },
+        "board/sdl_map": {
+          "value": "060000006d750000010000006f730000,muOS-Keys,x:b2,a:b0,b:b1,y:b3,back:b8,guide:b10,start:b9,dpleft:h0.8,dpdown:h0.4,dpright:h0.2,dpup:h0.1,leftshoulder:b4,lefttrigger:b6,rightshoulder:b5,righttrigger:b7,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,",
+          "git_blob": "81c00360394f4d217c7a899898a07d62819cba73"
+        },
+        "screen/device": {
+          "value": "/dev/fb0",
+          "git_blob": "e20694010d6898be934910aac54fb76097e74360"
+        },
+        "screen/height": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "screen/internal/height": {
+          "value": "720",
+          "git_blob": "00e6995f0c25eafe85dc68f518fa2a3bfd39bd26"
+        },
+        "screen/internal/width": {
+          "value": "1280",
+          "git_blob": "c8846577bdb650a102b3141f55cae7ae224df424"
+        },
+        "screen/rotate": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
+        },
+        "screen/width": {
+          "value": "1280",
+          "git_blob": "c8846577bdb650a102b3141f55cae7ae224df424"
+        },
+        "storage/boot/label": {
+          "value": "",
+          "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        "storage/boot/num": {
+          "value": "4",
+          "git_blob": "bf0d87ab1b2b0ec1a11a3973d2845b42413d9767"
+        },
+        "storage/rom/dev": {
+          "value": "mmcblk0",
+          "git_blob": "8e3747531af5db464c712559824e96b02a85c8d8"
+        },
+        "storage/rom/label": {
+          "value": "ROMS",
+          "git_blob": "cf87fcfe30e195a450020516d1e3a595e8dc3746"
+        },
+        "storage/rom/num": {
+          "value": "6",
+          "git_blob": "62f9457511f879886bb7728c986fe10b0ece6bcb"
+        },
+        "storage/root/num": {
+          "value": "5",
+          "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        }
+      },
+      "controller_name": "muOS-Keys"
+    }
+  ]
+}

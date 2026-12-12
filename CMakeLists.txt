@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(TaterTube VERSION 1.9.7 LANGUAGES CXX)
+project(TaterTube VERSION 1.9.8 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,6 +7,11 @@ set(CMAKE_AUTOMOC ON)
 
 include(GNUInstallDirs)
 include(CTest)
+
+option(TATER_TUBE_HANDHELD "Build the experimental Linux handheld edition" OFF)
+if(TATER_TUBE_HANDHELD)
+    add_compile_definitions(TATER_TUBE_HANDHELD=1)
+endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml Network Svg Concurrent)
 find_package(SDL2 CONFIG REQUIRED) # gamepad input (InputManager)
@@ -21,8 +26,82 @@ endif()
 if(BUILD_TESTING)
     find_package(Qt6 QUIET COMPONENTS Test)
     if(TARGET Qt6::Test)
+        add_executable(handheld-update-test tests/HandheldUpdateTest.cpp)
+        target_include_directories(handheld-update-test PRIVATE src)
+        target_link_libraries(handheld-update-test PRIVATE Qt6::Core Qt6::Test)
+        add_test(NAME handheld-update COMMAND handheld-update-test)
+        add_executable(device-settings-ui-test tests/DeviceSettingsUiTest.cpp
+            src/platform/DeviceSettingsBackend.cpp src/platform/DeviceSettingsBackend.h)
+        target_include_directories(device-settings-ui-test PRIVATE src)
+        target_compile_definitions(device-settings-ui-test PRIVATE
+            TATER_TUBE_TEST_APP_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+        target_link_libraries(device-settings-ui-test PRIVATE Qt6::Quick Qt6::Test)
+        add_test(NAME device-settings-ui COMMAND device-settings-ui-test)
+        set_tests_properties(device-settings-ui PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QSG_RENDER_LOOP=basic")
+        add_executable(runtime-platform-test tests/RuntimePlatformTest.cpp)
+        target_include_directories(runtime-platform-test PRIVATE src)
+        target_link_libraries(runtime-platform-test PRIVATE Qt6::Core Qt6::Test)
+        add_test(NAME runtime-platform COMMAND runtime-platform-test)
+        add_executable(detached-process-test tests/DetachedProcessTest.cpp)
+        target_include_directories(detached-process-test PRIVATE src)
+        target_compile_definitions(detached-process-test PRIVATE TATER_TUBE_HANDHELD=1)
+        target_link_libraries(detached-process-test PRIVATE Qt6::Core Qt6::Test)
+        add_test(NAME detached-process COMMAND detached-process-test)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            foreach(display_test device-settings-ui-test runtime-platform-test detached-process-test)
+                target_include_directories(${display_test} PRIVATE ${Libdrm_INCLUDE_DIRS})
+                target_link_libraries(${display_test} PRIVATE ${Libdrm_LIBRARIES})
+            endforeach()
+            add_executable(drm-display-test tests/DrmDisplayStateTest.cpp)
+            target_include_directories(drm-display-test PRIVATE src ${Libdrm_INCLUDE_DIRS})
+            target_link_libraries(drm-display-test PRIVATE Qt6::Core Qt6::Test ${Libdrm_LIBRARIES})
+            add_test(NAME drm-display COMMAND drm-display-test)
+        endif()
+        add_executable(mpv-ipc-test tests/MpvIpcTest.cpp)
+        target_include_directories(mpv-ipc-test PRIVATE src)
+        target_link_libraries(mpv-ipc-test PRIVATE Qt6::Core Qt6::Test)
+        add_test(NAME mpv-ipc COMMAND mpv-ipc-test)
+        add_executable(tube-tv-lineup-test tests/TubeTvLineupTest.cpp)
+        target_include_directories(tube-tv-lineup-test PRIVATE src)
+        target_link_libraries(tube-tv-lineup-test PRIVATE Qt6::Core Qt6::Test)
+        add_test(NAME tube-tv-lineup COMMAND tube-tv-lineup-test)
+        add_executable(hdhomerun-discovery-test tests/HdHomeRunDiscoveryTest.cpp
+            src/network/HdHomeRunDiscovery.h)
+        target_include_directories(hdhomerun-discovery-test PRIVATE src)
+        target_link_libraries(hdhomerun-discovery-test PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+        add_test(NAME hdhomerun-discovery COMMAND hdhomerun-discovery-test)
+
+        if(UNIX)
+            add_executable(youtube-playlist-test
+                tests/YouTubePlaylistTest.cpp
+                src/modules/youtube_playlist/YouTubePlaylistBackend.cpp
+                src/media/CommercialLibrary.cpp)
+            target_include_directories(youtube-playlist-test PRIVATE src)
+            target_link_libraries(youtube-playlist-test PRIVATE Qt6::Core Qt6::Test)
+            if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+                target_include_directories(youtube-playlist-test PRIVATE ${Libdrm_INCLUDE_DIRS})
+                target_link_libraries(youtube-playlist-test PRIVATE ${Libdrm_LIBRARIES})
+            endif()
+            add_test(NAME youtube-playlist COMMAND youtube-playlist-test)
+        endif()
+
+        add_executable(rom-download-ui-test tests/RomDownloadUiTest.cpp)
+        target_include_directories(rom-download-ui-test PRIVATE src)
+        target_compile_definitions(rom-download-ui-test PRIVATE TATER_TUBE_TEST_APP_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+        target_link_libraries(rom-download-ui-test PRIVATE Qt6::Quick Qt6::Test)
+        add_test(NAME rom-download-ui COMMAND rom-download-ui-test)
+        set_tests_properties(rom-download-ui PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QSG_RENDER_LOOP=basic")
+
+        add_executable(rom-cache-test tests/RomCacheTest.cpp src/modules/retro/RomCache.cpp)
+        target_include_directories(rom-cache-test PRIVATE src)
+        target_link_libraries(rom-cache-test PRIVATE Qt6::Core Qt6::Test)
+        add_test(NAME rom-cache COMMAND rom-cache-test)
+
         add_executable(game-port-catalog-test
             tests/GamePortCatalogTest.cpp
+            src/modules/retro/RomCache.cpp
             src/modules/retro/GamePortCatalog.cpp
         )
         target_include_directories(game-port-catalog-test PRIVATE src)
@@ -40,9 +119,13 @@ endif()
 
 add_executable(240mp
     src/main.cpp
+    src/platform/DeviceSettingsBackend.cpp
+    src/platform/DeviceSettingsBackend.h
+    src/network/HdHomeRunDiscovery.h
     src/AppCore.cpp
     src/modules/local_files/LocalFilesBackend.cpp
     src/modules/emby_jellyfin/EmbyJellyfinBackend.cpp
+    src/modules/retro/RomCache.cpp
     src/modules/retro/GamePortCatalog.cpp
     src/modules/retro/RetroBackend.cpp
     src/modules/youtube_playlist/YouTubePlaylistBackend.cpp

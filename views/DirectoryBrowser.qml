@@ -58,8 +58,8 @@ FocusScope {
         subtitle: currentBrowsePath
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     ListView {
@@ -67,10 +67,10 @@ FocusScope {
         model: browserRoot.listModel
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: true
 
@@ -96,7 +96,7 @@ FocusScope {
 
         delegate: Item {
             width: dirList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: parent
@@ -116,7 +116,7 @@ FocusScope {
                     leftPadding: root.sw * 0.009375
                     rightPadding: root.sw * 0.009375
                     bottomPadding: root.sh * 0.00625
-                    font.pixelSize: root.sh * 0.05
+                    font.pixelSize: root.uiFont(0.05)
                 }
             }
         }
@@ -128,8 +128,8 @@ FocusScope {
         font.family: root.globalFont
         anchors.bottom: parent.bottom
         anchors.left: parent.left
-        anchors.bottomMargin: root.sh * 0.1041667
-        anchors.leftMargin: root.sw * 0.125
-        font.pixelSize: root.sh * 0.0333333
+        anchors.bottomMargin: root.footerBottom
+        anchors.leftMargin: root.headerLeft
+        font.pixelSize: root.uiFont(0.0333333)
     }
 }

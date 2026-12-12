@@ -1090,8 +1090,8 @@ FocusScope {
         subtitle: mode === "items" ? currentCategoryTitle : (mode === "subcategories" ? currentGroupTitle : "SERVER")
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Text {
@@ -1104,7 +1104,7 @@ FocusScope {
         horizontalAlignment: Text.AlignHCenter
         width: root.sw * 0.78
         wrapMode: Text.WordWrap
-        font.pixelSize: root.sh * 0.045
+        font.pixelSize: root.uiFont(0.045)
     }
 
     Column {
@@ -1113,8 +1113,8 @@ FocusScope {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.topMargin: root.sh * 0.2
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
         spacing: root.sh * 0.016
 
         Text {
@@ -1122,7 +1122,7 @@ FocusScope {
             color: root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.031
+            font.pixelSize: root.uiFont(0.031)
             width: setupForm.width
             elide: Text.ElideRight
         }
@@ -1133,7 +1133,7 @@ FocusScope {
         Rectangle {
             id: connectButton
             width: setupForm.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
             color: setupRow === setupConnectRow ? root.accentColor : "transparent"
             focus: setupRow === setupConnectRow
 
@@ -1145,7 +1145,7 @@ FocusScope {
                 color: setupRow === setupConnectRow ? root.surfaceColor : root.primaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
 
             Keys.onUpPressed: setupPrevious()
@@ -1166,9 +1166,9 @@ FocusScope {
         visible: mode === "search"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
         spacing: root.sh * 0.025
 
         Text {
@@ -1176,7 +1176,7 @@ FocusScope {
             color: root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.031
+            font.pixelSize: root.uiFont(0.031)
             width: searchForm.width
             elide: Text.ElideRight
         }
@@ -1194,7 +1194,7 @@ FocusScope {
                 color: root.surfaceColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.026
+                font.pixelSize: root.uiFont(0.026)
             }
 
             TextInput {
@@ -1209,7 +1209,7 @@ FocusScope {
                 selectedTextColor: root.surfaceColor
                 selectionColor: root.tertiaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.04
+                font.pixelSize: root.uiFont(0.04)
                 clip: true
 
                 function openInputKeyboard() {
@@ -1242,10 +1242,10 @@ FocusScope {
         model: categoryRows
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
         onCurrentIndexChanged: {
@@ -1272,8 +1272,8 @@ FocusScope {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.topMargin: root.sh * 0.235
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
         height: root.sh * 0.555
 
         Rectangle {
@@ -1302,7 +1302,7 @@ FocusScope {
                 color: root.primaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.04
+                font.pixelSize: root.uiFont(0.04)
             }
 
             Text {
@@ -1313,7 +1313,7 @@ FocusScope {
                 color: root.secondaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.027
+                font.pixelSize: root.uiFont(0.027)
             }
         }
 
@@ -1331,7 +1331,7 @@ FocusScope {
                 text: "TAPE"
                 color: root.tertiaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.022
+                font.pixelSize: root.uiFont(0.022)
             }
 
             Text {
@@ -1341,7 +1341,7 @@ FocusScope {
                 text: "PROGRAM TITLE"
                 color: root.tertiaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.022
+                font.pixelSize: root.uiFont(0.022)
             }
 
             Text {
@@ -1351,7 +1351,7 @@ FocusScope {
                 text: "MODE"
                 color: root.tertiaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.022
+                font.pixelSize: root.uiFont(0.022)
             }
 
             Rectangle {
@@ -1407,7 +1407,7 @@ FocusScope {
                     text: "T-" + usenetRoot.seriesTapeNumber(seriesRow.index)
                     color: seriesRow.selected ? root.surfaceColor : root.secondaryColor
                     font.family: root.globalFont
-                    font.pixelSize: root.sh * 0.028
+                    font.pixelSize: root.uiFont(0.028)
                 }
 
                 Text {
@@ -1421,7 +1421,7 @@ FocusScope {
                     font.family: root.globalFont
                     font.capitalization: Font.AllUppercase
                     elide: Text.ElideRight
-                    font.pixelSize: root.sh * 0.038
+                    font.pixelSize: root.uiFont(0.038)
                 }
 
                 Text {
@@ -1435,7 +1435,7 @@ FocusScope {
                     font.family: root.globalFont
                     font.capitalization: Font.AllUppercase
                     horizontalAlignment: Text.AlignRight
-                    font.pixelSize: root.sh * 0.026
+                    font.pixelSize: root.uiFont(0.026)
                 }
 
                 Rectangle {
@@ -1456,10 +1456,10 @@ FocusScope {
         model: items
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
         onCurrentIndexChanged: currentItemIndex = currentIndex
@@ -1481,10 +1481,10 @@ FocusScope {
         model: streams
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
         onCurrentIndexChanged: currentStreamIndex = currentIndex
@@ -1508,7 +1508,7 @@ FocusScope {
         readonly property bool selected: list.currentIndex === rowIndex
 
         width: list.width
-        height: root.sh * 0.0583333
+        height: root.menuRowHeight
 
         Rectangle {
             anchors.fill: parent
@@ -1537,7 +1537,7 @@ FocusScope {
             elide: Text.ElideRight
             leftPadding: root.sw * 0.009375
             rightPadding: root.sw * 0.009375
-            font.pixelSize: root.sh * 0.05
+            font.pixelSize: root.uiFont(0.05)
         }
 
         Text {
@@ -1552,7 +1552,7 @@ FocusScope {
             horizontalAlignment: Text.AlignRight
             width: root.sw * 0.16
             elide: Text.ElideRight
-            font.pixelSize: root.sh * 0.032
+            font.pixelSize: root.uiFont(0.032)
         }
     }
 
@@ -1597,7 +1597,7 @@ FocusScope {
             color: selected ? root.surfaceColor : root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.026
+            font.pixelSize: root.uiFont(0.026)
         }
 
         TextInput {
@@ -1612,7 +1612,7 @@ FocusScope {
             selectedTextColor: root.surfaceColor
             selectionColor: root.tertiaryColor
             font.family: root.globalFont
-            font.pixelSize: root.sh * 0.04
+            font.pixelSize: root.uiFont(0.04)
             echoMode: password ? TextInput.Password : TextInput.Normal
             clip: true
 

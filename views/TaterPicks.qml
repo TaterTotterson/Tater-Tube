@@ -143,14 +143,14 @@ FocusScope {
         title: appCore.taterPicksTitle
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Text {
         id: collectionSummary
         anchors.left: parent.left
-        anchors.leftMargin: root.sw * 0.115625
+        anchors.leftMargin: root.contentLeft
         anchors.top: parent.top
         anchors.topMargin: root.sh * 0.195
         width: root.sw * 0.45
@@ -159,7 +159,7 @@ FocusScope {
               || "A HAND-PICKED MIX FROM ACROSS YOUR WATCH HISTORY."
         color: root.secondaryColor
         font.family: root.globalFont
-        font.pixelSize: root.sh * 0.021
+        font.pixelSize: root.uiFont(0.021)
         font.capitalization: Font.AllUppercase
         wrapMode: Text.WordWrap
         elide: Text.ElideRight
@@ -186,7 +186,7 @@ FocusScope {
         anchors.right: parent.right
         anchors.rightMargin: root.sw * 0.055
         anchors.top: parent.top
-        anchors.topMargin: root.sh * 0.125
+        anchors.topMargin: root.headerTop
         width: root.sw * 0.36
         height: root.sh * 0.16
         color: root.surfaceColor
@@ -203,7 +203,7 @@ FocusScope {
                 text: "WHY THIS PICK"
                 color: root.accentColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.018
+                font.pixelSize: root.uiFont(0.018)
                 font.bold: true
             }
 
@@ -213,7 +213,7 @@ FocusScope {
                       || "I FOUND A FEW THINGS WORTH PUTTING ON."
                 color: root.primaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.024
+                font.pixelSize: root.uiFont(0.024)
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
@@ -229,14 +229,14 @@ FocusScope {
         text: appCore.taterNarrating ? "TATER IS TALKING..." : ""
         color: root.secondaryColor
         font.family: root.globalFont
-        font.pixelSize: root.sh * 0.019
+        font.pixelSize: root.uiFont(0.019)
     }
 
     ListView {
         id: pickList
         model: picksRoot.picks
         anchors.left: parent.left
-        anchors.leftMargin: root.sw * 0.115625
+        anchors.leftMargin: root.contentLeft
         anchors.top: collectionSummary.bottom
         anchors.topMargin: root.sh * 0.022
         width: root.sw * 0.47
@@ -271,7 +271,7 @@ FocusScope {
                     color: pickList.currentIndex === pickDelegate.index ? root.surfaceColor : root.primaryColor
                     font.family: root.globalFont
                     font.capitalization: Font.AllUppercase
-                    font.pixelSize: root.sh * 0.041
+                    font.pixelSize: root.uiFont(0.041)
                     elide: Text.ElideRight
                 }
 
@@ -282,7 +282,7 @@ FocusScope {
                     color: pickList.currentIndex === pickDelegate.index ? root.surfaceColor : root.secondaryColor
                     font.family: root.globalFont
                     font.capitalization: Font.AllUppercase
-                    font.pixelSize: root.sh * 0.021
+                    font.pixelSize: root.uiFont(0.021)
                     elide: Text.ElideRight
                 }
             }
@@ -308,6 +308,6 @@ FocusScope {
         text: "[ENTER] PLAY    [D] NOT FOR ME    [BACK] RETURN"
         color: root.secondaryColor
         font.family: root.globalFont
-        font.pixelSize: root.sh * 0.022
+        font.pixelSize: root.uiFont(0.022)
     }
 }

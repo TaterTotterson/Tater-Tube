@@ -27,17 +27,17 @@ FocusScope {
     property string selectedSystemTitle: ""
     property string currentGameFolder: ""
     property bool gameSessionActive: false
+    property bool preparingPort: false
+    property string downloadTitle: ""
+    property real downloadReceived: 0
+    property real downloadTotal: 0
+    property real downloadSpeed: 0
+    property bool downloadingRom: false
     property bool scanningLibrary: false
     property int loadingFrame: 0
-    property int scanMessageIndex: 0
+    property string scanProgressMessage: "READING GAME FOLDERS..."
     property bool savingSetup: false
     property var pendingGameActivity: ({})
-    readonly property var scanMessages: [
-        "CHECKING RETRONAS...",
-        "READING GAME FOLDERS...",
-        "VERIFYING GAME PORTS...",
-        "BUILDING GAME LIST..."
-    ]
 
     focus: true
 
@@ -209,7 +209,7 @@ FocusScope {
         var cached = status.gameCacheAvailable === true
         mode = "loading"
         scanningLibrary = !cached
-        scanMessageIndex = 0
+        scanProgressMessage = "READING GAME FOLDERS..."
         statusText = cached ? "LOADING GAME LIBRARY" : "SCANNING GAME LIBRARY"
         retroBackend.load_systems()
     }
@@ -372,6 +372,12 @@ FocusScope {
     }
 
     Keys.onPressed: function(event) {
+        if (mode === "loading" && preparingPort
+                && (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back)) {
+            retroBackend.stop_game()
+            event.accepted = true
+            return
+        }
         if (mode === "setup") {
             if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
                 goBack()
@@ -470,15 +476,12 @@ FocusScope {
         onTriggered: loadingFrame = (loadingFrame + 1) % 120
     }
 
-    Timer {
-        interval: 1150
-        repeat: true
-        running: mode === "loading" && scanningLibrary
-        onTriggered: scanMessageIndex = (scanMessageIndex + 1) % scanMessages.length
-    }
-
     Connections {
         target: retroBackend
+
+        function onLibraryScanProgress(message) {
+            if (scanningLibrary && mode === "loading") scanProgressMessage = message
+        }
 
         function onMountFinished(ok, message) {
             mounting = false
@@ -520,7 +523,27 @@ FocusScope {
             setGameRowIndex(0)
         }
 
+        function onDownloadProgress(received, total, bytesPerSecond) {
+            if (!preparingPort) return
+            downloadingRom = true
+            downloadReceived = received
+            downloadTotal = total
+            downloadSpeed = bytesPerSecond
+        }
+        function onGamePreparing(title) {
+            downloadTitle = title || "GAME"
+            downloadReceived = 0
+            downloadTotal = 0
+            downloadSpeed = 0
+            downloadingRom = false
+            preparingPort = true
+            scanningLibrary = false
+            statusText = "PREPARING " + (title || "GAME")
+            mode = "loading"
+        }
+
         function onGameStarted(title) {
+            preparingPort = false
             scanningLibrary = false
             statusText = "PLAYING " + (title || "GAME")
             mode = "playing"
@@ -533,12 +556,14 @@ FocusScope {
         }
 
         function onGameFinished() {
+            preparingPort = false
             gameSessionActive = false
             if (mode === "playing" || mode === "loading")
                 mode = gameRows.length > 0 ? "games" : "systems"
         }
 
         function onErrorOccurred(message) {
+            preparingPort = false
             pendingGameActivity = ({})
             gameSessionActive = false
             scanningLibrary = false
@@ -581,16 +606,35 @@ FocusScope {
         iconSource: moduleIcon
         iconHeight: root.sh * 0.075
         title: moduleName
-        subtitle: mode === "games" ? selectedSystemTitle : "RETRONAS"
+        subtitle: mode === "games" || preparingPort ? selectedSystemTitle : "RETRONAS"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
+    }
+
+    RomDownloadScreen {
+        visible: mode === "loading" && preparingPort
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.sh * 0.075
+        width: root.sw * 0.78
+        height: root.sh * 0.49
+        gameTitle: downloadTitle
+        received: downloadReceived
+        total: downloadTotal
+        speed: downloadSpeed
+        downloading: downloadingRom
+        primaryColor: root.primaryColor
+        secondaryColor: root.secondaryColor
+        accentColor: root.accentColor
+        fontFamily: root.globalFont
+        frame: loadingFrame
     }
 
     Item {
         id: loadingScreen
-        visible: mode === "loading"
+        visible: mode === "loading" && !preparingPort
         anchors.centerIn: parent
         width: root.sw * 0.72
         height: root.sh * 0.42
@@ -652,7 +696,7 @@ FocusScope {
             color: root.primaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.042
+            font.pixelSize: root.uiFont(0.042)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
         }
@@ -662,11 +706,12 @@ FocusScope {
             anchors.bottomMargin: root.sh * 0.018
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
-            text: scanningLibrary ? scanMessages[scanMessageIndex] : "PLEASE WAIT..."
+            text: preparingPort ? "FIRST RUN CAN TAKE MINUTES\nHOME TO CANCEL"
+                                : scanningLibrary ? scanProgressMessage : "PLEASE WAIT..."
             color: root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.026
+            font.pixelSize: root.uiFont(0.026)
             horizontalAlignment: Text.AlignHCenter
         }
 
@@ -702,7 +747,7 @@ FocusScope {
         horizontalAlignment: Text.AlignHCenter
         width: root.sw * 0.78
         wrapMode: Text.WordWrap
-        font.pixelSize: root.sh * 0.045
+        font.pixelSize: root.uiFont(0.045)
     }
 
     Column {
@@ -710,9 +755,9 @@ FocusScope {
         visible: mode === "setup"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.22
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
+        anchors.topMargin: root.handheldUi ? root.contentTop : root.sh * 0.22
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
         spacing: root.sh * 0.018
 
         Text {
@@ -720,7 +765,7 @@ FocusScope {
             color: root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.031
+            font.pixelSize: root.uiFont(0.031)
             width: setupForm.width
             elide: Text.ElideRight
         }
@@ -755,7 +800,7 @@ FocusScope {
         Rectangle {
             id: connectButton
             width: setupForm.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
             color: setupRow === 5 ? root.accentColor : "transparent"
             focus: setupRow === 5
 
@@ -767,7 +812,7 @@ FocusScope {
                 color: setupRow === 5 ? root.surfaceColor : root.primaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
 
             Keys.onUpPressed: setupPrevious()
@@ -783,17 +828,17 @@ FocusScope {
         model: systems
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
         onCurrentIndexChanged: currentSystemIndex = currentIndex
 
         delegate: Item {
             width: systemList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: systemText
@@ -812,7 +857,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -823,17 +868,17 @@ FocusScope {
         model: gameRows
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
         onCurrentIndexChanged: currentGameIndex = currentIndex
 
         delegate: Item {
             width: gameList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: gameText
@@ -853,7 +898,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -877,7 +922,7 @@ FocusScope {
         }
 
         width: setupForm.width
-        height: root.sh * 0.076
+        height: root.sh * (root.handheldUi ? 0.10 : 0.076)
 
         Rectangle {
             anchors.fill: parent
@@ -893,7 +938,7 @@ FocusScope {
             color: selected ? root.surfaceColor : root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.026
+            font.pixelSize: root.uiFont(0.026)
         }
 
         TextInput {
@@ -903,14 +948,14 @@ FocusScope {
             anchors.top: fieldLabel.bottom
             anchors.leftMargin: root.sw * 0.009375
             anchors.rightMargin: root.sw * 0.009375
-            height: root.sh * 0.044
+            height: root.sh * (root.handheldUi ? 0.0583333 : 0.044)
             focus: selected
             echoMode: password ? TextInput.Password : TextInput.Normal
             color: selected ? root.surfaceColor : root.primaryColor
             selectedTextColor: root.surfaceColor
             selectionColor: root.tertiaryColor
             font.family: root.globalFont
-            font.pixelSize: root.sh * 0.038
+            font.pixelSize: root.uiFont(0.038)
             clip: true
 
             Keys.onUpPressed: setupPrevious()

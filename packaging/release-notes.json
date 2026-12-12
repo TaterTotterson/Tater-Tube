@@ -1,0 +1,12 @@
+{
+  "version": "1.9.8",
+  "notes": [
+    "Adds Tater images for 14 muOS handheld models with built-in Wi-Fi alongside the Pi 4 NTSC/PAL and Pi 5 HDMI images.",
+    "Adds Tater boot and reboot artwork, automatic SD preparation, required first-run Wi-Fi, device settings, battery status and Tater recovery on handhelds.",
+    "Bundles handheld YouTube, native video playback, Moonlight, RetroNAS and six game-port engines using each model's native display and controller configuration.",
+    "Improves playback handoffs, Public Access retuning, Tube TV memory use, Tape Deck metering, HDHomeRun discovery and playback idle handling.",
+    "Matches bundled game-port ROMs by filename without MD5/SHA scans and shows download progress, speed and Home-to-cancel controls.",
+    "Manages downloaded ROMs in a least-recently-played cache, using up to half the data filesystem by default, capped at 128 GiB, while preserving saves and settings.",
+    "Publishes checksum-verified Pi and model-specific handheld OTA packages after all release builds succeed, with automatic handheld update recovery and a verified join tool for split SD images."
+  ]
+}

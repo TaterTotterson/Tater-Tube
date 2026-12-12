@@ -27,9 +27,16 @@ fi
 SRC_DIR="$WORK_DIR/moonlight-embedded"
 BUILD_DIR="$WORK_DIR/build"
 
-git clone --recursive "$MOONLIGHT_REPO" "$SRC_DIR"
-git -C "$SRC_DIR" checkout "$MOONLIGHT_REF"
-git -C "$SRC_DIR" submodule update --init --recursive
+if [ -n "${MOONLIGHT_SOURCE_DIR:-}" ]; then
+    # Image builds prepare the pinned source and its submodules ahead of time.
+    # Copy it so the SDL patch never modifies the shared download cache.
+    [ "$(git -C "$MOONLIGHT_SOURCE_DIR" rev-parse HEAD)" = "$MOONLIGHT_REF" ] || exit 1
+    cp -a "$MOONLIGHT_SOURCE_DIR" "$SRC_DIR"
+else
+    git clone --recursive "$MOONLIGHT_REPO" "$SRC_DIR"
+    git -C "$SRC_DIR" checkout "$MOONLIGHT_REF"
+    git -C "$SRC_DIR" submodule update --init --recursive
+fi
 
 # Sunshine/Steam hosts are most reliable when clients advertise an Xbox-style
 # gamepad. Keep the physical SDL mapping intact, but request an Xbox virtual pad

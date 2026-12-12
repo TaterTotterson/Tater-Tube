@@ -5,7 +5,7 @@
   "sourceUrl": "https://github.com/bmdhacks/dusklight/tree/gles-backend",
   "distribution": "bundled-patched-engine",
   "engineEnvironment": "TATER_TUBE_DUSKLIGHT",
-  "romValidation": "engine",
+  "romValidation": "name",
   "romAccess": "direct",
   "romFolders": [
     "nintendo/gamecube",

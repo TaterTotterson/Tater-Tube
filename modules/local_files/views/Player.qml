@@ -252,7 +252,7 @@ FocusScope {
             id: dialogRect
             color: root.staticBackgroundEnabled ? "transparent" : root.surfaceColor
             anchors.centerIn: parent
-            width: root.sw * 0.76875 //492
+            width: root.contentWidth //492
             height: root.sh * 0.2833333 //136
 
             Column {
@@ -264,7 +264,7 @@ FocusScope {
                     text: "RESUME PLAYBACK?"
                     color: root.secondaryColor
                     font.family: root.globalFont
-                    font.pixelSize: root.sh * 0.0333333 //16
+                    font.pixelSize: root.uiFont(0.0333333) //16
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
 
@@ -278,7 +278,7 @@ FocusScope {
                         ]
                         delegate: Item {
                             width: dialogColumn.width
-                            height: root.sh * 0.0583333 //28
+                            height: root.menuRowHeight //28
 
                             Rectangle {
                                 anchors.fill: delegateText
@@ -298,7 +298,7 @@ FocusScope {
                                 leftPadding: root.sw * 0.009375 //6
                                 rightPadding: root.sw * 0.009375 //6
                                 bottomPadding: root.sh * 0.00625 //3
-                                font.pixelSize: root.sh * 0.0416667 //20
+                                font.pixelSize: root.uiFont(0.0416667) //20
                             }
                         }
                     }

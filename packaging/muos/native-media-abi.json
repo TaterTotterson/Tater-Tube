@@ -1,0 +1,190 @@
+{
+  "base_sha256": "b4154328ab0ee7b0f83fe77f8aa6a86343caaf52651059b74060470c56f08649",
+  "target": "RG40XX H / muOS 2606.0 db2a3bd0",
+  "libraries": {
+    "libavutil.so": {
+      "sha256": "75e8d36b6791abff81cbfd0224db3dc8d7bd47e788c889e66884ebc314836edb",
+      "path": "/usr/lib/libavutil.so.56.70.100"
+    },
+    "libavcodec.so": {
+      "sha256": "db07bc3a681006dc904ec5d17d1ad0a5817d9a345803d65cbb6e35977af573d5",
+      "path": "/usr/lib/libavcodec.so.58.134.100"
+    },
+    "libavformat.so": {
+      "sha256": "6b23e00b221a1baffed8313a7690a9c632ae697183a7fc335dd15381d2990d8e",
+      "path": "/usr/lib/libavformat.so.58.76.100"
+    },
+    "libavfilter.so": {
+      "sha256": "3f59c7ff85d5ab0dfcdfa848d2fc11a005eae29ac94094062affd6e663dfec11",
+      "path": "/usr/lib/libavfilter.so.7.110.100"
+    },
+    "libavdevice.so": {
+      "sha256": "f2ba949ee44ec8b4424af561e63c9639714786ebb9cc83246c2abf0156380a59",
+      "path": "/usr/lib/libavdevice.so.58.13.100"
+    },
+    "libswresample.so": {
+      "sha256": "426ca7fe1387879495708fbed57ed809f684b875b7cf56c877b13604c1dc4281",
+      "path": "/usr/lib/libswresample.so.3.9.100"
+    },
+    "libswscale.so": {
+      "sha256": "1b94200a794d1077b376ee3882c92678168ec50ee6c2af6799fdde4a1c65cb04",
+      "path": "/usr/lib/libswscale.so.5.9.100"
+    },
+    "libSDL2.so": {
+      "sha256": "0bff4989a3437276c6f7141874ceae3e12bacb0bd12da9bc25113f4c758c3cc0",
+      "path": "/usr/lib/libSDL2-2.0.so.0.2800.5"
+    },
+    "libass.so": {
+      "sha256": "eb7756061198e80396079711d0ed56c073637fdc356e990c6f39c81b268bdf97",
+      "path": "/usr/lib/libass.so.9.2.1"
+    },
+    "libswresample.so.3": {
+      "sha256": "426ca7fe1387879495708fbed57ed809f684b875b7cf56c877b13604c1dc4281",
+      "path": "/usr/lib/libswresample.so.3.9.100"
+    },
+    "libavutil.so.56": {
+      "sha256": "75e8d36b6791abff81cbfd0224db3dc8d7bd47e788c889e66884ebc314836edb",
+      "path": "/usr/lib/libavutil.so.56.70.100"
+    },
+    "libvpx.so.8": {
+      "sha256": "e8d0c1d1df50eb56ee76d23a3cd26449577bb1a77c093272448ed4f7b1dffa9c",
+      "path": "/usr/lib/libvpx.so.8.0.1"
+    },
+    "liblzma.so.5": {
+      "sha256": "ff323cadd9b1e144dae58c9d04220050d6a7013a975eac396150a58702c049f1",
+      "path": "/usr/lib/liblzma.so.5.4.5"
+    },
+    "libz.so.1": {
+      "sha256": "a04c53e87ddb2b5315c14e23ff1f40b9df800ab00484f43f1ac655ab5d84afe1",
+      "path": "/usr/lib/libz.so.1.3.1"
+    },
+    "libmp3lame.so.0": {
+      "sha256": "35fa7db1c95cc9387cc98f7b028751a864e492610d256fd3e53adccefd4c5baa",
+      "path": "/usr/lib/libmp3lame.so.0.0.0"
+    },
+    "libopus.so.0": {
+      "sha256": "013e0c7c92a47acd66fb44ee9b95ef44bc268b12f6cc4174668841f9c81b48b9",
+      "path": "/usr/lib/libopus.so.0.9.0"
+    },
+    "libspeex.so.1": {
+      "sha256": "da42a28cf92bc74933985bf68d49753f65ce66282b9b7052d58a90b15d54b127",
+      "path": "/usr/lib/libspeex.so.1.5.2"
+    },
+    "libtheoraenc.so.1": {
+      "sha256": "790313c4c057764567d33c70427ac4e9c95c827a8cead9b6e866d0e3738bd4a7",
+      "path": "/usr/lib/libtheoraenc.so.1.1.2"
+    },
+    "libtheoradec.so.1": {
+      "sha256": "fa670304d5602d3815d4ddef32c30617ecd306dfce373437fe7721cee0268b4c",
+      "path": "/usr/lib/libtheoradec.so.1.1.4"
+    },
+    "libvorbis.so.0": {
+      "sha256": "666c8294b667580422709a8405d324aedcd38131df8a5f5f819bb8a156416164",
+      "path": "/usr/lib/libvorbis.so.0.4.9"
+    },
+    "libvorbisenc.so.2": {
+      "sha256": "b0cc6de92911a60f732296b1291122c28c1fad85d4333ebafafd2193059aa643",
+      "path": "/usr/lib/libvorbisenc.so.2.0.12"
+    },
+    "libavcodec.so.58": {
+      "sha256": "db07bc3a681006dc904ec5d17d1ad0a5817d9a345803d65cbb6e35977af573d5",
+      "path": "/usr/lib/libavcodec.so.58.134.100"
+    },
+    "libbz2.so.1.0": {
+      "sha256": "5753b9693e00857b06a46226e80213bbc7ee1648934abe60e4f7792938fd5854",
+      "path": "/usr/lib/libbz2.so.1.0.8"
+    },
+    "libmodplug.so.1": {
+      "sha256": "0b73a61760260ca28363cbf1679742854bf8e0f06694ff77e712fff41a8a14b8",
+      "path": "/usr/lib/libmodplug.so.1.0.0"
+    },
+    "libssl.so.3": {
+      "sha256": "a933da799badfa08e909fc6907a8b08d8edd26658c43ee1cfe7042e1d146242d",
+      "path": "/usr/lib/libssl.so.3"
+    },
+    "libcrypto.so.3": {
+      "sha256": "d905d3646e0d39469ca3cebc6abf9adabdaf2b955c6efa0f805739548c6a6b92",
+      "path": "/usr/lib/libcrypto.so.3"
+    },
+    "libswscale.so.5": {
+      "sha256": "1b94200a794d1077b376ee3882c92678168ec50ee6c2af6799fdde4a1c65cb04",
+      "path": "/usr/lib/libswscale.so.5.9.100"
+    },
+    "libpostproc.so.55": {
+      "sha256": "f6c46b3e912712a2d7f3073ad4b42a348af89cdce0defdf66ecf6ec9173b0ff1",
+      "path": "/usr/lib/libpostproc.so.55.9.100"
+    },
+    "libavformat.so.58": {
+      "sha256": "6b23e00b221a1baffed8313a7690a9c632ae697183a7fc335dd15381d2990d8e",
+      "path": "/usr/lib/libavformat.so.58.76.100"
+    },
+    "libavresample.so.4": {
+      "sha256": "1eaaf0e4508186266c7f247ed7a6dd7f0fa0cc6d9ad94cce870570c5f73bf580",
+      "path": "/usr/lib/libavresample.so.4.0.0"
+    },
+    "libass.so.9": {
+      "sha256": "eb7756061198e80396079711d0ed56c073637fdc356e990c6f39c81b268bdf97",
+      "path": "/usr/lib/libass.so.9.2.1"
+    },
+    "libfontconfig.so.1": {
+      "sha256": "6320c871f77afe938e038f584e4e4868a9a96cb820085b917ce079c9bafd83a6",
+      "path": "/usr/lib/libfontconfig.so.1.12.1"
+    },
+    "libfreetype.so.6": {
+      "sha256": "38470fe9dede111d17c54753194688c96226e8d31fb0b7f23f8714b86b0d0cf3",
+      "path": "/usr/lib/libfreetype.so.6.20.1"
+    },
+    "libavfilter.so.7": {
+      "sha256": "3f59c7ff85d5ab0dfcdfa848d2fc11a005eae29ac94094062affd6e663dfec11",
+      "path": "/usr/lib/libavfilter.so.7.110.100"
+    },
+    "libasound.so.2": {
+      "sha256": "ffde2148030cde63d62371e40a43a6bbbe29e756420576f7e1369acd74988a55",
+      "path": "/usr/lib/libasound.so.2.0.0"
+    },
+    "libSDL2-2.0.so.0": {
+      "sha256": "0bff4989a3437276c6f7141874ceae3e12bacb0bd12da9bc25113f4c758c3cc0",
+      "path": "/usr/lib/libSDL2-2.0.so.0.2800.5"
+    },
+    "libfribidi.so.0": {
+      "sha256": "641e8fcd303f3d57848e1f0698b9eb552c5416810a28636d3ae13680c031f697",
+      "path": "/usr/lib/libfribidi.so.0.4.0"
+    },
+    "libharfbuzz.so.0": {
+      "sha256": "0050995d58e6b7968f8239877b734f097059da9f984faa9dd67fe910dab29120",
+      "path": "/usr/lib/libharfbuzz.so.0.60831.0"
+    },
+    "libexpat.so.1": {
+      "sha256": "0bc2fe9a0d2b3361d50ed36280bffa5dae99edf3a96057f2439eca12d0189db2",
+      "path": "/usr/lib/libexpat.so.1.9.2"
+    },
+    "libpng16.so.16": {
+      "sha256": "0f3d43fe54f8632e1184712272974f5d5dd860867917adfce561aa0021011d00",
+      "path": "/usr/lib/libpng16.so.16.43.0"
+    },
+    "libbrotlidec.so.1": {
+      "sha256": "ccc86a9941de23b1b17326474e308067ffe427844b42941b18e64e8fdfa3ff91",
+      "path": "/usr/lib/libbrotlidec.so.1.1.0"
+    },
+    "libtinfo.so.6": {
+      "sha256": "aa29b53f70229097e8b49e67d745fb5ce68434a7c300931b239d77f90d99f794",
+      "path": "/usr/lib/libtinfo.so.6.4"
+    },
+    "libogg.so.0": {
+      "sha256": "54d288dba83fb13f9aac9e5c1c0f14caf7854d91f76cac71e841fa61a0bbd15c",
+      "path": "/usr/lib/libogg.so.0.8.5"
+    },
+    "libglib-2.0.so.0": {
+      "sha256": "dfd256b0066607a9e02ade71f845df76b9e997f4f6c58ead1375bd86c6a46854",
+      "path": "/usr/lib/libglib-2.0.so.0.7600.1"
+    },
+    "libbrotlicommon.so.1": {
+      "sha256": "af9ff34e06081c81b2524731b4b2e174d8a30429076a859e31e132090d44080b",
+      "path": "/usr/lib/libbrotlicommon.so.1.1.0"
+    },
+    "libpcre2-8.so.0": {
+      "sha256": "8937e0c39a239556662fcfbbd1bb4e255a1565c515924d7acb6f7e6eb6dd3d6b",
+      "path": "/usr/lib/libpcre2-8.so.0.12.0"
+    }
+  }
+}

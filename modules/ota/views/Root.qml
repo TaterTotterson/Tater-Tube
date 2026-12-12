@@ -27,6 +27,9 @@ FocusScope {
     property bool stoppingForTune: false
     property bool streamRequestActive: false
     property int lineupRequestSerial: 0
+    property bool discoveryAttempted: false
+    property bool discovering: false
+    property string discoveredBase: ""
     property int tuneDelayMs: 1200
     property int previousIndex: -1
 
@@ -54,7 +57,12 @@ FocusScope {
     }
 
     function loadOtaSettings() {
-        hdhomerunHost = settingValue("hdhomerun_host", "")
+        var configured = settingValue("hdhomerun_host", "")
+        if (configured !== hdhomerunHost) {
+            discoveredBase = ""
+            discoveryAttempted = false
+            hdhomerunHost = configured
+        }
     }
 
     function normalizeHdhomerunBase(raw) {
@@ -74,7 +82,7 @@ FocusScope {
     }
 
     function hdhomerunLineupUrl() {
-        var base = normalizeHdhomerunBase(hdhomerunHost)
+        var base = discoveredBase || normalizeHdhomerunBase(hdhomerunHost)
         return base === "" ? "" : base + "/lineup.json"
     }
 
@@ -237,6 +245,8 @@ FocusScope {
         }
 
         hdhomerunHost = value
+        discoveredBase = ""
+        discoveryAttempted = false
         hdhomerunSetupVisible = false
         appCore.save_setting(moduleId, "hdhomerun_host", value)
     }
@@ -266,6 +276,15 @@ FocusScope {
                 return
 
             if (request.status < 200 || request.status >= 300) {
+                var configured = normalizeHdhomerunBase(hdhomerunHost).toLowerCase()
+                if (!discoveryAttempted && (configured === "http://hdhomerun.local"
+                        || configured === "https://hdhomerun.local")) {
+                    discoveryAttempted = true
+                    discovering = true
+                    statusText = "FINDING HDHOMERUN..."
+                    hdhomerunDiscovery.discover()
+                    return
+                }
                 showHdhomerunSetup("HDHOMERUN LINEUP FAILED")
                 return
             }
@@ -319,6 +338,22 @@ FocusScope {
         }
         request.open("GET", lineupUrl)
         request.send()
+    }
+
+    Connections {
+        target: hdhomerunDiscovery
+        function onDevicesFound(devices) {
+            if (!discovering || leaving) return
+            discovering = false
+            if (devices.length === 1) {
+                discoveredBase = devices[0].baseUrl || ""
+                loadHdhomerunChannels()
+            } else {
+                showHdhomerunSetup(devices.length > 1
+                    ? "MULTIPLE TUNERS FOUND - ENTER ITS IP ADDRESS"
+                    : "HDHOMERUN NOT FOUND ON THIS NETWORK")
+            }
+        }
     }
 
     function loadHdhomerunSource() {
@@ -497,8 +532,8 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: root.sw * 0.115625
-        anchors.rightMargin: root.sw * 0.115625
+        anchors.leftMargin: root.contentLeft
+        anchors.rightMargin: root.contentLeft
         spacing: root.sh * 0.025
 
         Text {
@@ -506,7 +541,7 @@ FocusScope {
             color: root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.0333333
+            font.pixelSize: root.uiFont(0.0333333)
         }
 
         Rectangle {
@@ -524,7 +559,7 @@ FocusScope {
                 selectedTextColor: root.surfaceColor
                 selectionColor: root.tertiaryColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
                 clip: true
 
                 function openInputKeyboard() {

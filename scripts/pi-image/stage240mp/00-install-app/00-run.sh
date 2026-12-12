@@ -19,10 +19,13 @@ install -d "$TARGET_DIR"
 tar \
     --exclude=.git \
     --exclude=build \
+    --exclude='./build-*' \
     --exclude=.cache \
+    --exclude='./out' \
     --exclude='*.dmg' \
     --exclude='*.img' \
     --exclude='*.img.xz' \
+    --exclude='*.img.gz' \
     -C "$SOURCE_DIR" \
     -cf - . | tar -C "$TARGET_DIR" -xf -
 

@@ -284,8 +284,8 @@ FocusScope {
         subtitle: libraryName
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125 //60
-        anchors.leftMargin: root.sw * 0.125 //80
+        anchors.topMargin: root.headerTop //60
+        anchors.leftMargin: root.headerLeft //80
     }
 
     // Loading / empty / error states
@@ -295,7 +295,7 @@ FocusScope {
         color: root.tertiaryColor
         font.family: root.globalFont
         anchors.centerIn: parent
-        font.pixelSize: root.sh * 0.05 //24
+        font.pixelSize: root.uiFont(0.05) //24
     }
     Text {
         visible: !isLoading && errorMessage !== ""
@@ -305,7 +305,7 @@ FocusScope {
         anchors.centerIn: parent
         wrapMode: Text.WordWrap
         horizontalAlignment: Text.AlignHCenter
-        font.pixelSize: root.sh * 0.05 //24
+        font.pixelSize: root.uiFont(0.05) //24
     }
     Text {
         visible: !isLoading && errorMessage === "" && items.length === 0
@@ -313,7 +313,7 @@ FocusScope {
         color: root.tertiaryColor
         font.family: root.globalFont
         anchors.centerIn: parent
-        font.pixelSize: root.sh * 0.05 //24
+        font.pixelSize: root.uiFont(0.05) //24
     }
 
     // Body
@@ -323,10 +323,10 @@ FocusScope {
         opacity: letterNavActive ? 0.3 : 1
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25 //120
-        anchors.leftMargin: root.sw * 0.115625 //74
+        anchors.topMargin: root.contentTop //120
+        anchors.leftMargin: root.contentLeft //74
         width: showLetterNav ? root.sw * 0.671875 : root.sw * 0.76875 //430 or 492
-        height: root.sh * 0.525 //252
+        height: root.contentHeight //252
         clip: true
         focus: true
 
@@ -350,7 +350,7 @@ FocusScope {
 
         delegate: Item {
             width: itemList.width
-            height: root.sh * 0.0583333 //28
+            height: root.menuRowHeight //28
 
             Item {
                 id: textClip
@@ -382,7 +382,7 @@ FocusScope {
                     leftPadding: root.sw * 0.009375 //6
                     rightPadding: root.sw * 0.009375 //6
                     bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
 
                 SequentialAnimation {
@@ -463,7 +463,7 @@ FocusScope {
                        ? root.surfaceColor : root.primaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.0354167 //17
+                font.pixelSize: root.uiFont(0.0354167) //17
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
                 rightPadding: root.sw * 0.009375 //6

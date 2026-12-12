@@ -1,0 +1,38 @@
+# Match the measured stock firmware's Ubuntu 22.04 / glibc 2.35 userspace.
+# This builds an app compatibility probe; it does not create or flash an SD image.
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl xz-utils cmake ninja-build g++ pkg-config git python3 \
+    qt6-base-dev qt6-base-private-dev qt6-declarative-dev libsdl2-dev libdrm-dev \
+    qt6-qpa-plugins qml6-module-qtqml qml6-module-qtqml-models \
+    qml6-module-qtqml-workerscript qml6-module-qtquick \
+    qml6-module-qtquick-controls qml6-module-qtquick-templates \
+    qml6-module-qtquick-window \
+    && rm -rf /var/lib/apt/lists/*
+
+# Jammy ships Qt 6.2.4 but has no qt6-svg-dev package. Build the matching module.
+RUN curl -fL --retry 3 -o /tmp/qtsvg.tar.xz \
+      https://download.qt.io/archive/qt/6.2/6.2.4/submodules/qtsvg-everywhere-src-6.2.4.tar.xz \
+    && echo '23ec4c14259d799bb6aaf1a07559d6b1bd2cf6d0da3ac439221ebf9e46ff3fd2  /tmp/qtsvg.tar.xz' | sha256sum -c - \
+    && tar -xf /tmp/qtsvg.tar.xz -C /tmp \
+    && cmake -S /tmp/qtsvg-everywhere-src-6.2.4 -B /tmp/qtsvg-build -G Ninja \
+      -DCMAKE_BUILD_TYPE=Release -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF \
+    && cmake --build /tmp/qtsvg-build --parallel 2 \
+    && cmake --install /tmp/qtsvg-build \
+    && mkdir -p /usr/local/share/tater-build-sources \
+    && mv /tmp/qtsvg.tar.xz /usr/local/share/tater-build-sources/qtsvg-6.2.4.tar.xz \
+    && rm -rf /tmp/qtsvg*
+
+RUN apt-get update && apt-get install -y --no-install-recommends libqt6opengl6-dev \
+      gcc-arm-linux-gnueabihf libc6-dev-armhf-cross \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY stock-sdl12 /tmp/tater-stock-sdl12
+RUN mkdir -p /usr/local/libexec \
+    && arm-linux-gnueabihf-gcc -O2 -Wall -Wextra \
+      /tmp/tater-stock-sdl12/renderer.c -ldl -o /usr/local/libexec/tater-stock-renderer-armhf \
+    && rm -rf /tmp/tater-stock-sdl12
+
+WORKDIR /work

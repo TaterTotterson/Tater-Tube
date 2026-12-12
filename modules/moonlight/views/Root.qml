@@ -407,8 +407,8 @@ FocusScope {
         subtitle: mode === "apps" ? (settingValue("sunshine_host", "SUNSHINE")) : "SUNSHINE"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Text {
@@ -421,7 +421,7 @@ FocusScope {
         horizontalAlignment: Text.AlignHCenter
         width: root.sw * 0.78
         wrapMode: Text.WordWrap
-        font.pixelSize: root.sh * 0.045
+        font.pixelSize: root.uiFont(0.045)
     }
 
     Column {
@@ -429,9 +429,9 @@ FocusScope {
         visible: mode === "setup"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
         spacing: root.sh * 0.025
 
         Text {
@@ -439,7 +439,7 @@ FocusScope {
             color: root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.031
+            font.pixelSize: root.uiFont(0.031)
             width: setupForm.width
             elide: Text.ElideRight
         }
@@ -453,7 +453,7 @@ FocusScope {
         Rectangle {
             id: pairButton
             width: setupForm.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
             color: setupRow === 1 ? root.accentColor : "transparent"
             focus: setupRow === 1
 
@@ -465,7 +465,7 @@ FocusScope {
                 color: setupRow === 1 ? root.surfaceColor : root.primaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
 
             Keys.onUpPressed: setupPrevious()
@@ -488,7 +488,7 @@ FocusScope {
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
             width: parent.width
-            font.pixelSize: root.sh * 0.0375
+            font.pixelSize: root.uiFont(0.0375)
         }
 
         Rectangle {
@@ -503,7 +503,7 @@ FocusScope {
                 text: pairCode
                 color: root.accentColor
                 font.family: root.globalFont
-                font.pixelSize: root.sh * 0.145
+                font.pixelSize: root.uiFont(0.145)
                 font.capitalization: Font.AllUppercase
             }
         }
@@ -515,7 +515,7 @@ FocusScope {
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
             width: parent.width
-            font.pixelSize: root.sh * 0.0333333
+            font.pixelSize: root.uiFont(0.0333333)
         }
     }
 
@@ -525,17 +525,17 @@ FocusScope {
         model: apps
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
         onCurrentIndexChanged: currentAppIndex = currentIndex
 
         delegate: Item {
             width: appList.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
 
             Rectangle {
                 anchors.fill: appText
@@ -554,7 +554,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -577,7 +577,7 @@ FocusScope {
         }
 
         width: setupForm.width
-        height: root.sh * 0.076
+        height: root.sh * (root.handheldUi ? 0.10 : 0.076)
 
         Rectangle {
             anchors.fill: parent
@@ -593,7 +593,7 @@ FocusScope {
             color: selected ? root.surfaceColor : root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.026
+            font.pixelSize: root.uiFont(0.026)
         }
 
         TextInput {
@@ -603,13 +603,13 @@ FocusScope {
             anchors.top: fieldLabel.bottom
             anchors.leftMargin: root.sw * 0.009375
             anchors.rightMargin: root.sw * 0.009375
-            height: root.sh * 0.044
+            height: root.sh * (root.handheldUi ? 0.0583333 : 0.044)
             focus: selected
             color: selected ? root.surfaceColor : root.primaryColor
             selectedTextColor: root.surfaceColor
             selectionColor: root.tertiaryColor
             font.family: root.globalFont
-            font.pixelSize: root.sh * 0.038
+            font.pixelSize: root.uiFont(0.038)
             clip: true
 
             Keys.onUpPressed: setupPrevious()

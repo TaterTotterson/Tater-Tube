@@ -1,0 +1,31 @@
+{
+  "bundleLock": "packaging/pi/runtime-bundle.lock",
+  "ports": {
+    "sm64coopdx": {
+      "repository": "https://github.com/coop-deluxe/sm64coopdx.git",
+      "revision": "8cd6e5977d9f920d51ca71f2c61801d019ed79c6",
+      "bundleBinarySha256": "0d06ca1422b6881cdc19bd22058085f364cc47565bd5d7ffb60da2d434a794d2"
+    },
+    "shipwright": {
+      "repository": "https://github.com/HarbourMasters/Shipwright.git",
+      "revision": "cb71e22a79bc5d1f688fa881795bbd93094895fc"
+    },
+    "2ship2harkinian": {
+      "repository": "https://github.com/HarbourMasters/2ship2harkinian.git",
+      "revision": "acfd617302ebb74e63f26f0049b53400a644c8e8"
+    },
+    "starship": {
+      "repository": "https://github.com/HarbourMasters/Starship.git",
+      "revision": "cb19785b51698185a688e17ba1a34c7889195bdb"
+    },
+    "spaghettikart": {
+      "repository": "https://github.com/HarbourMasters/SpaghettiKart.git",
+      "revision": "1732542a6a200a21a9112a75820517a754d9514a"
+    },
+    "dusklight": {
+      "repository": "https://github.com/bmdhacks/dusklight.git",
+      "revision": "eadb38b49de2c36601c6147be6faa4d79cc88f9b",
+      "bundleBinarySha256": "8999e8f988bb23b00ada0439b84d1a702a256894db6ed49bb70bf19d989b6525"
+    }
+  }
+}

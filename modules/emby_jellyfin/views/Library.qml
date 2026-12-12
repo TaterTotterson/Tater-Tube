@@ -60,8 +60,8 @@ FocusScope {
         subtitle: libraryName
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125 //60
-        anchors.leftMargin: root.sw * 0.125 //80
+        anchors.topMargin: root.headerTop //60
+        anchors.leftMargin: root.headerLeft //80
     }
 
     // Loading Indicator
@@ -71,7 +71,7 @@ FocusScope {
         color: root.tertiaryColor
         font.family: root.globalFont
         anchors.centerIn: parent
-        font.pixelSize: root.sh * 0.05 //24
+        font.pixelSize: root.uiFont(0.05) //24
     }
 
     // Body
@@ -80,10 +80,10 @@ FocusScope {
         model: menuItems
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25 //120
-        anchors.leftMargin: root.sw * 0.115625 //74
-        width: root.sw * 0.76875 //492
-        height: root.sh * 0.525 //252
+        anchors.topMargin: root.contentTop //120
+        anchors.leftMargin: root.contentLeft //74
+        width: root.contentWidth //492
+        height: root.contentHeight //252
         clip: true
         focus: true
 
@@ -113,7 +113,7 @@ FocusScope {
 
         delegate: Item {
             width: menuList.width
-            height: root.sh * 0.0583333 //28
+            height: root.menuRowHeight //28
 
             Item {
                 id: textClip
@@ -139,7 +139,7 @@ FocusScope {
                     leftPadding: root.sw * 0.009375 //6
                     rightPadding: root.sw * 0.009375 //6
                     bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
             }
         }

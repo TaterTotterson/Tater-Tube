@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "target": "rg40xxh-muos2606-aarch64",
+  "firmware": "2606.0_ANDROMEDA",
+  "firmware_build": "db2a3bd0",
+  "revision": 20,
+  "notes": [
+    "Adds Tater images and separate OTA targets for 14 muOS handhelds with built-in Wi-Fi.",
+    "Adds Tater setup, device settings, battery status and recovery, with native display and controller profiles.",
+    "Improves handheld media playback and shows ROM download progress with a least recently played cache.",
+    "Verifies updates and preserves device settings, saves, Wi-Fi setup and downloaded games."
+  ]
+}

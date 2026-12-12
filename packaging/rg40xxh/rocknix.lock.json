@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/ROCKNIX/distribution.git",
+  "revision": "aa954c189690584732aa16cc0bfd5ee2b07d6935",
+  "branch": "next",
+  "project": "ROCKNIX",
+  "device": "H700",
+  "architecture": "aarch64",
+  "status": "experimental-unverified-hardware"
+}

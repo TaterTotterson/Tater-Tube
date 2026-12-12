@@ -1,10 +1,10 @@
-local LEVEL_PROPS = {
-    "af-metadata/240mp_vu/lavfi.astats.Overall.RMS_level",
-    "af-metadata/240mp_vu/lavfi.astats.Overall.Peak_level",
-    "af-metadata/240mp_vu/lavfi.astats.1.RMS_level",
-    "af-metadata/240mp_vu/lavfi.astats.1.Peak_level",
-    "af-metadata/240mp_vu/lavfi.astats.2.RMS_level",
-    "af-metadata/240mp_vu/lavfi.astats.2.Peak_level",
+local LEVEL_KEYS = {
+    "lavfi.astats.Overall.RMS_level",
+    "lavfi.astats.Overall.Peak_level",
+    "lavfi.astats.1.RMS_level",
+    "lavfi.astats.1.Peak_level",
+    "lavfi.astats.2.RMS_level",
+    "lavfi.astats.2.Peak_level",
 }
 local UPDATE_INTERVAL = 0.08
 local last_level = -1
@@ -23,8 +23,12 @@ local function db_to_level(db)
 end
 
 local function read_level_db()
-    for _, prop in ipairs(LEVEL_PROPS) do
-        local value = mp.get_property_number(prop, nil)
+    -- mpv 0.35 can crash when traversing af-metadata sub-properties. Fetch
+    -- the supported metadata map once and read its string values in Lua.
+    local metadata = mp.get_property_native("af-metadata/240mp_vu", {})
+    if type(metadata) ~= "table" then return nil end
+    for _, key in ipairs(LEVEL_KEYS) do
+        local value = tonumber(metadata[key])
         if value then
             return value
         end

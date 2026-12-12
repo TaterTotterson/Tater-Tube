@@ -1,4 +1,6 @@
 #include "UsenetBackend.h"
+#include "TubeTvLineup.h"
+#include "platform/RuntimePlatform.h"
 
 #include "../../media/CommercialLibrary.h"
 
@@ -1008,7 +1010,7 @@ void UsenetBackend::handleActiveStreamsReply(QNetworkReply *reply)
 void UsenetBackend::handleTubeTvLineupReply(QNetworkReply *reply)
 {
     reply->deleteLater();
-    const QByteArray body = reply->readAll();
+    QByteArray body = reply->readAll();
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (isRedirectStatus(status)) {
         emit errorOccurred(QStringLiteral("SERVER URL NEEDS HTTPS"));
@@ -1041,21 +1043,39 @@ void UsenetBackend::handleTubeTvLineupReply(QNetworkReply *reply)
     if (obj.value(QStringLiteral("data")).isObject())
         obj = obj.value(QStringLiteral("data")).toObject();
 
+    const auto serverNow = TubeTvLineup::timestamp(obj.value("serverNow").toString());
+    const auto startedAt = TubeTvLineup::timestamp(obj.value("startedAt").toString());
+    const double elapsed = startedAt.isValid()
+        ? startedAt.msecsTo(serverNow.isValid() ? serverNow : QDateTime::currentDateTimeUtc()) / 1000.0 : 0;
     QVariantList channels;
-    const QJsonArray values = obj.value(QStringLiteral("channels")).toArray();
+    QJsonArray values = obj.value(QStringLiteral("channels")).toArray();
     for (const QJsonValue &value : values) {
-        if (value.isObject())
-            channels.append(value.toObject().toVariantMap());
+        if (value.isObject()) {
+            const auto channel = RuntimePlatform::handheldBuild()
+                ? TubeTvLineup::windowedChannel(value.toObject(), elapsed) : value.toObject();
+            channels.append(channel.toVariantMap());
+        }
     }
 
+    // Do not make a second QVariant tree of the full schedule for metadata.
+    obj.remove(QStringLiteral("channels"));
     QVariantMap metadata = obj.toVariantMap();
-    metadata.remove(QStringLiteral("channels"));
+    metadata.insert(QStringLiteral("windowedSchedules"), RuntimePlatform::handheldBuild());
     if (!metadata.contains(QStringLiteral("serverNow"))) {
         const QString dateHeader = QString::fromLatin1(reply->rawHeader("Date")).trimmed();
         const QDateTime serverNow = QDateTime::fromString(dateHeader, Qt::RFC2822Date);
         if (serverNow.isValid())
             metadata.insert(QStringLiteral("serverNow"), serverNow.toUTC().toString(Qt::ISODateWithMs));
     }
+    if (serverNow.isValid())
+        metadata.insert(QStringLiteral("serverNow"), serverNow.toUTC().toString(Qt::ISODateWithMs));
+    if (startedAt.isValid())
+        metadata.insert(QStringLiteral("startedAt"), startedAt.toUTC().toString(Qt::ISODateWithMs));
+    // Release the large wire JSON before QML constructs its view objects.
+    values = QJsonArray();
+    obj = QJsonObject();
+    doc = QJsonDocument();
+    body.clear();
     emit tubeTvLineupLoaded(channels, metadata);
 }
 

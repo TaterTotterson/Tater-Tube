@@ -1,8 +1,10 @@
 #include "InputManager.h"
+#include "../platform/RuntimePlatform.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QQuickWindow>
+#include <QQuickItem>
 #include <QKeyEvent>
 #include <QFile>
 #include <QFileInfo>
@@ -259,7 +261,19 @@ void InputManager::endControllerMapping()
 }
 
 void InputManager::setTargetWindow(QQuickWindow *window) {
+    QObject::disconnect(m_keyFocusConnection);
     m_window = window;
+    m_lastKeyFocus = nullptr;
+    m_framebufferKeys = RuntimePlatform::handheldBuild()
+        && RuntimePlatform::framebufferVideo(QProcessEnvironment::systemEnvironment());
+    if (window && m_framebufferKeys) {
+        m_lastKeyFocus = window->activeFocusItem();
+        m_keyFocusConnection = connect(window, &QQuickWindow::activeFocusItemChanged,
+                                      this, [this]() {
+            if (m_window->isVisible() && m_window->activeFocusItem())
+                m_lastKeyFocus = m_window->activeFocusItem();
+        });
+    }
 }
 
 // ── SDL lifecycle ─────────────────────────────────────────────────────────────
@@ -1662,7 +1676,18 @@ void InputManager::handleJoystickHat(SDL_JoystickID which, Uint8 hat, Uint8 valu
     }
 }
 
+void InputManager::setExternalGameActive(bool active) {
+    m_externalGameActive = active;
+    m_repeatDelayTimer.stop();
+    m_repeatTimer.stop();
+    m_heldDirection = Action::None;
+    m_pressedInputTokens.clear();
+    m_gameExitComboLatched = false;
+}
+
 void InputManager::pressAction(Action a, const QString &device) {
+    if (m_externalGameActive && a != Action::Home)
+        return;
     if (a == Action::None)
         return;
     setLastInputDevice(device);
@@ -1705,6 +1730,8 @@ void InputManager::releaseAction(Action a) {
 // When mpv isn't running either, sendKey is a no-op, so background presses
 // while the user is in another app do nothing — same as keyboard.
 void InputManager::deliverPress(Action a, bool autoRepeat) {
+    if (m_externalGameActive)
+        return;
     if (windowActive())
         postKey(qtKeyForAction(a), QEvent::KeyPress, autoRepeat);
     else
@@ -1729,7 +1756,9 @@ bool InputManager::windowActive() const {
     // EGLFS can report the kiosk window as inactive even while it owns the only
     // screen. Keep routing remote/gamepad actions through QML on Pi; Player
     // views forward those same keys to mpv during playback.
-    return m_window != nullptr;
+    return RuntimePlatform::routeGamepadThroughQml(
+        m_window != nullptr, m_window && m_window->isActive(),
+        QProcessEnvironment::systemEnvironment());
 #else
     return m_window && m_window->isActive();
 #endif
@@ -1740,8 +1769,33 @@ bool InputManager::windowActive() const {
 // window has no OS-level focus, which is exactly the state during fullscreen
 // mpv playback on macOS.
 void InputManager::postKey(int qtKey, QEvent::Type type, bool autoRepeat) {
+    if (m_externalGameActive)
+        return;
     if (!m_window)
         return;
+    if (m_framebufferKeys && !m_window->isVisible() && m_lastKeyFocus) {
+        // Native SDL video owns the framebuffer while Qt is hidden. Its window
+        // no longer delivers keys to QML. Preserve the module's existing Back,
+        // playback and TV channel handlers by delivering to the last focus item
+        // and propagating to its parents as Qt Quick normally does.
+        const QPointer<QQuickItem> focus = m_lastKeyFocus;
+        QTimer::singleShot(0, this, [this, focus, qtKey, type, autoRepeat]() {
+            if (m_externalGameActive)
+                return;
+            QKeyEvent event(type, qtKey, Qt::NoModifier,
+                            kSyntheticScanCode, 0, 0, QString(), autoRepeat);
+            QPointer<QQuickItem> item = focus;
+            while (item) {
+                const QPointer<QQuickItem> parent = item->parentItem();
+                event.accept();
+                QCoreApplication::sendEvent(item, &event);
+                if (event.isAccepted())
+                    break;
+                item = parent;
+            }
+        });
+        return;
+    }
     QCoreApplication::postEvent(
         m_window,
         new QKeyEvent(type, qtKey, Qt::NoModifier,

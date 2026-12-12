@@ -1,0 +1,86 @@
+name: Handheld OTA package check
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Handheld model to build
+        required: true
+        default: rg40xxh
+        type: choice
+        options:
+          - rg-vita-pro
+          - rg34xx-h
+          - rg34xx-sp
+          - rg35xx-h
+          - rg35xx-plus
+          - rg35xx-pro
+          - rg35xx-sp
+          - rg40xxh
+          - rg40xx-v
+          - rgcubexx-h
+          - rgsp
+          - tui-brick-pro
+          - tui-brick
+          - tui-spoon
+      runtime_package_url:
+        description: HTTPS URL of a previous complete OTA package for the selected model
+        required: true
+        type: string
+      runtime_package_sha256:
+        description: SHA-256 of that package
+        required: true
+        type: string
+
+concurrency:
+  group: handheld-ota-${{ inputs.device }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Test update and power-loss recovery
+        run: python3 tests/MuosOtaTest.py
+      - name: Download checksum-pinned handheld native runtimes
+        env:
+          PACKAGE_URL: ${{ inputs.runtime_package_url }}
+          PACKAGE_SHA256: ${{ inputs.runtime_package_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, importlib.util, os, pathlib, re
+          spec = importlib.util.spec_from_file_location('ota', 'packaging/muos/ota-update.py')
+          ota = importlib.util.module_from_spec(spec); spec.loader.exec_module(ota)
+          expected = os.environ['PACKAGE_SHA256']
+          if not re.fullmatch('[a-f0-9]{64}', expected): raise SystemExit('Invalid runtime checksum')
+          target = pathlib.Path('out/muos/previous-ota.muxapp')
+          target.parent.mkdir(parents=True, exist_ok=True)
+          value, total = hashlib.sha256(), 0
+          with ota.open_url(os.environ['PACKAGE_URL']) as source, target.open('wb') as output:
+              while True:
+                  block = source.read(1024 * 1024)
+                  if not block: break
+                  total += len(block)
+                  if total > 2 * 1024**3: raise SystemExit('Runtime package is too large')
+                  value.update(block); output.write(block)
+          if value.hexdigest() != expected: raise SystemExit('Runtime package checksum mismatch')
+          PY
+      - name: Build application and OTA artifacts
+        env:
+          MUOS_DEVICE: ${{ inputs.device }}
+          MUOS_OTA_RUNTIME_PACKAGE: ${{ github.workspace }}/out/muos/previous-ota.muxapp
+          MUOS_OTA_RUNTIME_SHA256: ${{ inputs.runtime_package_sha256 }}
+          MUOS_OTA_REPOSITORY: ${{ github.repository }}
+          MUOS_OTA_OUTPUT_DIR: ${{ github.workspace }}/out/handheld-ota
+        run: bash scripts/build-muos-ota.sh
+      - name: Upload reviewable release artifacts
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ${{ inputs.device }}-ota
+          path: out/handheld-ota/*
+          if-no-files-found: error
+          compression-level: 0

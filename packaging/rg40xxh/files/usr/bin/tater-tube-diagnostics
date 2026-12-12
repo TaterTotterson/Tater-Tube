@@ -1,0 +1,19 @@
+#!/bin/sh
+# Deliberately exclude settings, Wi-Fi profiles, authenticated URLs and tokens.
+echo 'Tater Tube RG40XX H diagnostics'
+date -u
+uname -a
+if [ -r /proc/device-tree/model ]; then
+    tr '\000' '\n' </proc/device-tree/model
+fi
+cat /usr/share/240mp/handheld-build.json
+free -m
+df -h /storage
+printf 'Wayland: %s\nRuntime directory: %s\n' "${WAYLAND_DISPLAY:-unset}" "${XDG_RUNTIME_DIR:-unset}"
+for tool in 240mp mpv; do
+    command -v "$tool" || true
+done
+mpv --version
+mpv --vo=help
+mpv --hwdec=help
+ls -l /dev/dri /dev/input/by-path 2>/dev/null || true

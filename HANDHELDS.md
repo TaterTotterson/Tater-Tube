@@ -1,0 +1,110 @@
+# Tater Tube handheld images
+
+The handheld build shares Tater's application, setup, recovery and OTA update
+code. Each model uses its own checksum-pinned muOS 2606.0 Andromeda image and
+native hardware configuration. The builder preserves that image's partition
+layout, bootloader, kernel, device tree, GPU drivers and hardware services.
+Normal startup and recovery use Tater's UI.
+
+The release set includes the 14 models with built-in Wi-Fi from the
+[official muOS device list](https://muos.dev/devices):
+
+| Model | Image/build ID | Screen |
+|---|---|---|
+| Anbernic RG Vita Pro | `rg-vita-pro` | 1920 × 1080 |
+| Anbernic RG34XX H | `rg34xx-h` | 720 × 480 |
+| Anbernic RG34XX SP | `rg34xx-sp` | 720 × 480 |
+| Anbernic RG35XX H | `rg35xx-h` | 640 × 480 |
+| Anbernic RG35XX PLUS | `rg35xx-plus` | 640 × 480 |
+| Anbernic RG35XX PRO | `rg35xx-pro` | 640 × 480 |
+| Anbernic RG35XX SP | `rg35xx-sp` | 640 × 480 |
+| Anbernic RG40XX H | `rg40xxh` | 640 × 480 |
+| Anbernic RG40XX V | `rg40xx-v` | 640 × 480 |
+| Anbernic RGCUBEXX | `rgcubexx-h` | 720 × 720 |
+| Anbernic RG SP | `rgsp` | 720 × 480 |
+| TrimUI Brick Pro | `tui-brick-pro` | 1024 × 768 |
+| TrimUI Brick | `tui-brick` | 1024 × 768 |
+| TrimUI Smart Pro | `tui-spoon` | 1280 × 720 |
+
+RG28XX H, RG35XX 2024, BatleXP G350 and GKD Pixel 2 are excluded because they
+require an external Wi-Fi adapter. Tater's first-run Wi-Fi setup remains
+mandatory on the included devices.
+
+## Install and update
+
+Download the image matching your model from the repository release. Flash it
+with Etcher or Raspberry Pi Imager, then use the system SD slot (TF1/INT on
+dual-slot devices). Initial preparation shows Tater's setup screen and restarts
+once; the first app launch asks for Wi-Fi. User settings, saves, network profiles
+and downloaded ROMs are not included in a fresh image.
+
+Images larger than GitHub's individual file limit are supplied as numbered
+parts plus a `.parts.json` description. Download every matching part and the
+release's `join-images.py`, then run:
+
+```sh
+python3 join-images.py <your-image>.parts.json
+```
+
+The tool checks all parts and the complete image before creating the compressed
+image to flash. Do not flash an individual part.
+
+For later Tater updates, use **Settings → System → Check For Updates**. Each
+model has its own update target and channel. The app and installer both reject
+packages for a different model or firmware base. OTA updates preserve settings,
+saves and ROM cache; they update Tater and private runtimes rather than replacing
+the base firmware. A base OS change requires an explicit migration or fresh image.
+
+## Build a model
+
+Requirements: ARM64 Docker, internet for the pinned base/source downloads, and
+at least 50 GiB free for a single image build. All writes target ordinary image
+files; the scripts never open an SD card device.
+
+```sh
+bash scripts/build-muos-image.sh --device tui-brick
+bash scripts/build-muos-image.sh --device rgcubexx-h
+```
+
+The legacy `rg40xxh` ID retains `out/muos/` outputs. Other targets write to
+`out/muos/devices/<id>/`, with `images-complete/`, `app-complete/` and `ota/`
+subdirectories. The `.muxapp` is an OTA/application package, not an SD image.
+Native player libraries are recovered from each verified base. Portable feature
+runtimes can be reused across builds:
+
+```sh
+MUOS_FEATURES_DIR="$PWD/out/muos/features/runtime" \
+  bash scripts/build-muos-image.sh --device rg35xx-h
+```
+
+The same Linux SDK volume caches a verified Qt bundle for repeated local builds.
+Image assembly checks native linking for the Qt application, display plugin,
+player, Moonlight and six port engines inside that device's root filesystem.
+It then verifies filesystem consistency, application readback, boot-artwork
+readback, protected boot/kernel regions and compressed-image integrity.
+These checks do not exercise a physical screen, controls, suspend or audio.
+
+## Repository releases
+
+A `vX.Y.Z` tag matching `CMakeLists.txt` builds all Pi profiles and the handheld
+matrix in `packaging/release-targets.json`. Shared feature runtimes are built
+once and transferred with executable permissions preserved in a checksummed tar.
+Each device builds its own player and complete app/OTA package against its base.
+
+Release notes in `packaging/release-notes.json` must match that application
+version. The published `update-manifest.json` stays on the existing Pi release
+until the new downloads pass verification and are published.
+
+Build jobs stage large files directly in the draft release and upload small
+SHA-256 inventories to Actions. The final publisher requires every configured
+model and Pi profile, verifies the actual uploaded assets, publishes the release,
+then advances the separate stable OTA feeds. This avoids collecting tens of
+Gigabytes of SD images on one runner. Prerelease tags leave stable feeds unchanged.
+
+Pinned devices, capabilities, native controller maps, display backends, partition
+numbers, official base hashes and torrent hashes are in
+[`packaging/muos/devices.json`](packaging/muos/devices.json). The per-model
+upstream configuration references pin the same muOS source revision as the base
+images. Additional implementation notes and RG40XX H hardware history are in
+[`packaging/muos/README.md`](packaging/muos/README.md) and
+[`RG40XXH.md`](RG40XXH.md).

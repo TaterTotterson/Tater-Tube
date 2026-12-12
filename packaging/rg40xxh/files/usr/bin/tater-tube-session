@@ -1,0 +1,8 @@
+#!/bin/bash
+# Wi-Fi and recovery remain available through the original setup frontend.
+# shellcheck source=/dev/null
+. /etc/profile
+if [ -f /storage/.config/tater-tube/autostart ]; then
+    /usr/bin/tater-tube || logger -t tater-tube 'Tater Tube exited with an error; returning to setup.'
+fi
+exec /usr/bin/start_es.sh

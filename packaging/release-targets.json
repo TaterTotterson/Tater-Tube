@@ -1,0 +1,149 @@
+{
+  "pi_profiles": [
+    "crt-ntsc",
+    "crt-pal",
+    "pi5-hdmi-auto"
+  ],
+  "handhelds": [
+    {
+      "id": "rg-vita-pro",
+      "name": "Anbernic RG Vita Pro",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rg-vita-pro/images-complete",
+      "ota_directory": "out/muos/devices/rg-vita-pro/ota",
+      "ota_manifest": "rg-vita-pro-update-manifest.json",
+      "ota_channel": "rg-vita-pro-stable",
+      "ota_target": "rg-vita-pro-muos2606-aarch64"
+    },
+    {
+      "id": "rg34xx-h",
+      "name": "Anbernic RG34XX H",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rg34xx-h/images-complete",
+      "ota_directory": "out/muos/devices/rg34xx-h/ota",
+      "ota_manifest": "rg34xx-h-update-manifest.json",
+      "ota_channel": "rg34xx-h-stable",
+      "ota_target": "rg34xx-h-muos2606-aarch64"
+    },
+    {
+      "id": "rg34xx-sp",
+      "name": "Anbernic RG34XX SP",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rg34xx-sp/images-complete",
+      "ota_directory": "out/muos/devices/rg34xx-sp/ota",
+      "ota_manifest": "rg34xx-sp-update-manifest.json",
+      "ota_channel": "rg34xx-sp-stable",
+      "ota_target": "rg34xx-sp-muos2606-aarch64"
+    },
+    {
+      "id": "rg35xx-h",
+      "name": "Anbernic RG35XX H",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rg35xx-h/images-complete",
+      "ota_directory": "out/muos/devices/rg35xx-h/ota",
+      "ota_manifest": "rg35xx-h-update-manifest.json",
+      "ota_channel": "rg35xx-h-stable",
+      "ota_target": "rg35xx-h-muos2606-aarch64"
+    },
+    {
+      "id": "rg35xx-plus",
+      "name": "Anbernic RG35XX PLUS",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rg35xx-plus/images-complete",
+      "ota_directory": "out/muos/devices/rg35xx-plus/ota",
+      "ota_manifest": "rg35xx-plus-update-manifest.json",
+      "ota_channel": "rg35xx-plus-stable",
+      "ota_target": "rg35xx-plus-muos2606-aarch64"
+    },
+    {
+      "id": "rg35xx-pro",
+      "name": "Anbernic RG35XX PRO",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rg35xx-pro/images-complete",
+      "ota_directory": "out/muos/devices/rg35xx-pro/ota",
+      "ota_manifest": "rg35xx-pro-update-manifest.json",
+      "ota_channel": "rg35xx-pro-stable",
+      "ota_target": "rg35xx-pro-muos2606-aarch64"
+    },
+    {
+      "id": "rg35xx-sp",
+      "name": "Anbernic RG35XX SP",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rg35xx-sp/images-complete",
+      "ota_directory": "out/muos/devices/rg35xx-sp/ota",
+      "ota_manifest": "rg35xx-sp-update-manifest.json",
+      "ota_channel": "rg35xx-sp-stable",
+      "ota_target": "rg35xx-sp-muos2606-aarch64"
+    },
+    {
+      "id": "rg40xxh",
+      "name": "Anbernic RG40XX H",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/images-complete",
+      "ota_directory": "out/muos/ota",
+      "ota_manifest": "rg40xxh-update-manifest.json",
+      "ota_channel": "rg40xxh-stable",
+      "ota_target": "rg40xxh-muos2606-aarch64"
+    },
+    {
+      "id": "rg40xx-v",
+      "name": "Anbernic RG40XX V",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rg40xx-v/images-complete",
+      "ota_directory": "out/muos/devices/rg40xx-v/ota",
+      "ota_manifest": "rg40xx-v-update-manifest.json",
+      "ota_channel": "rg40xx-v-stable",
+      "ota_target": "rg40xx-v-muos2606-aarch64"
+    },
+    {
+      "id": "rgcubexx-h",
+      "name": "Anbernic RGCUBEXX",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rgcubexx-h/images-complete",
+      "ota_directory": "out/muos/devices/rgcubexx-h/ota",
+      "ota_manifest": "rgcubexx-h-update-manifest.json",
+      "ota_channel": "rgcubexx-h-stable",
+      "ota_target": "rgcubexx-h-muos2606-aarch64"
+    },
+    {
+      "id": "rgsp",
+      "name": "Anbernic RG SP",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/rgsp/images-complete",
+      "ota_directory": "out/muos/devices/rgsp/ota",
+      "ota_manifest": "rgsp-update-manifest.json",
+      "ota_channel": "rgsp-stable",
+      "ota_target": "rgsp-muos2606-aarch64"
+    },
+    {
+      "id": "tui-brick-pro",
+      "name": "TrimUI Brick Pro",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/tui-brick-pro/images-complete",
+      "ota_directory": "out/muos/devices/tui-brick-pro/ota",
+      "ota_manifest": "tui-brick-pro-update-manifest.json",
+      "ota_channel": "tui-brick-pro-stable",
+      "ota_target": "tui-brick-pro-muos2606-aarch64"
+    },
+    {
+      "id": "tui-brick",
+      "name": "TrimUI Brick",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/tui-brick/images-complete",
+      "ota_directory": "out/muos/devices/tui-brick/ota",
+      "ota_manifest": "tui-brick-update-manifest.json",
+      "ota_channel": "tui-brick-stable",
+      "ota_target": "tui-brick-muos2606-aarch64"
+    },
+    {
+      "id": "tui-spoon",
+      "name": "TrimUI Smart Pro",
+      "build_script": "scripts/build-muos-image.sh",
+      "image_directory": "out/muos/devices/tui-spoon/images-complete",
+      "ota_directory": "out/muos/devices/tui-spoon/ota",
+      "ota_manifest": "tui-spoon-update-manifest.json",
+      "ota_channel": "tui-spoon-stable",
+      "ota_target": "tui-spoon-muos2606-aarch64"
+    }
+  ]
+}

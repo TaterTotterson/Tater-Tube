@@ -72,17 +72,17 @@ FocusScope {
         subtitle: "EMBY/JELLYFIN SIGN IN"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Column {
         id: form
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
         spacing: root.sh * 0.025
 
         LoginField {
@@ -107,7 +107,7 @@ FocusScope {
         Rectangle {
             id: signInButton
             width: form.width
-            height: root.sh * 0.0583333
+            height: root.menuRowHeight
             color: loginRoot.focusRow === 3 ? root.accentColor : "transparent"
             focus: loginRoot.focusRow === 3
 
@@ -119,7 +119,7 @@ FocusScope {
                 color: loginRoot.focusRow === 3 ? root.surfaceColor : root.primaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
 
             Keys.onUpPressed: loginRoot.focusPrevious()
@@ -140,7 +140,7 @@ FocusScope {
         anchors.right: form.right
         anchors.top: form.bottom
         anchors.topMargin: root.sh * 0.035
-        font.pixelSize: root.sh * 0.0333333
+        font.pixelSize: root.uiFont(0.0333333)
     }
 
     component LoginField: Item {
@@ -178,7 +178,7 @@ FocusScope {
             color: selected ? root.surfaceColor : root.secondaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.0291667
+            font.pixelSize: root.uiFont(0.0291667)
         }
 
         TextInput {
@@ -195,7 +195,7 @@ FocusScope {
             selectedTextColor: root.surfaceColor
             selectionColor: root.tertiaryColor
             font.family: root.globalFont
-            font.pixelSize: root.sh * 0.0416667
+            font.pixelSize: root.uiFont(0.0416667)
             clip: true
 
             Keys.onUpPressed: loginRoot.focusPrevious()

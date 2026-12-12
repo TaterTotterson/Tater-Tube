@@ -199,8 +199,8 @@ FocusScope {
         subtitle: libraryName
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125 //60
-        anchors.leftMargin: root.sw * 0.125 //80
+        anchors.topMargin: root.headerTop //60
+        anchors.leftMargin: root.headerLeft //80
     }
 
     // Loading Indicator
@@ -210,7 +210,7 @@ FocusScope {
         color: root.tertiaryColor
         font.family: root.globalFont
         anchors.centerIn: parent
-        font.pixelSize: root.sh * 0.05 //24
+        font.pixelSize: root.uiFont(0.05) //24
     }
 
     // Body
@@ -218,10 +218,10 @@ FocusScope {
         visible: detail !== null
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25 //120
-        anchors.leftMargin: root.sw * 0.115625 //74
-        width: root.sw * 0.76875 //492
-        height: root.sh * 0.525 //252
+        anchors.topMargin: root.contentTop //120
+        anchors.leftMargin: root.contentLeft //74
+        width: root.contentWidth //492
+        height: root.contentHeight //252
         clip: true
 
         Row {
@@ -243,7 +243,7 @@ FocusScope {
                     text: (detail && detail.viewOffset > 0) ? "RSUM \u25BA" : "PLAY \u25BA"
                     color: focusRow === 0 ? root.surfaceColor : root.primaryColor
                     font.family: root.globalFont
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
             }
 
@@ -264,7 +264,7 @@ FocusScope {
                     font.capitalization: Font.AllUppercase
                     elide: Text.ElideRight
                     width: parent.width
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
 
                 // Year & Duration / Episode identifier
@@ -287,7 +287,7 @@ FocusScope {
                     font.capitalization: Font.AllUppercase
                     elide: Text.ElideRight
                     width: parent.width
-                    font.pixelSize: root.sh * 0.0333333 //16
+                    font.pixelSize: root.uiFont(0.0333333) //16
                 }
 
                 // Summary
@@ -306,7 +306,7 @@ FocusScope {
                         color: root.primaryColor
                         font.family: root.globalFont
                         wrapMode: Text.WordWrap
-                        font.pixelSize: root.sh * 0.0291667 //14
+                        font.pixelSize: root.uiFont(0.0291667) //14
                         lineHeight: 1.3
                     }
 
@@ -338,7 +338,7 @@ FocusScope {
             anchors.topMargin: root.sh * 0.0145833 //7
             leftPadding: root.sw * 0.009375 //6
             rightPadding: root.sw * 0.009375 //6
-            font.pixelSize: root.sh * 0.0291667 //14
+            font.pixelSize: root.uiFont(0.0291667) //14
         }
 
         // AUDIO row
@@ -349,7 +349,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.topMargin: root.sh * 0.0145833 //7
-            height: root.sh * 0.0583333 //28
+            height: root.menuRowHeight //28
 
             Rectangle {
                 anchors.fill: parent
@@ -364,7 +364,7 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
                 anchors.leftMargin: root.sw * 0.009375 //6
-                font.pixelSize: root.sh * 0.0416667 //20
+                font.pixelSize: root.uiFont(0.0416667) //20
             }
 
             Row {
@@ -378,7 +378,7 @@ FocusScope {
                     color: focusRow === 1 ? root.surfaceColor : root.tertiaryColor
                     font.family: root.globalFont
                     anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: root.sh * 0.0375 //18
+                    font.pixelSize: root.uiFont(0.0375) //18
                 }
                 Text {
                     text: (detail && detail.audioStreams && detail.audioStreams[audioIdx])
@@ -387,14 +387,14 @@ FocusScope {
                     font.family: root.globalFont
                     font.capitalization: Font.AllUppercase
                     anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize:root.sh * 0.0416667 //20
+                    font.pixelSize:root.uiFont(0.0416667) //20
                 }
                 Text {
                     text: "\u25BA"
                     color: focusRow === 1 ? root.surfaceColor : root.tertiaryColor
                     font.family: root.globalFont
                     anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: root.sh * 0.0375 //18
+                    font.pixelSize: root.uiFont(0.0375) //18
                 }
             }
         }
@@ -406,7 +406,7 @@ FocusScope {
             anchors.top: audioRow.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            height: root.sh * 0.0583333 //28
+            height: root.menuRowHeight //28
 
             Rectangle {
                 anchors.fill: parent
@@ -421,7 +421,7 @@ FocusScope {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: root.sw * 0.009375 //6
-                font.pixelSize: root.sh * 0.0416667 //20
+                font.pixelSize: root.uiFont(0.0416667) //20
             }
 
             Row {
@@ -435,7 +435,7 @@ FocusScope {
                     color: focusRow === 2 ? root.surfaceColor : root.tertiaryColor
                     font.family: root.globalFont
                     anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: root.sh * 0.0375 //18
+                    font.pixelSize: root.uiFont(0.0375) //18
                 }
                 Text {
                     text: (detail && detail.subtitleStreams && detail.subtitleStreams[subtitleIdx])
@@ -444,14 +444,14 @@ FocusScope {
                     font.family: root.globalFont
                     font.capitalization: Font.AllUppercase
                     anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize:root.sh * 0.0416667 //20
+                    font.pixelSize:root.uiFont(0.0416667) //20
                 }
                 Text {
                     text: "\u25BA"
                     color: focusRow === 2 ? root.surfaceColor : root.tertiaryColor
                     font.family: root.globalFont
                     anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: root.sh * 0.0375 //18
+                    font.pixelSize: root.uiFont(0.0375) //18
                 }
             }
         }
@@ -470,7 +470,7 @@ FocusScope {
             color: root.tertiaryColor
             font.family: root.globalFont
             anchors.centerIn: parent
-            font.pixelSize: root.sh * 0.05 //24
+            font.pixelSize: root.uiFont(0.05) //24
         }
 
     }

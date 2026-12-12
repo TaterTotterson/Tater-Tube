@@ -543,7 +543,7 @@ FocusScope {
             color: "white"
             font.family: root.globalFont
             anchors.centerIn: parent
-            font.pixelSize: root.sh * 0.05 //24
+            font.pixelSize: root.uiFont(0.05) //24
             visible: streamUrl !== "" && !overlayVisible && !noSignalVisible && !playbackStarted
         }
     }
@@ -573,7 +573,7 @@ FocusScope {
             id: dialogRect
             color: root.staticBackgroundEnabled ? "transparent" : root.surfaceColor
             anchors.centerIn: parent
-            width: root.sw * 0.76875
+            width: root.contentWidth
             height: root.sh * 0.2833333
 
             Column {
@@ -585,7 +585,7 @@ FocusScope {
                     text: "RESUME PLAYBACK?"
                     color: root.secondaryColor
                     font.family: root.globalFont
-                    font.pixelSize: root.sh * 0.0333333
+                    font.pixelSize: root.uiFont(0.0333333)
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
 
@@ -597,7 +597,7 @@ FocusScope {
                         ]
                         delegate: Item {
                             width: dialogColumn.width
-                            height: root.sh * 0.0583333
+                            height: root.menuRowHeight
 
                             Rectangle {
                                 anchors.fill: delegateText
@@ -617,7 +617,7 @@ FocusScope {
                                 leftPadding: root.sw * 0.009375
                                 rightPadding: root.sw * 0.009375
                                 bottomPadding: root.sh * 0.00625
-                                font.pixelSize: root.sh * 0.0416667
+                                font.pixelSize: root.uiFont(0.0416667)
                             }
                         }
                     }

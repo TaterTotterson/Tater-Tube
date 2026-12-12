@@ -14,6 +14,7 @@ class QNetworkAccessManager;
 class QWindow;
 
 #ifdef Q_OS_LINUX
+#include <linux/fb.h>
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 
@@ -141,7 +142,7 @@ private:
         QString ytdlFormat;
     };
 
-    void sendCommand(const QJsonArray &args);
+    void sendCommand(const QJsonArray &args, int requestId = 0);
     void doHeadlessRestore(int pos, int dur, bool naturalEof, bool playbackError,
                            bool completionAlreadyDelivered);
     bool shouldRetryPi3SoftwareFallback(bool playbackError) const;
@@ -172,6 +173,8 @@ private:
     void switchToVt(int vt);
     void suspendQtWindows();
     void resumeQtWindows();
+    void saveFramebufferState();
+    void restoreFramebufferState();
 #ifdef Q_OS_LINUX
     void saveDrmCrtcState(int fd);
     void restoreDrmCrtcState(int fd);
@@ -202,6 +205,11 @@ private:
     bool          m_paused       = false;
     bool          m_videoTransitionActive = false;
     bool          m_headlessMode = false;
+    bool          m_framebufferVideo = false;
+#ifdef Q_OS_LINUX
+    int           m_framebufferFd = -1;
+    fb_var_screeninfo m_savedFramebuffer = {};
+#endif
     int           m_previousVt   = -1;
     int           m_qtDrmFd      = -1;
     bool          m_qtDrmMasterDropped = false;
@@ -213,6 +221,10 @@ private:
     bool          m_currentStayIdle = false;
     bool          m_currentWatchdogKillStalled = false;
     bool          m_endFileSignalDelivered = false;
+    bool          m_loadfileSchemaKnown = false;
+    bool          m_loadfileHasIndex = false;
+    int           m_nextLoadRequestId = 25000;
+    int           m_pendingLoadRequestId = 0;
     QVariantMap   m_pendingViewingContext;
     QVariantMap   m_currentViewingContext;
     QString       m_viewingEventId;

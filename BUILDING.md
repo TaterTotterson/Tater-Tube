@@ -39,6 +39,13 @@ macOS settings are stored in:
 
 ## Raspberry Pi 4 Development Build
 
+For muOS handheld builds, see [HANDHELDS.md](HANDHELDS.md). The 14 models with
+built-in Wi-Fi share the app source and retain their own pinned muOS base and
+native hardware integration. Build one with
+`bash scripts/build-muos-image.sh --device <id>`. The RG40XX H hardware history
+is retained in [RG40XXH.md](RG40XXH.md). Earlier ROCKNIX builds remain diagnostic
+artifacts.
+
 The release image is the normal install path. Build directly on a Pi only when you are debugging or developing.
 
 Install dependencies on Raspberry Pi OS Trixie arm64:
@@ -78,6 +85,14 @@ Pi settings are stored in:
 ## Build A Custom Pi Image
 
 The image builder wraps Raspberry Pi's `pi-gen` arm64 branch, builds Tater Tube inside the rootfs, installs it under `/opt/240mp`, enables `240mp.service`, enables the boot screen, and applies the selected display profile plus Bluetooth controller and Argon IR defaults.
+
+All three Pi profiles and the Linux ARM64 app update use the shared Game Center
+code and port manifests. They include filename-only port matching without ROM
+MD5/SHA scans, real scan-stage messages and a persistent game catalog. Selected
+port ROM copies run outside the UI thread and Home cancels preparation. Port
+engines and the pinned runtime bundle are unchanged; rebuild the app/update or
+image to deliver the change. Previously published images retain their old app.
+The ARM64 release workflow runs the app regression tests before packaging.
 
 Requirements on your build machine:
 
@@ -134,6 +149,40 @@ Moonlight, its patch set, toolchain, or ABI changes:
 Publish the archive as a new, never-overwritten GitHub Release asset, then
 update the lock file. Application-only releases reuse the pinned bundle across
 the update tarball and all three image profiles.
+
+## Tagged releases and OTA updates
+
+Push a `vX.Y.Z` tag matching `project(TaterTube VERSION ...)` in
+`CMakeLists.txt`. The Release workflow builds all targets listed in
+`packaging/release-targets.json`: the three Pi display images, the Pi ARM64
+app update, and all 14 built-in-Wi-Fi muOS handheld images plus their complete
+OTA packages and corresponding source archives. Models requiring external
+Wi-Fi adapters are excluded. See [HANDHELDS.md](HANDHELDS.md) for the model list.
+
+All configured jobs must succeed before publication. The workflow checks the
+OTA target, release version, package sizes and checksums. Each build stages its
+large files directly in the draft release and passes a small checksum inventory
+to the publisher. The final job checks every configured target and uploaded
+asset before publication; it does not download every SD image onto one runner.
+Stable releases advance the
+`pi-stable` and per-device update-channel manifests. It also updates only
+`update-manifest.json` on the default branch so older Pi clients using the raw
+GitHub feed can discover the same release. The workflow token needs permission
+to update that file. Application OTA updates preserve the existing base OS;
+a base firmware change requires a compatible image or an explicit migration.
+
+Tags such as `vX.Y.Z-rc.1` build the same assets as a GitHub prerelease and leave
+stable update feeds unchanged. Manually running Release requires selecting a
+version tag. The separate Handheld OTA package check workflow only produces
+build artifacts; numbered repository releases own public update feeds.
+
+GitHub limits individual release assets to less than 2 GiB. Larger compressed
+SD images are split into numbered parts, with a `.parts.json` description.
+Download all parts, the description and `join-images.py` from the same release,
+then run `python3 join-images.py <image>.parts.json`. The tool verifies every
+part and the complete image before producing the `.img.gz` or `.img.xz` file
+to flash with Etcher or Raspberry Pi Imager. OTA packages remain single files
+and require no manual joining. `SHA256SUMS.txt` covers all release assets.
 
 ## Playback Tuning
 

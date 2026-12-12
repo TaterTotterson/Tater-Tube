@@ -28,7 +28,7 @@ Rectangle {
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
             anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: root.sh * 0.0333333
+            font.pixelSize: root.uiFont(0.0333333)
         }
 
         Text {
@@ -38,7 +38,7 @@ Rectangle {
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
             anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: root.sh * 0.0833333
+            font.pixelSize: root.uiFont(0.0833333)
         }
 
         Text {
@@ -49,7 +49,7 @@ Rectangle {
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
             anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: root.sh * 0.0333333
+            font.pixelSize: root.uiFont(0.0333333)
         }
     }
 }

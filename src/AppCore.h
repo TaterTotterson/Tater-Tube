@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QMap>
 #include <QCoreApplication>
+#include "platform/RuntimePlatform.h"
 
 class QQmlContext;
 class QNetworkAccessManager;
@@ -25,6 +26,7 @@ struct ModuleEntry {
 class AppCore : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
+    Q_PROPERTY(bool handheldBuild READ handheldBuild CONSTANT)
     Q_PROPERTY(QVariantList taterRecommendations READ taterRecommendations NOTIFY taterRecommendationsChanged)
     Q_PROPERTY(QVariantMap taterRecommendationBatch READ taterRecommendationBatch NOTIFY taterRecommendationsChanged)
     Q_PROPERTY(QString taterPicksTitle READ taterPicksTitle NOTIFY taterRecommendationsChanged)
@@ -33,6 +35,7 @@ public:
     explicit AppCore(const QString &appRoot, const QString &dataRoot, QObject *parent = nullptr);
 
     QString appVersion() const { return QCoreApplication::applicationVersion(); }
+    bool handheldBuild() const { return RuntimePlatform::handheldBuild(); }
     QString appRoot() const { return m_appRoot; }
     QString dataRoot() const { return m_dataRoot; }
     QVariantList taterRecommendations() const { return m_taterRecommendations; }
@@ -108,6 +111,7 @@ signals:
     void moduleAuthStateChanged(const QString &moduleId);
     void updateCheckFinished(const QVariantMap &result);
     void updateInstallFinished(const QVariantMap &result);
+    void updateInstallProgress(const QVariantMap &state);
     void bluetoothScanFinished(const QVariantMap &result);
     void bluetoothActionFinished(const QString &action, const QVariantMap &result);
     void taterRecommendationsChanged();
@@ -129,6 +133,9 @@ private:
     QString moduleIdForBackend(QObject *backend) const;
     QString updateManifestUrl() const;
     bool canInstallUpdates() const;
+    QString handheldUpdateHelper() const;
+    QJsonObject handheldReleaseInfo() const;
+    void pollHandheldUpdate();
     QString taterServerApiUrl(const QString &path) const;
     QString taterServerToken() const;
     void scheduleTaterRecommendationsRetry();
@@ -147,6 +154,10 @@ private:
     QList<ModuleEntry> m_modules;
     QMap<QString, QObject*> m_backends;
     QNetworkAccessManager *m_updateNetwork = nullptr;
+    QTimer *m_handheldUpdateTimer = nullptr;
+    QByteArray m_handheldUpdateState;
+    QJsonObject m_checkedHandheldUpdate;
+    qint64 m_handheldUpdatePid = 0;
     QTimer *m_taterRecommendationsTimer = nullptr;
     QTimer *m_taterRecommendationsRetryTimer = nullptr;
     QTimer *m_taterNarrationPollTimer = nullptr;

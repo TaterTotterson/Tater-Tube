@@ -1,0 +1,9 @@
+{
+  "release": "20261202",
+  "repository": "https://github.com/ROCKNIX/distribution",
+  "revision": "1f458414f03e0ae6ce946c742f1580d1421c93b8",
+  "memory": "DDR4",
+  "image": "ROCKNIX-H700.aarch64-20261201-DDR4.img.gz",
+  "url": "https://github.com/ROCKNIX/distribution/releases/download/20261202/ROCKNIX-H700.aarch64-20261201-DDR4.img.gz",
+  "sha256": "c6b340df5ccfaf9ca3f9c822ed73c984a743d8f37b4266694ccebd43e8a89f91"
+}

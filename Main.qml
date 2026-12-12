@@ -5,6 +5,7 @@ import Components
 
 Window {
     id: root
+    readonly property bool recoveryScreen: false
     flags: Qt.FramelessWindowHint | Qt.Window
     x:      Qt.platform.os === "osx" ? macScreenX      : Screen.virtualX
     y:      Qt.platform.os === "osx" ? macScreenY      : Screen.virtualY
@@ -170,6 +171,21 @@ Window {
 
     readonly property real sw: width
     readonly property real sh: height
+    // Handhelds use the LCD's full area instead of the CRT overscan margins.
+    readonly property bool handheldUi: appCore.handheldBuild
+    readonly property real uiScale: handheldUi ? 1.25 : 1
+    readonly property real headerTop: sh * (handheldUi ? 0.05 : 0.125)
+    readonly property real headerLeft: sw * (handheldUi ? 0.05 : 0.125)
+    readonly property real contentTop: sh * (handheldUi ? 0.175 : 0.25)
+    readonly property real contentLeft: sw * (handheldUi ? 0.0375 : 0.115625)
+    readonly property real contentWidth: sw * (handheldUi ? 0.925 : 0.76875)
+    readonly property real contentHeight: sh * (handheldUi ? 0.72 : 0.525)
+    readonly property real menuRowHeight: sh * (handheldUi ? 0.0791667 : 0.0583333)
+    readonly property real footerBottom: sh * (handheldUi ? 0.0333333 : 0.1041667)
+
+    function uiFont(fraction) {
+        return Math.round(sh * fraction * uiScale)
+    }
 
     function openTaterKeyboard(target, prompt, password, onAccepted, onCanceled) {
         taterKeyboard.open(target, prompt, password, onAccepted, onCanceled)
@@ -315,8 +331,12 @@ Window {
 
         var remaining = Math.ceil((sleepTimerEndMs - Date.now()) / 1000)
         sleepTimerRemainingSeconds = remaining
-        if (remaining <= 0)
-            Qt.quit()
+        if (remaining <= 0) {
+            if (deviceSettingsBackend.supervised) {
+                if (!deviceSettingsBackend.busy && deviceSettingsBackend.request("suspend", {}))
+                    setSleepTimer("Off")
+            } else Qt.quit()
+        }
     }
 
     Component.onCompleted: {
@@ -510,6 +530,7 @@ Window {
         anchors.fill: parent
         screenWidth: root.sw
         screenHeight: root.sh
+        handheldLayout: root.handheldUi
         primaryColor: root.primaryColor
         secondaryColor: root.secondaryColor
         surfaceColor: root.surfaceColor
@@ -540,7 +561,7 @@ Window {
                 font.family: root.globalFont
                 horizontalAlignment: Text.AlignHCenter
                 anchors.horizontalCenter: parent.horizontalCenter
-                font.pixelSize: root.sh * 0.0333333
+                font.pixelSize: root.uiFont(0.0333333)
             }
 
             Text {
@@ -549,7 +570,7 @@ Window {
                 font.family: root.globalFont
                 horizontalAlignment: Text.AlignHCenter
                 anchors.horizontalCenter: parent.horizontalCenter
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }
@@ -583,7 +604,7 @@ Window {
             color: root.primaryColor
             font.family: root.globalFont
             font.capitalization: Font.AllUppercase
-            font.pixelSize: root.sh * 0.10
+            font.pixelSize: root.uiFont(0.10)
         }
 
         Row {

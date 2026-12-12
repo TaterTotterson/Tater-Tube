@@ -108,8 +108,8 @@ FocusScope {
         subtitle: "PLEX SIGN IN"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125
-        anchors.leftMargin: root.sw * 0.125
+        anchors.topMargin: root.headerTop
+        anchors.leftMargin: root.headerLeft
     }
 
     Column {
@@ -117,8 +117,8 @@ FocusScope {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.topMargin: root.sh * 0.245
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
         spacing: root.sh * 0.025
 
         Text {
@@ -128,7 +128,7 @@ FocusScope {
             font.capitalization: Font.AllUppercase
             horizontalAlignment: Text.AlignHCenter
             width: parent.width
-            font.pixelSize: root.sh * 0.04
+            font.pixelSize: root.uiFont(0.04)
         }
 
         Text {
@@ -137,7 +137,7 @@ FocusScope {
             font.family: root.globalFont
             horizontalAlignment: Text.AlignHCenter
             width: parent.width
-            font.pixelSize: root.sh * 0.14
+            font.pixelSize: root.uiFont(0.14)
         }
 
         Text {
@@ -147,7 +147,7 @@ FocusScope {
             horizontalAlignment: Text.AlignHCenter
             width: parent.width
             elide: Text.ElideRight
-            font.pixelSize: root.sh * 0.045
+            font.pixelSize: root.uiFont(0.045)
         }
 
         Text {
@@ -158,7 +158,7 @@ FocusScope {
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
             width: parent.width
-            font.pixelSize: root.sh * 0.033
+            font.pixelSize: root.uiFont(0.033)
         }
     }
 
@@ -168,10 +168,10 @@ FocusScope {
         model: servers
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25
-        anchors.leftMargin: root.sw * 0.115625
-        width: root.sw * 0.76875
-        height: root.sh * 0.525
+        anchors.topMargin: root.contentTop
+        anchors.leftMargin: root.contentLeft
+        width: root.contentWidth
+        height: root.contentHeight
         clip: true
         focus: visible
         currentIndex: plexRoot.serverIndex
@@ -199,7 +199,7 @@ FocusScope {
                 elide: Text.ElideRight
                 leftPadding: root.sw * 0.009375
                 rightPadding: root.sw * 0.009375
-                font.pixelSize: root.sh * 0.05
+                font.pixelSize: root.uiFont(0.05)
             }
         }
     }

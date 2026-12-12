@@ -1,0 +1,25 @@
+{
+  "firmware": "muOS 2606.0 Andromeda",
+  "device": "RG40XX H",
+  "filename": "MustardOS_RG40XX-H_2606.0_ANDROMEDA-db2a3bd0.img.gz",
+  "bytes": 3617106040,
+  "md5": "0ac474a225502adbeea1611459886338",
+  "sha256": "b4154328ab0ee7b0f83fe77f8aa6a86343caaf52651059b74060470c56f08649",
+  "uncompressed_bytes": 8769240576,
+  "uncompressed_sha256": "cf158941faa79a9686f88610cdc9eb1b3a958a8015934e2cc068d38990fe0aa5",
+  "source_revision": "db2a3bd08b718320e9f237ba3d8262373473f042",
+  "source_url": "https://github.com/MustardOS/internal/tree/db2a3bd08b718320e9f237ba3d8262373473f042",
+  "release_url": "https://muos.dev/release/current/2606_0",
+  "official_download_folder": "https://gofile.io/d/4RXQapOK",
+  "rootfs": {
+    "partition": 5,
+    "offset": 163577856,
+    "bytes": 8589934592
+  },
+  "boot_resource": {
+    "partition": 2,
+    "offset": 46137344,
+    "bytes": 33554432
+  },
+  "image_status": "SHA256 matches the original working muOS download selected by the user; branded and native-v2 derived builds failed physical boot."
+}

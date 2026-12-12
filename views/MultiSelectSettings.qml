@@ -65,8 +65,8 @@ FocusScope {
         subtitle: moduleId.split(".").pop().toUpperCase() + " / " + settingLabel
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.125 //60
-        anchors.leftMargin: root.sw * 0.125 //80
+        anchors.topMargin: root.headerTop //60
+        anchors.leftMargin: root.headerLeft //80
     }
 
     ListView {
@@ -74,10 +74,10 @@ FocusScope {
         model: options
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.25 //120
-        anchors.leftMargin: root.sw * 0.115625 //74
-        width: root.sw * 0.76875 //492
-        height: root.sh * 0.525 //252
+        anchors.topMargin: root.contentTop //120
+        anchors.leftMargin: root.contentLeft //74
+        width: root.contentWidth //492
+        height: root.contentHeight //252
         clip: true
         focus: true
 
@@ -108,7 +108,7 @@ FocusScope {
 
         delegate: Item {
             width: optionsList.width
-            height: root.sh * 0.0583333 //28
+            height: root.menuRowHeight //28
 
             Rectangle {
                 anchors.fill: parent
@@ -125,7 +125,7 @@ FocusScope {
                     leftPadding: root.sw * 0.009375 //6
                     rightPadding: root.sw * 0.009375 //6
                     bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.sh * 0.05 //24
+                    font.pixelSize: root.uiFont(0.05) //24
                 }
 
                 Row {
@@ -141,7 +141,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         topPadding: root.sh * 0.0041667 //2
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.sh * 0.0375 //18
+                        font.pixelSize: root.uiFont(0.0375) //18
                     }
                     Text {
                         text: multiSelectRoot.enabledMap[modelData.id] ? "ON" : "OFF"
@@ -153,7 +153,7 @@ FocusScope {
                         leftPadding: root.sw * 0.009375 //6
                         rightPadding: root.sw * 0.009375 //6
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize:root.sh * 0.05 //24
+                        font.pixelSize:root.uiFont(0.05) //24
                     }
                     Text {
                         text: "\u25BA"
@@ -162,7 +162,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         topPadding: root.sh * 0.0041667 //2
                         bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.sh * 0.0375 //18
+                        font.pixelSize: root.uiFont(0.0375) //18
                     }
                 }
             }
@@ -177,8 +177,8 @@ FocusScope {
         font.family: root.globalFont
         anchors.bottom: parent.bottom
         anchors.left: parent.left
-        anchors.bottomMargin: root.sh * 0.1041667 //50
-        anchors.leftMargin: root.sw * 0.125 //80
-        font.pixelSize: root.sh * 0.0333333 //16
+        anchors.bottomMargin: root.footerBottom //50
+        anchors.leftMargin: root.headerLeft //80
+        font.pixelSize: root.uiFont(0.0333333) //16
     }
 }

@@ -1,0 +1,1389 @@
+{
+  "status": "V16 filename-only scan verified: 7305 entries in 19.9 seconds on handheld; cache reuse and Home exit passed; user confirms game list opens; fresh v16 flash pending",
+  "recorded_on": "2026-12-12",
+  "device": "Anbernic RG40XX H",
+  "firmware": {
+    "name": "muOS",
+    "version": "2606.0_ANDROMEDA",
+    "build": "db2a3bd0",
+    "kernel": "4.9.170",
+    "architecture": "aarch64",
+    "glibc": "2.44"
+  },
+  "qt_version": "6.8.2",
+  "display": {
+    "backend": "Qt linuxfb / software",
+    "width": 640,
+    "height": 480,
+    "bits_per_pixel": 32,
+    "stride": 2560
+  },
+  "production_application_binary_sha256": "b2aad894c1af789afd5048c8a5f5ff1ab6c8f96377bf1f37fb8666662d584325",
+  "video_probe_application_binary_sha256": "788544fd8e43e112bd271d85e3dacf408cce91bf42654c432ef56b6c340a9a33",
+  "private_mpv_binary_sha256": "b402dc22056e6257917f762c16a2d3801181fca7561d6d410e929f34a861e16e",
+  "physical_controls": {
+    "result": "user confirmed",
+    "menu_test_binary_sha256": "86445785467ccfa8756628a8f097acc19b72354ca803c7264fefe5d4c1e61943"
+  },
+  "evidence": {
+    "240mp-mpv.log": "e9c8b300e69ff4b8f319721d4bcaf89c7cf111fe1ca4cd6a767dea06ab10e8c1",
+    "menu-test.log": "10c82fd03e150e6a6c64d3c464283b6df5af3f4deef5fe537cc8600ee80575e4",
+    "tater-after-device-settings.png": "663c893235b4b9231191a2c92daecbe58ce7a74e5ec7065e695bc158ff709e1c",
+    "tater-muos-returned-menu.png": "5b6b04c3f78f52441d4328aa1e7e7dd9ea5f62b4ac2323c930c1a167dd4fd88b",
+    "tater-muos-video.png": "00bf937f0dd432a690702aeb618028eec232120d73187b8832c84a19b5721682",
+    "tater-release-menu.png": "10b1ada19703437e26c75986c21df6e3c55723d9390a65c5a41672394bc9c691",
+    "tater-settings-main.png": "a65ff45eb0845d65b5f5ceb7c78d6a810a63078002c920accaaeeb73d7b43db2",
+    "tater-settings-system.png": "a81382704ea91ad043ad892783a59ca8780057932126c84446089b088a73822f",
+    "tater-tube.log": "7504f751c32244464d2b2e6895f6cd5deef49fb7a8ec6718b5be3d3d050c6a59",
+    "tater-ui-validation.json": "9cf2548ca0815ead4a70680a72dec8a502a28428fc4c5d28617b1940f02360c4",
+    "validation-v3/tater-menu-flags-launch.trace": "f8b4d8f59780c03d7be092086c3c2d28dfde2b4feae3a079e77cf1b98aeaa8e8",
+    "validation-v3/tater-menu-flags-launch.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "validation-v3/tater-v3-fixed-menu.png": "b8f1692cce48a93e3882d43d5f3825b2ccde1a496ad42d159f406f511eb671b4",
+    "validation-v3/launcher.log": "e527e96a1f33b8f99eb012cbf423c0d760eecfae42eb61ec618afd436eca67ef",
+    "validation-complete/live-deployment-sha256.json": "b3fcee3c7c531ecd5128eef30c98c5d8c653b60e19d662e0534034e9a87661c5",
+    "validation-complete/macos-regression-build.log": "b66125f300910012b3b604f0c1ecd2132ece67ca64b514d1381fe7a1d2e32bed",
+    "validation-complete/macos-regression-tests.log": "70c9564a01129ce7b1bcce1f88c71e1487f9291a2e1c97a7a72292dcc8e4cb0c",
+    "validation-complete/tater-bootlogo.png": "ff272086708ccf0f5c592a4bc33d2a6415843a8151536da406323c2359ea0344",
+    "validation-complete/tater-complete-after-nes.png": "9b8ccd5373d4636bfdab2b504f310c741095d57c451fb0a7b3b05566c31cf0e7",
+    "validation-complete/tater-complete-after-video.png": "ecf373aa4dc1cb799dbe6d3528140a6c62721e68678960eaee72750c831460de",
+    "validation-complete/tater-complete-menu.png": "c174cee827f3c64af3d53e5c950d5fb2bebd66c38fb329a7ddb2466ba16faeda",
+    "validation-complete/tater-complete-moonlight-renderer.png": "d9112196c2331fde8260f28f77d86b71b436d42c3b5aa741ed4ee0f34884550a",
+    "validation-complete/tater-complete-nes.png": "5f781fe8a3e08b04cfcea56e8f92d2f74fd8a15fd5888a7d7c2fffbbc79a57e4",
+    "validation-complete/tater-complete-youtube-video.png": "ef7fb091126790618016d46ffe7da55209fc211cf25bcf6ed76e338f2fcfa66e",
+    "validation-complete/tater-direct-boot-menu.png": "450535273d269e3f0b6f2f3c0dee9f7729109fad2bb2f36ce8dc1f0c94e3e49d",
+    "validation-complete/tater-direct-boot-validation.json": "ae38e386aa4e60edc9fb24f6c53e958f9724f43ed790103dd7fa78cd67002f4f",
+    "validation-complete/tater-game-validation.json": "1f65a5f913c02c869749cbb789ab4916bdaca3e4c211af83d679d474ad6cf444",
+    "validation-complete/tater-moonlight-validation.json": "773b69ab96bc9fe3071459fe16873d01b4760f0bf3ad3aa2779a7babb48bb742",
+    "validation-complete/tater-nas-validation.json": "442b37d676054dfb727e6048bf428c192cc6d20588a02b0b93b75d5f580fb690",
+    "validation-complete/tater-settings-return.png": "2d6ef1a19bb55f41ccd36ba0ec646be195b39465f39b65301e59242b5fb03065",
+    "validation-complete/tater-settings-validation.json": "9cf2548ca0815ead4a70680a72dec8a502a28428fc4c5d28617b1940f02360c4",
+    "validation-complete/tater-video-validation.json": "7ae0ed61aabe44717a13721dc6547160f67e1fdec82b4f97ec2fb4ed7287f5f0",
+    "validation-complete/tater-youtube-ipv4-validation.json": "cdcd0ef43f3e65ad696ccf3d4c86f36c1e8971d4aeed4020535fcdead722a087",
+    "validation-complete/tater-youtube-library.png": "dde14d926c8d7571d331d2e6590bc7d3ea60555b9eba7dfac5988beefae77037",
+    "validation-complete/tater-youtube-list.png": "2174aa5f2a8ce58c511514277502d6077af1ecdbf42eb9659074fc342589372c",
+    "validation-complete/tater-real-youtube-validation.json": "358fe664af2275a4956a11a84126c55fd2bb47864494de17d60c36dcc7d0f214",
+    "validation-complete/tater-youtube-controls-validation.json": "229c1d3cd0c420334b72d5bd40b0906b4bfe890e598c24b29a56ee9585df731d",
+    "validation-complete/tater-youtube-module-return.png": "6509e659ce5064428ef0f0d03794ed35cf107810a8c1a2d08a5270afbee95abc",
+    "validation-complete/tater-youtube-real-module.png": "20e120259a10a93587367f1ae9a3b328f23564bce7e7a19820e0bc82bb210049",
+    "validation-complete/tater-youtube-real-return.png": "b92edfb7d5e68ef2c0deefbc439f934e8e6a782c18629723fc4443b9a1eb494a",
+    "validation-complete/tater-final-boot-validation.json": "4e96ef2cce55fdd8b9e3a0db082c0bbdceb34dbf4e3ce863690503322977b9a8",
+    "validation-complete/tater-final-direct-start.png": "6ea7773e93e6110634139bee346f4b34ca0da3101216b38020cae1ee6f0be71f",
+    "validation-complete/tater-installed-payload-validation.json": "859c5b0946c426dd239b5f13103f5efc36e3d8bd23255bdc52044b4230b8b5be",
+    "validation-ui/before.png": "6d93097d491f5785286d139f705fe284d12abae8b5a1f6aa257d5fc54dfa9cca",
+    "validation-ui/deployed-files.json": "5ed816402952d57b15b13edfa170a43e4f4457b89211a47f7183be911cf9da6b",
+    "validation-ui/home-mascot.png": "72956e79054ffaceec557b16425f579f182ef8e681802e48814a6e7b5565f517",
+    "validation-ui/home.png": "a3a09cfa78fc6c3675b013aa243f5a9e1eda75dbdf9e1ac64fcd0ed870ce7334",
+    "validation-ui/ui-final-home.png": "28e2d920a5879d9538199991512d99367dc1bd0a68ae489f39e0a1c924b70124",
+    "validation-ui/ui-game-center-final.png": "3f4b48e403c1cfb878422ac0324b4e5ce2e2e5a97b19916633c6d8955d3f097d",
+    "validation-ui/ui-game-center.png": "b0acdb8e6ebe78332b7a1db1be9ca1f6ba2abd388d3f479698d043d6e9f36c90",
+    "validation-ui/ui-game-mascot.png": "d27b406d1017207f2b10e27aea89c101d61c3f029a06f6824c9076755e0f21f6",
+    "validation-ui/ui-game-selected.png": "4342680e51b1eddcc05b5ca1c91842ba8e5981e512014abce6da796884accc0a",
+    "validation-ui/ui-keyboard.png": "b18932e35c28f82ceacd041aa41ef10044a361334911976837dfd93c09ace592",
+    "validation-ui/ui-pc-link.png": "d8993bc53d41bbdf128372d040940c5e825f6ec148864654a5d409f68f95e23f",
+    "validation-ui/ui-return-home.png": "f4e1e31954b9a534d12784f364c257773687b960e04ac9c9ff6ecdb2ecbbdc2a",
+    "validation-ui/ui-settings.png": "ed24f0636cd2d8b27f4af2a0779b00eae7548b13c937ff349df3fef347b7d8f0",
+    "validation-ui/ui-system-last-row.png": "9eed578d3761a5eebfee7af48a62db30eea31c8fa20c3999ceb43878951a3fb5",
+    "validation-ui/validation.json": "c7539efb3d055e9f8060f3418fbf1bf4af2db0e75eda1a1de5c974897463bd13",
+    "validation-modules/youtube-visible-opening.png": "c28c30c3de1b75279d8584c6c1295597894f121cd31a7b13fb6f05be6146503d",
+    "validation-modules/youtube-fixed-video.png": "ff528b316dcbd436a9b67df6fb73a53d3de883f24e0c10ccd80d0b8a7091a0e5",
+    "validation-modules/youtube-tv-fixed-video.png": "09929849f3fc9ece71e344ece68a840a8c3bbae23a006930cfc84460b1a1f474",
+    "validation-modules/egl-native-probe.png": "d9112196c2331fde8260f28f77d86b71b436d42c3b5aa741ed4ee0f34884550a",
+    "validation-modules/port-current.png": "681c2b656cad0f3161c68d5b19a17fc11e7e7dec87cf1d5e9ff386576411979e",
+    "validation-modules/tater-starship-after-start.png": "e1073eed2db39523ef39452270da78d29fc785a16b6c89877a636b5008fa5681",
+    "validation-modules/spaghettikart-preparing-final.png": "d14392f48322be23a3644c22215f722b7b0feade5bbaae4335059b7f6ef6661f",
+    "validation-modules/tater-modules-final-home.png": "f7f645b8e9355821097e7dce448a8d61892082a75865e6cd74e0fa2557967102",
+    "validation-modules/tater-final-package-validation.json": "0c0d5acd2f6bdc203ed9f7e299fa3f6116524140546e342773fcf3923032f41a",
+    "validation-modules/validation.json": "6c787cdbcb5d32bbad5516db336be3dba45fdd4374b15781452685d1458ed4f0",
+    "validation-modules/linux-tests.log": "ad7d6a9350d792a1330dd82c536e39cc8f81ea7e62278582b5bf396ac18c2d29",
+    "validation-playback/diagnosis.json": "1d093b630038426974d0d449678816bf2463d555195e34d100d5709fd7ed6e0e",
+    "validation-playback/tater-tape-fixed.png": "b316f01befef68d513a118c6dd83f1b5e630aa01d46744e86d3655161a179ea0",
+    "validation-playback/tater-ota-fixed.png": "27f32a86fdd4a6b71704e16eaa1ea5e577dccb490fbb341b415077786cba884a",
+    "validation-playback/tater-tube-movie-fixed.png": "a08ab76fdfc8dfa68cbdeb04e4334d8486900e8efd07187fe8313c0025ac48f2",
+    "validation-playback/tater-youtube-two-channel-validation.json": "94e5677a5b9c8d4ad9377392147283ece6bb3fcb7211cd520343d70ca0102bda",
+    "validation-playback/tater-playback-final-home.png": "d3438a799eeabf227981423866d799d5716bae9ddcfe47475345710c3d9ac57b",
+    "validation-playback/tater-playback-package-validation.json": "42b8b3fceca009b8b5dc41280ff8cf1a8621e9f6113af7413d79a55bb7958c5c",
+    "validation-playback/linux-tests.log": "ea7f8806bd588600a072f620c4f66ff36baccf9fa48d281700adfc90f72cf675",
+    "validation-tubetv/diagnosis.json": "3a04e109c6f452ac6c587c889982fbf7cd4b84e2807aa3780b588977fd1e419d",
+    "validation-tubetv/device-detached-process-test.log": "1af8dbdeb638cdeb09ce132400021e21b95ab2284728d1a5d2e5ae8e1ed92648",
+    "validation-tubetv/native-tests.log": "652651a6beed2f3e0a74853d30bb485d40a183b301ae389cc9a87542c63fa5b3",
+    "validation-tubetv/linux-tests.log": "bdaadce29ed141b1cb958698bc6c65a7eeea244394b57169fac126742b86ce02",
+    "validation-tubetv/macos-tests.log": "fdafc5c036c90d8d2540f38e044fd087281f879920e44f202bcd8ef53a3e4387",
+    "validation-tubetv/installed-validation.json": "31b933767c7c467ca48dbe0e8ef89b76f3d70d8139d07a947de1a0c04d2325df",
+    "validation-tubetv/image-hash-check.json": "469e252459d21ff97f51c9ca5051893e671d312dd4987ff08f4c07e50d3e57e9",
+    "validation-tubetv/native-power-test.json": "9094ec4d79f52de93e2eb82f1990a008c2ba1743e0f4882598751241b6f3b9cf",
+    "validation-tubetv/tater-tubetv-repeat-validation.json": "b14032768d33c51e50c4e40e0f8693abc5d699c827859de549ad327730a4cfcd",
+    "validation-tubetv/tater-tubetv-repeat-memory-samples.json": "6cc613d450ae87c07506c907f4c1c3fbdd0889cf981b46085ffc6b98fd57bf1b",
+    "validation-tubetv/tater-tubetv-validation.json": "730ba992a43b4dbbb45f71875a65c56e1b35702a6130b2eb504dfd23046bd5c7",
+    "validation-tubetv/tater-v10-process-state.json": "e7d61ad931c9cb01d3735f4b1f3459516ff9983f1a399d693ba46adb0f8e889e",
+    "validation-tubetv/guide.png": "e90cd610c352df4c383b83179d9fcf7c036a4e4ee12e3a7c8e2e9e2b4d7fe65e",
+    "validation-tubetv/teletext.png": "e9292cba505e8b9675295e80675e87c558d2b82960a2a5cc7880983a92e627c2",
+    "validation-tubetv/tater-tubetv-initial.png": "304d6f4a47e9ffa139cb7a6a968601e628b1bf6ee847a5574d8bc602568a0e77",
+    "validation-tubetv/tater-tubetv-channel-up.png": "90707d349ffb4737d802f6bb3625078ac57c6dafe7a78f8d2a887d969a7a7178",
+    "validation-tubetv/tater-tubetv-channel-back.png": "5ffe0a7d58d1ae79e084ea064d98a6ddd3a93ad9daefb5eb086548aea6c48b5f",
+    "validation-tubetv/tater-tubetv-stability.png": "ffcdc8ef9736a9a82e445fda0a8f8821aaa0a52911a3a323ccd2f5805a08ceeb",
+    "validation-tubetv/tater-tubetv-sleep-guard.png": "a33ccc8846a4b7dd9923c4beef184970e0db9b26604aeb667e49df122392c500",
+    "validation-tubetv/tater-tubetv-v10-final-home.png": "855dcd2a87548a132fcbc0288e0cd1a1c4e917aa974744a17832614dda6d44e8",
+    "validation-public-access/diagnosis.json": "9e5b1949e0ac7dbbc0cadec2203a60c05b64fc8fd62de244f3372d1e0b0cd93b",
+    "validation-public-access/native-tests.log": "46be9a0baadc8a33d2106654e2596382677605a3462cc3a0c6b0b872b23a8629",
+    "validation-public-access/image-hash-check.json": "76f2e07de0069c53060a5c2c1cc0d68fce672ef130ecc6d9d40217622a74e28e",
+    "validation-public-access/tater-public-access-retune-before.json": "c89205d7f8303071e940a94e5ac3b690a1ad1b8fa7aa49ecd17188973ee67a70",
+    "validation-public-access/tater-public-access-retune-1.png": "9e54db83046572445aca5ea993614d5f349730368b87cd001db532726b75563e",
+    "validation-public-access/public-access-video-before.png": "49c8eefe0a544b9af9d838e020d7dc9cbcfd7a8ac3360a6bfc632ab0463fac1f",
+    "validation-device-settings/app-build.log": "2bfbfc6ce6eaad39db38a89910bb0034f857af205086f2089769b2c6385e4971",
+    "validation-device-settings/bluetooth-power-tests.log": "f139c285737110e5d048742c37bb766035595121c2d38b1253a8e32acdeb89c8",
+    "validation-device-settings/cold-boot-restart.log": "9c15958a5f22004b13919afe219c28832cbc8a3eab0ffa4c4e867871cb925895",
+    "validation-device-settings/deployment.log": "44839477ad50b7b165918f45878434720ef9b8f4dead2daacfc49257310729a0",
+    "validation-device-settings/device-status.json": "5896c7a45031d6650242f7615b76dbe005b908eae32dfef59fb6621f67fb546e",
+    "validation-device-settings/device-ui.log": "8178892617a470219045f638151c7493aa8c7c355ea84d82dc55de19ce9eb6d6",
+    "validation-device-settings/host-service-tests.log": "32d5f3f5f13ae0e2ec5bddb51dfeb3c5221d053304b7bf5e40be4f21608f5b3a",
+    "validation-device-settings/image-build.log": "e62445615317d2e13ec9ea399861e8c07cdc9f708ea12cb2c249b6d71ff46a5e",
+    "validation-device-settings/image-hash-check.json": "0013d6f1577630f4f2745134f25349c79f6452b9de71bf0e04fd3a31b0101389",
+    "validation-device-settings/live-service-tests.log": "18bf47d8ae048312d15a602c63e3e652de4a3e7aa1f4e74f0b787bfa1f6da54f",
+    "validation-device-settings/live-session-tests.log": "f59c2dd76e7ac862c9664bbb21a12a5958526eb6499c2b883c79a1c6838de74e",
+    "validation-device-settings/native-service-tests.log": "be306262b80df59992f7691113fa81a73d772bdbe4c57ff91904554a5fba1fcf",
+    "validation-device-settings/reboot-request.log": "8f6aa1650b7a99a4d308a5e39f7f6dda2f5e3cf74b06cc248c17b356d8d6cf97",
+    "validation-device-settings/settings-bluetooth.png": "25caf068c4857252535fd7f28dd194070b2f1f65f0030c88148a8cd208c65143",
+    "validation-device-settings/settings-display.png": "50d09ed501f16ba7592973b835b71c1c74c354e3357fed61415e36b1ec142ded",
+    "validation-device-settings/settings-home.png": "d7c5c808e1adf81d18233006b08a0a99f3776867e5b2c5d99b7ff45fb9616b9e",
+    "validation-device-settings/settings-power.png": "557c9dadcc903a09563758ff3fbb5ff2c257f7d23f2d09b8bbb301d21646c192",
+    "validation-device-settings/settings-sound.png": "223f163d586105143a6d7dd843a2deb757ef9cf6f60ef4d2fee85c4c10128907",
+    "validation-device-settings/settings-ssh.png": "f319c4300bc5636940b7c1c8f7d8de635baa82b37a1559dd1f665b14f07c4a74",
+    "validation-device-settings/settings-storage.png": "3538cf1416e08526f9ed2e1617b6e55af581cb0fbc5a97bb0a892f7c6f9d333b",
+    "validation-device-settings/settings-time.png": "21bb009a47ff11e4bf055cef835b96ca433558f6820df81e754b7b78caba81ee",
+    "validation-device-settings/settings-wifi.png": "5f2e66d24118e9ba4575110e0c51b4d97cf0fd701cbd539cc02802565d38f6dd",
+    "validation-device-settings/tater-bluetooth-power-validation.json": "056c791558c5ba26a2ee9d372a8c61bd7239727e807e653a1afb9592803a2a40",
+    "validation-device-settings/tater-device-settings-live-validation.json": "0344156bdd2eaaed8bf3f779291141957569f937301b3a56a8df59a7b931031e",
+    "validation-device-settings/tater-device-settings-ui-validation.json": "ec761437e40b692fa5c1f220db1990e010910c39ddd85737e9e3bca360963e62",
+    "validation-device-settings/tater-device-settings-v12-deployment.json": "6e2f18efc4f0f7022ef110e3ba5ae743a0e0e700f84dea988e6e4e6f705ce5fd",
+    "validation-device-settings/tater-session-v12-boot-validation.json": "dd3a3054b461cf93adde4edf63c55e9b578e5d0d97329b819f27f5a7d24df0e5",
+    "validation-device-settings/tater-session-v12-recovery.png": "20150b8e4611362479ed2f2c6a9a6ba0e8b3e9afbb851eaa60ed6d00bfbc90dc",
+    "validation-device-settings/tater-session-v12-restarted-home.png": "e8a3411830063d2816970a4ea0f3a2db84fe989483f59ac17881176ae3253600",
+    "validation-device-settings/tater-session-v12-validation.json": "25ad67717a46682240f5a456a13bd1889e236e9e34fa3e9d780502dcec70c55a",
+    "validation-device-settings/tater-settings-v12-bluetooth.png": "3bae6d7a68afcb403c92a356026a9ad9f7fa8384a478d47f224f6608290f77a0",
+    "validation-device-settings/tater-settings-v12-device-home.png": "cf70bdea0ce7fd4e4a56de5beec2508a6eb0179be0272a3454fdd4bd7d28123c",
+    "validation-device-settings/tater-settings-v12-display.png": "0100e5fd7c51834a187227f570e469fd4d54a3c1593672aa3d19d94ef574174d",
+    "validation-device-settings/tater-settings-v12-home.png": "3df1579b116f50aa337958d8905915ca823b05531c2813d8236ea72b4fdc37ba",
+    "validation-device-settings/tater-settings-v12-power.png": "3c76e988b0df8711dc2c84db201b8eeb31f1c5c69604b14a21e0b0adceafe87a",
+    "validation-device-settings/tater-settings-v12-returned-home.png": "2b0ca19dc1247624670b67e9178363e4ac203b39d426ab6518c3918e7c3aec85",
+    "validation-device-settings/tater-settings-v12-sound.png": "0b2ff4e76dc878a650cf899d70aeca7880d1c315d4c976cef67895447fe39747",
+    "validation-device-settings/tater-settings-v12-ssh.png": "302ec45adc5e8f2c7984b817b180bef0ce89cab72d85b009c2777021130a5440",
+    "validation-device-settings/tater-settings-v12-storage.png": "f76f833a8bd2728eb1076d2a219b6266430218f479d530d5d5e75c29c4303b71",
+    "validation-device-settings/tater-settings-v12-time.png": "32e6a4494587c01304f239d0ab49c247a06a07fd43dfd6bbf79dd34285016e36",
+    "validation-device-settings/tater-settings-v12-wifi.png": "f6028ac8f7fa968b11af1326821eabcf36729d3080b30b1261f4af9fcef95d8a",
+    "validation-device-settings/ui-tests.log": "1f2b50fa366c2360724306d0eea0e1c4fb5f3035a966513efc19ab19b3835bb2",
+    "validation-device-settings/final-package-check.log": "f2138c7ca7724ece2b94b98293eb9a4707f4bc347259f6fdcfbf9d71a0d05ec5",
+    "validation-device-settings/public-access-session-regression.log": "b50cb196ca558c993c5363171b6a6fff39a3240b9093bdcc978f9b41e3417aa6",
+    "validation-device-settings/recovery-repack.log": "cda7e4a37652aae61c04c869a39c4a8abb176a5439f4e88a1f5261d682dd5b67",
+    "validation-device-settings/summary.json": "7445aaff3190214fa708c38c25c9c3a9ac76c38e45de9d55b9df6706de3e5268",
+    "validation-device-settings/system-recovery-test.log": "a885370a94b092f2b99e24f5f387bc8182f1dccfb78eeeeaf7536b9f059b775c",
+    "validation-device-settings/tater-public-access-fixed-auto-next.png": "b36890c361233bca4f427ed766d5c64461e33b5368a69766c00ed434ec31a943",
+    "validation-device-settings/tater-public-access-fixed-home.png": "dbbe4ea3b523a92b051a61416c7869ee63684f0bc9eb2f19ac99ede351752385",
+    "validation-device-settings/tater-public-access-fixed-initial.png": "281c6f8e23a99f3e3fdc127325bf86ac0db7291de3060ebfa1d7147da76e1fac",
+    "validation-device-settings/tater-public-access-fixed-press-0.png": "1e9c1251fc6b436ae9069d71c2631f03da3a7790e60698de42cb470cd7479428",
+    "validation-device-settings/tater-public-access-fixed-press-1.png": "720a9e2006a982cb7fb1b10554f2a7915ab023d4e44e4e77d24a8e5d9b1c48e6",
+    "validation-device-settings/tater-public-access-fixed-press-2.png": "9c7d631e62df973251d3eab7cf30cfc7488d8cae0a9f4b667142ed6fde17b18e",
+    "validation-device-settings/tater-public-access-fixed-press-3.png": "efe9a777cf5587100f7163c9e0425ef79decbaf75c227852a015d2fd651b9f51",
+    "validation-device-settings/tater-public-access-fixed-validation.json": "76d7d0947d9ed7acfc141f7d76eba0142479935d43314429c137d77c612a8186",
+    "validation-device-settings/tater-system-recovery-validation.json": "425491414bf2ec89fa31725245aaee7385d41523413ef03d5548a3eacd386d06",
+    "validation-device-settings/tater-v12-final-boot-validation.json": "d2d6ed0c99915711a52043d98f1e2d1848cdb3df987aa8748352b20d73907cfb",
+    "validation-device-settings/tater-v12-final-home-validation.json": "1640077e1e0b0aaa3d33ec948113bd58c4ad5db9b6c740228c363332df020d3f",
+    "validation-device-settings/tater-v12-final-home.png": "01c5ae3d8f6de24019faa7e6d0f57e90b260388b210b4ae9577e1ab782cb501b",
+    "validation-device-settings/tater-v12-final-package-validation.json": "edfdfccb119ebb83270b8710fa9dbe291399099541c2e7c714003f8d75e00b14",
+    "validation-device-settings/tater-v12-final-state.json": "a57370489ac3b928ffce1dfe8b52e504bbd74feb6957a36202664177084aa803",
+    "validation-tater-shell/app-build.log": "1b28100f9e7d679f4f5ff2d9a025cddb184345350102ce2c3e38ededd7d41809",
+    "validation-tater-shell/deployment.log": "afa4e5560aa0e48b82bbdd83a114fe9d031f58030e3c111ce89afe3b508286ea",
+    "validation-tater-shell/final-package-check.log": "47b7332da4934d6eed694de558613781cc9a50ab276380ddc7c277313fa76b3c",
+    "validation-tater-shell/image-build.log": "5f08bbdf487ae243b33704acf2741da003844628881f6549a35efa91e4f8ed85",
+    "validation-tater-shell/image-hash-check.json": "9db5db19872bc9c2161273621402786653e1d7d5e92b80d66bca378b31411566",
+    "validation-tater-shell/native-service-tests.log": "5e2e6efd99748b8c50f04eeeb3bf02d5c4beb0cd6fefefc6d72ff32135e7d9d9",
+    "validation-tater-shell/normal-boot-request.log": "61775de4bcec0c90b1cf66628889d69cb726ba505e7f5333e256e324b0ec9b05",
+    "validation-tater-shell/recovery-boot-request.log": "002fe6a1d4b73dcfc3216047ce1f42ee9208d03a8272b086a690596535a3d1c7",
+    "validation-tater-shell/recovery-ui.log": "3f8e52145f069f305769c06de0c863120820d85f3398db50f4d787043c5c4e26",
+    "validation-tater-shell/setup-preview.log": "0fb0cec572180ad8865fcebae4d6f5f1da305d4e4ef822de3f4323f6b0d6c98c",
+    "validation-tater-shell/startup-restore.log": "538563d17f648bd1c85dabad0639b0d8148127a9e9ee8f75176e6c82062168bc",
+    "validation-tater-shell/summary.json": "12acb83b5794ad78ba2d882296320ccca06be581860c79c284f52732484c5c09",
+    "validation-tater-shell/tater-v13-battery-home.png": "36cf136fda93e1d3ee50dfb830e26ee135934eb1de07f277b1774bd49a648db1",
+    "validation-tater-shell/tater-v13-deployment.json": "7315499c7e4f299ff4651f5c9382ba00891bb50cb4afed8b7104cc47be7d23ee",
+    "validation-tater-shell/tater-v13-final-home.png": "edc2385a0e7d793a5fe187cb86af39e1e97e2ba8713df99ae058982ca80df01b",
+    "validation-tater-shell/tater-v13-final-package-validation.json": "5487aaa2b547f41c7c38217b3071f69580d6c723a8dc71e4ebe6fb64b8e34078",
+    "validation-tater-shell/tater-v13-normal-boot-validation.json": "f3420a284dca9866283266f12c5284a4000a417f7360865d5a7c1fa81ef45294",
+    "validation-tater-shell/tater-v13-recovery-at-boot.png": "72beaaa61ea106e85d522bf709f481409dce07028f0a6889a5cd964a7f1ad3c2",
+    "validation-tater-shell/tater-v13-recovery-boot-validation.json": "6b6659158190e30be05955b6d400e1e9daf6604d7a62fea18a51a89318c7734c",
+    "validation-tater-shell/tater-v13-recovery-ui-validation.json": "75ee2702eb0f0a026ff34c2dfda5c1d71461b25f12955b98523eede8bc079d61",
+    "validation-tater-shell/tater-v13-restored-home.png": "54fb2bf21b7c6565b9268d7972b7c4a1a3ec3544bbb224de622f3b9321b9e5ec",
+    "validation-tater-shell/tater-v13-setup-complete.png": "ec3a995dd4790972d92329d5857d8d10c955901cf621f6daaa9a7e2336d91a26",
+    "validation-tater-shell/tater-v13-setup-preview-validation.json": "32407df04b5013285232938db2a47715d806fec7235036eab3bf4f7ca073068b",
+    "validation-tater-shell/tater-v13-setup-runtime.png": "b988d93e3756dfcd1a16a562b8fd7d29ec7ef3e5d4a349d98693da6843e0b75b",
+    "validation-tater-shell/tater-v13-setup-storage.png": "e0da5dead31467b4373d1a5cb257266a4445d846d837f87d51ebc077dc3f3be6",
+    "validation-tater-shell/tater-v13-startup-restore-validation.json": "fe4a552e55d9dbd85afcc429e65e546f503de1ac4f27d39db754869e13572fbf",
+    "validation-tater-shell/tater-v13-tater-recovery.png": "a6e1f8dcdb88d24e357b449fc79170a40f8c788d6770aa84b7961bac275afa29"
+  },
+  "notes": "V10 baseline passed Tube TV memory, native idle and repeated return-to-menu checks. V11 adds a guard that avoids reloading the selected Public Access channel while it is playing, resolving, or waiting to tune. The QML was copied with a backup, but the handheld battery died before verification completed. The complete package metadata/checksum update is prepared and awaits SSH access. Existing media/NAS settings were preserved. The v11 image passed structural and payload checks; fresh-card boot and the new playback checks remain pending.",
+  "image_packaging_checked_on": "2026-12-12",
+  "replacement_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v16-test.img.gz",
+    "sha256": "620a7a0f0bbc3984f117de8765fd27ea68f1d05d9922947673f9d7351b5d7d78",
+    "raw_sha256": "72f01f3404013c53d32e5c88f413037a5d2ff34e1422614f0f469103c74657ae",
+    "compressed_bytes": 3657337513,
+    "fresh_card_boot_and_preparation": "pending v16 user test; user confirmed successful v15 fresh boot and Wi-Fi setup",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "earlier_tests": {
+    "in_app_h264_video": "framebuffer capture and mpv log passed",
+    "native_alsa_output": "initialized; no human listening confirmation",
+    "video_to_tater_menu": "passed",
+    "production_boot_manager_launch_on_running_os": "passed",
+    "settings_device_settings_exit_to_muos": "passed via temporary virtual gamepad",
+    "second_boot_manager_call_does_not_relaunch": "passed",
+    "qt_https_with_certificate_verification": "HTTP 200 passed; SSL supported; 280 CA certificates",
+    "arm64_ctest": "2/2 passed",
+    "non_handheld_macos_regression": "build and 2/2 tests passed",
+    "muos_image_and_startup_unit_tests": "14/14 passed including controller-flag and bootstrap-error regressions",
+    "fresh_image_card_boot": "failed: user reports no power light or screen; known-working cards still boot",
+    "configured_card_restart": "attempted; previous SSH address unreachable afterward",
+    "provider_streaming": "pending",
+    "audible_speaker_output": "pending",
+    "suspend_resume_hdmi": "pending",
+    "native_boot_v2_card_boot": "failed: no lights or screen, user report",
+    "original_download_matches_build_base": "SHA256 match confirmed through macOS file picker",
+    "native_v2_original_files_audit": "27034 entries, no original content/link/mode/owner/device changes",
+    "native_v3_original_files_audit": "27034 entries, no original content/link/mode/owner/device changes",
+    "native_v3_card_boot": "user confirmed native splash, successful muOS boot and completed first-run installation after power testing",
+    "v3_host_gzip_raw_sha256": "matches Linux build raw-image hash",
+    "native_v3_fresh_install_application_launch": "original fails at native SETUP_SDL_ENVIRONMENT read of newline-free controller flag; corrected launcher runs with same flag",
+    "native_v3_applications_menu": "user reports long loading time; cause not yet identified",
+    "native_helper_errexit_regression": "reproduced on handheld: original exits 1 at IFS= read -r SEL; corrected launcher reaches Qt with system controller flag",
+    "launcher_correction_deployment": "installed atomically on current card; SHA256 e3c425460100466c55ab33cf8bc51e266997bc7659c4884392ba30d1024d5ff5; original retained under /opt/tater-tube/diagnostics",
+    "native_v3_fixed_display": "framebuffer capture shows Tater menu; user also confirmed Tater appeared during launch test",
+    "native_v3_fixed_timed_return": "passed: native muxapp restored after bounded run",
+    "replacement_image_build": "passed: native boot regions preserved, payload readback, ext4/FAT checks, gzip integrity; fresh-card boot pending",
+    "native_v3_fixed_normal_menu_launch": "user confirmed: app launched normally after installed launcher repair"
+  },
+  "earlier_notes": "Earlier configured-muOS app/player tests remain valid for their recorded binaries. V3 boots and installs. Its packaged launcher fails only when the native menu controller flag exists; this was reproduced and repaired on the current card. No disk reflash or OS boot changes were made. Existing v3 image bytes still contain the old launcher; corrected app package is built separately. Normal menu launch is now user-confirmed. Physical control retest and native Apps delay check remain pending.",
+  "earlier_replacement_image": {
+    "path": "out/muos/images-native-v3-launch-fix/Tater-Tube-1.9.7-rg40xxh-muos2606-native-v3-launch-fix-test.img.gz",
+    "sha256": "7e5855bdbd50186a55c07605aa309983fca1ca481ad63012283d9ffacf294211",
+    "raw_sha256": "031660256e5d56b4dcd1d533c5feaffe5e2221af402572ac2fb3e417303fdcac",
+    "fresh_card_boot": "pending"
+  },
+  "tests": {
+    "current_card_direct_startup": "V13 normal and Recovery startup both passed on hardware, boot guard confirmed, no native menu process",
+    "current_card_native_settings_return": "V13 removed native-menu return; Tater Recovery and its settings remain inside Tater",
+    "custom_logo_files": "installed and matching after reboot; physical startup-logo observation pending",
+    "retronas": "passed: saved .local hostname resolved, SMB share mounted read-only through rclone/FUSE, ROM folders visible",
+    "native_emulation": "passed: RetroBackend launched original homebrew NES fixture with native fceumm core, expected solid colour captured, Tater restored after exit",
+    "moonlight": "installed: pinned 2.7.1 client, eager-link/CLI pass, actual upstream SDL renderer drew using native mali / opengles2",
+    "sunshine_pairing_streaming": "deferred at user request; client ready for later pairing",
+    "youtube_playlist": "passed: configured playlist listed on device",
+    "youtube_stream_resolution": "passed: Deno resolved configured video in 73.59 seconds; handheld asynchronous timeout increased to 120 seconds",
+    "youtube_network_playback": "passed: resolved H.264 stream played in-app through native SDL, ALSA initialized, Tater restored",
+    "youtube_real_menu_flow": "passed on final app: Public Access playlist -> actual yt-dlp playback, 21.57-second warm lookup, Back stopped mpv and restored the video list with Tater alive",
+    "apps_loading_delay": "resolved per user report",
+    "arm64_build_tests": "8/8 CTest targets passed",
+    "muos_helper_tests": "56/56 Linux service/session/first-boot fixture tests passed",
+    "desktop_regression": "passed: macOS build and 2/2 core tests",
+    "fresh_v4_card_boot": "pending user flash/test",
+    "audible_speakers_long_playback_suspend_hdmi_other_providers": "not established by these tests",
+    "hidden_video_input": "fixed and hardware-verified: retain QML key focus while Qt window is hidden, deliver keys to the module and propagate to parent items; Pi/desktop path unchanged",
+    "current_card_package_checksums": "11772/11772 final V13 package files matched",
+    "image_host_checksum": "V13 compressed SHA256 independently matched on Mac; Tater UI wrappers/payload and unchanged native storage reset verified",
+    "user_game_launch_and_home_exit": "user confirmed game launched from Game Center and Home returned to Tater",
+    "handheld_layout": "passed: 35 QML files parsed, app build/offscreen readiness, on-device menus and keyboard, all 1779 installed files match, no QML errors",
+    "tube_tv_memory": "passed bounded lineup, guide/teletext and earlier five-minute automatic-refresh check",
+    "tube_tv_repeated_launch_and_back": "passed seven cycles on final v10 build",
+    "playback_idle": "passed 135 seconds: brightness 90, audio unmuted, native idle state 0; inhibition released after every exit",
+    "detached_helper_compatibility": "regression test passed on actual Linux 4.9 handheld",
+    "installed_package_checksums": "11772/11772 final V13 package files matched",
+    "native_process_cleanup": "no active player, no zombie child, original caffeine state restored"
+  },
+  "ui_revision": {
+    "application_source_sha256": "ad8186a58dbb6f9c7dd5e6efc72d0bac17911ae809d275f2d8a4fad4316b10d4",
+    "menu_font_px_at_640x480": 30,
+    "row_height_px_at_640x480": 38,
+    "side_margin_px_at_640x480": 24,
+    "mascot_scale": 1.25,
+    "scope": "handheld build; original Pi/desktop sizing retained",
+    "user_feedback": "text much better; requested matching larger right-hand images",
+    "screens_checked": [
+      "home and larger mascots",
+      "Settings",
+      "System last row",
+      "Game Center systems",
+      "PC Link form",
+      "text-entry keyboard"
+    ],
+    "evidence_directory": "out/muos/validation-ui"
+  },
+  "previous_ui_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v4-test.img.gz",
+    "sha256": "8507d697c6d2bf00c82ad06f47cef31ca92fe05db394cbf36e7e92792e598599",
+    "raw_sha256": "b886a708ab18da72d2b20589b6937496dc39f7f3228474d501d4b9467a6d2fe4",
+    "compressed_bytes": 3666785451,
+    "fresh_card_boot": "larger UI image pending fresh-card test; current card tested",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "module_revision": {
+    "date": "2026-12-11",
+    "device": "Anbernic RG40XX H",
+    "youtube": {
+      "playlist_playback": "passed with owned mpv IPC advancing time and framebuffer capture",
+      "tv_mode_playback": "passed with owned mpv IPC advancing time and framebuffer capture",
+      "back_cancel_pending_seconds": 0.86,
+      "back_stops_active_video": true,
+      "playlist_open_seconds": 21.03,
+      "cold_lookup_seconds": 81.81,
+      "http_media_probe": 206,
+      "tv_test_harness_note": "The TV harness elapsed time included an idle menu period, so it is not a stream-resolution measurement."
+    },
+    "ports": {
+      "sm64coopdx": "native scene/first-run menu rendered through Game Center; Home returned to Tater",
+      "spaghettikart": "ROM validated/staged; visible first-run asset preparation and Home cancellation passed; full extraction/gameplay not yet established",
+      "starship": "native intro and main menu rendered; virtual Start/A advanced to main menu; Home returned to Tater",
+      "shipwright": "pinned GLES engine compiled",
+      "2ship2harkinian": "pinned GLES engine compiled",
+      "dusklight": "no matching supported ROM in the cached catalog; native SDL3-style EGL presentation probe passed",
+      "sdl3_probe": {
+        "EGL": "1.4",
+        "GLES": "3.2",
+        "renderer": "Mali-G31",
+        "render_size": [
+          320,
+          240
+        ],
+        "display_size": [
+          640,
+          480
+        ]
+      },
+      "long_gameplay_performance": "not established"
+    },
+    "tests": {
+      "arm64_ctest": "3/3 passed",
+      "linux_muos_python": "27/27 passed",
+      "mac_muos_python": "26 passed, 1 Linux-only case skipped"
+    },
+    "installed_package": {
+      "files_checked": 11764,
+      "mismatches": [],
+      "native_loader_checks": {
+        "shipwright": [
+          {
+            "binary": "soh.elf.native",
+            "exit": 0,
+            "missing": false
+          }
+        ],
+        "sm64coopdx": [
+          {
+            "binary": "sm64coopdx.native",
+            "exit": 0,
+            "missing": false
+          }
+        ],
+        "spaghettikart": [
+          {
+            "binary": "Spaghettify.native",
+            "exit": 0,
+            "missing": false
+          }
+        ],
+        "dusklight": [
+          {
+            "binary": "dusklight-bin",
+            "exit": 0,
+            "missing": false
+          }
+        ],
+        "starship": [
+          {
+            "binary": "starship-bin",
+            "exit": 0,
+            "missing": false
+          }
+        ],
+        "2ship2harkinian": [
+          {
+            "binary": "2s2h.elf.native",
+            "exit": 0,
+            "missing": false
+          }
+        ]
+      }
+    },
+    "final_layout_check": "passed: preparation title, two-line help, spinner and progress track fit 640x480 without overlap",
+    "final_changed_files_verified": [
+      "build-info.json",
+      "usr/share/240mp/modules/retro/views/Root.qml"
+    ],
+    "application_source_sha256": "cd2935a0e2d2c274df601be60ba3d482ec9f4694f4823ea6f502d2bb85766862",
+    "finished_device_state": {
+      "tater_home_rendered": true,
+      "ui_ready_matches_running_pid": true,
+      "port_processes_remaining": 0,
+      "original_caffeine_setting_restored": true,
+      "temporary_transfer_archives_removed": true
+    }
+  },
+  "previous_v5_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v5-test.img.gz",
+    "sha256": "16085a94c972153df23c6082b148ce1a852b15076d232e8ce2915f4eb3ab8ba9",
+    "raw_sha256": "c161f2301b027786763ed546e7af5a46cf3e4d712ec76874c77866b36357ebda",
+    "compressed_bytes": 3660600014,
+    "fresh_card_boot": "pending user test; configured card updated and tested separately",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "playback_revision": {
+    "date": "2026-12-12",
+    "movie_and_youtube_switching": {
+      "cause": "mpv 0.35 loadfile accepts options as the fourth array element; old application sent an extra insertion index introduced in mpv 0.38",
+      "native_old_command": "invalid parameter",
+      "native_compatible_command": "success",
+      "fix": "query command-list; choose matching loadfile signature and report handoff errors"
+    },
+    "tape_deck": {
+      "cause": "native mpv crashes when af-metadata sub-property is queried by the level-meter Lua script",
+      "reproduction": {
+        "timer": 0,
+        "whole_metadata_map": 0,
+        "metadata_subkey": -11
+      },
+      "fix": "read metadata map once and convert its fields in Lua",
+      "fixed_meter_probe": {
+        "exit": 0,
+        "meter_events": 9,
+        "positive_levels": true
+      }
+    },
+    "hdhomerun": {
+      "cause": "generic hdhomerun.local hostname unresolved; multicast DNS fallback found no answer",
+      "fix": "bounded asynchronous local UDP discovery after generic-address failure",
+      "tuners_discovered": 1,
+      "channel_count": 103
+    },
+    "limits": {
+      "weak_tv_channel": "tuner returned HTTP 503 for one channel; no-signal UI shown"
+    },
+    "tests": {
+      "arm64_ctest": "5/5 passed",
+      "muos_python": "27 total; 26 passed and 1 Linux-only skip on macOS",
+      "linux_muos_python": "27/27 passed"
+    },
+    "tape_and_ota": {
+      "tape": {
+        "first": 8.427891,
+        "second": 10.429637,
+        "playing": true,
+        "audio_codec": "mp3float (MP3 (MPEG audio layer 3))"
+      },
+      "ota": {
+        "first": 8.6114,
+        "second": 10.6134,
+        "playing": true,
+        "video_codec": "mpeg2video (MPEG-2 video)",
+        "audio_codec": "ac3 (ATSC A/52A (AC-3))",
+        "after_channel_change": null
+      }
+    },
+    "movie": {
+      "bumper_seen": true,
+      "movie_plays": true,
+      "first": 0.480122,
+      "second": 2.482122,
+      "seconds": 13.39,
+      "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+      "later": 12.492122
+    },
+    "youtube_retunes": {
+      "channels": [
+        {
+          "channel": "CH 02",
+          "open_seconds": 33.08,
+          "advancing": true,
+          "identity": "779278d30ee699830e476f71f41322a024d4723ffc1fa0ec8ce09766274da274"
+        },
+        {
+          "channel": "CH 02",
+          "open_seconds": 19.54,
+          "advancing": true,
+          "identity": "e996a7bc6b63f8262b03100196b89dc6eae59478ca1563a102bc853d822a93ec"
+        },
+        {
+          "channel": "CH 02",
+          "open_seconds": 19.55,
+          "advancing": true,
+          "identity": "2ffa54b5a17f98ef3f2e6c036f91beb7299ff7c96d06610cb02977bb6849aff9"
+        }
+      ]
+    },
+    "sources": [
+      "https://github.com/mpv-player/mpv/blob/master/DOCS/man/input.rst",
+      "https://github.com/Silicondust/libhdhomerun/blob/master/hdhomerun_pkt.h"
+    ],
+    "two_channel_hop": {
+      "channels": [
+        {
+          "channel": "CH 02",
+          "open_seconds": 18.11,
+          "advancing": true,
+          "identity": "baa83d6b88435af4ce070bc1bbe3b32cd485eb4caeb36326208735002614b0ea"
+        },
+        {
+          "channel": "CH 03",
+          "open_seconds": 18.57,
+          "advancing": true,
+          "identity": "3cb239620298dc277f370d0dc2c0db29bc10157ab45ea32de73b3417189592e1"
+        },
+        {
+          "channel": "CH 02",
+          "open_seconds": 18.48,
+          "advancing": true,
+          "identity": "7ba1e2d7e71bb8235d227d5f4eb38c1dfa4b88ed2b738dec88050551ddbce650"
+        }
+      ],
+      "isolated_fixture": true,
+      "distinct_channels": 2
+    },
+    "package": {
+      "changed_payload_files_verified": 4,
+      "binary": "669aff2a7f0df8b250c50e3d5e97b3b13dec434b3a37401c8beb4339bbaacb44",
+      "source": "607a30e46e543311e4eeafdd00c7d0aba688a785157984b2a4fe0ecb16a8568a",
+      "ui_ready_matches_pid": true,
+      "production_playlists": 1,
+      "hdhomerun_hostname_preserved": true
+    },
+    "device_final_state": {
+      "production_configuration_restored": true,
+      "diagnostic_data_removed": true,
+      "original_tuner_selection_restored": true,
+      "normal_sleep_restored": true,
+      "home_menu_ready": true
+    }
+  },
+  "previous_v6_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v6-test.img.gz",
+    "sha256": "16d260e39170bcdba1bfa75b4ad6fd735b0ce24a5cd26298eb49b8680f4e270d",
+    "raw_sha256": "94ec0fd2e6fb1d1afd8f86b1c1066b67fee3a963ff5f72c534a2a2cbd0b81fda",
+    "compressed_bytes": 3656187288,
+    "fresh_card_boot": "pending user test; installed payload tested separately",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "tube_tv_revision": {
+    "date": "2026-12-12",
+    "application_binary_sha256": "6a2560451226ef3a1922c2fd284d551e87182813d3498a2eac341f47359b401b",
+    "application_source_sha256": "a2958e325cbaf44678c81243559c596deea6399b7fcb9e316e9305c6064fd76b",
+    "diagnosis": {
+      "cause": "Kernel out-of-memory kill during full Tube TV lineup expansion into QVariant/QML and eager guide construction",
+      "original_kill": {
+        "pid": 20192,
+        "anon_rss_kib": 898992,
+        "shared_rss_kib": 176,
+        "total_vm_kib": 1678232
+      },
+      "lineup_probe": {
+        "response_bytes": 54043485,
+        "channels": 34,
+        "schedule_entries": 72934,
+        "largest_channel_entries": 22883
+      },
+      "fix": {
+        "handheld_maximum_entries_per_channel": 128,
+        "preserves_server_offsets_and_cycle": true,
+        "refresh_seconds": 240,
+        "metadata_does_not_duplicate_channels": true,
+        "guide_rows": "visible viewport only",
+        "guide_and_teletext": "loaded on demand"
+      },
+      "original_kernel_oom_event_count": 1,
+      "idle_issue": {
+        "display_timeout_seconds": 120,
+        "idle_mute_enabled": true,
+        "incorrect_hook_removed": "caffeine flag is not used by the installed idle handler",
+        "implemented_hooks": [
+          "/run/muos/idle_game_inhibit",
+          "/run/muos/idle_sleep_inhibit"
+        ],
+        "lease_value": "live watcher PID",
+        "official_source": "https://github.com/MustardOS/frontend/blob/main/module/muhotkey.c"
+      },
+      "return_to_menu_freeze": {
+        "confirmed_on_device": true,
+        "exited_player_was_zombie": true,
+        "qt_finished_signal_missing": true,
+        "root_cause": "Qt 6.8 detached vfork startup initializes forkfd fallback state in shared memory on the pre-pidfd kernel without installing the parent SIGCHLD handler",
+        "correction": "Prepare the detached helper with a no-op child modifier, selecting regular fork for its startup",
+        "isolated_reproduction": {
+          "default_detached": "tracked child timed out, SIGCHLD handler default, zombie retained",
+          "safe_detached": "tracked child emitted finished with exit 0"
+        },
+        "exact_device_regression_test": "device-detached-process-test.log",
+        "sources": [
+          "https://github.com/qt/qtbase/blob/v6.8.2/src/corelib/io/qprocess_unix.cpp",
+          "https://github.com/qt/qtbase/blob/v6.8.2/src/3rdparty/forkfd/forkfd.c"
+        ]
+      }
+    },
+    "final_seven_cycle_test": {
+      "launches": [
+        {
+          "played": true,
+          "first": 0.397,
+          "second": 2.399,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 10.28
+        },
+        {
+          "played": true,
+          "first": 0.0,
+          "second": 1.955,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 9.71
+        },
+        {
+          "played": true,
+          "first": 0.0,
+          "second": 1.99,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 9.84
+        },
+        {
+          "played": true,
+          "first": 0.188,
+          "second": 2.19,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 9.65
+        },
+        {
+          "played": true,
+          "first": 0.23,
+          "second": 2.232,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 9.76
+        },
+        {
+          "played": true,
+          "first": 0.397,
+          "second": 2.399,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 9.15
+        },
+        {
+          "played": true,
+          "first": 0.188,
+          "second": 2.19,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 10.07
+        }
+      ],
+      "display_idle_test": {
+        "seconds": 135,
+        "before": {
+          "brightness": 90,
+          "master_muted": false,
+          "idle_state": "0",
+          "is_idle": false
+        },
+        "after": {
+          "brightness": 90,
+          "master_muted": false,
+          "idle_state": "0",
+          "is_idle": false
+        },
+        "native_pid_leases_active": true,
+        "position": 3.321333
+      },
+      "app_alive": true,
+      "guard_triggered": false,
+      "memory": {
+        "home": {
+          "samples": 46,
+          "peak_rss_kib": 83824,
+          "last_rss_kib": 80104,
+          "min_available_kib": 824956
+        },
+        "initial-lineup": {
+          "samples": 2,
+          "peak_rss_kib": 82672,
+          "last_rss_kib": 82672,
+          "min_available_kib": 827936
+        },
+        "tubetv-repeat-1": {
+          "samples": 716,
+          "peak_rss_kib": 357468,
+          "last_rss_kib": 310372,
+          "min_available_kib": 513796
+        },
+        "tubetv-repeat-2": {
+          "samples": 79,
+          "peak_rss_kib": 409700,
+          "last_rss_kib": 359424,
+          "min_available_kib": 501792
+        },
+        "tubetv-repeat-3": {
+          "samples": 82,
+          "peak_rss_kib": 460944,
+          "last_rss_kib": 383832,
+          "min_available_kib": 450392
+        },
+        "tubetv-repeat-4": {
+          "samples": 80,
+          "peak_rss_kib": 464744,
+          "last_rss_kib": 381896,
+          "min_available_kib": 443772
+        },
+        "tubetv-repeat-5": {
+          "samples": 82,
+          "peak_rss_kib": 453752,
+          "last_rss_kib": 381020,
+          "min_available_kib": 451296
+        },
+        "tubetv-repeat-6": {
+          "samples": 78,
+          "peak_rss_kib": 461488,
+          "last_rss_kib": 381024,
+          "min_available_kib": 447604
+        },
+        "tubetv-repeat-7": {
+          "samples": 82,
+          "peak_rss_kib": 462968,
+          "last_rss_kib": 381024,
+          "min_available_kib": 446716
+        }
+      }
+    },
+    "final_power_test": {
+      "seconds": 135,
+      "before": {
+        "brightness": 90,
+        "master_muted": false,
+        "idle_state": "0",
+        "is_idle": false
+      },
+      "after": {
+        "brightness": 90,
+        "master_muted": false,
+        "idle_state": "0",
+        "is_idle": false
+      },
+      "native_pid_leases_active": true,
+      "position": 3.321333,
+      "application_binary_sha256": "6a2560451226ef3a1922c2fd284d551e87182813d3498a2eac341f47359b401b",
+      "native_idle_leases_released_after_each_back_exit": true
+    },
+    "installed_payload": {
+      "application_pid": 19754,
+      "application_binary_sha256": "6a2560451226ef3a1922c2fd284d551e87182813d3498a2eac341f47359b401b",
+      "application_source_sha256": "a2958e325cbaf44678c81243559c596deea6399b7fcb9e316e9305c6064fd76b",
+      "checked_files": 11765,
+      "mismatches": [],
+      "ui_ready_matches_pid": true,
+      "players": [],
+      "zombie_children": [],
+      "native_idle_leases_clear": true,
+      "original_caffeine_restored": true,
+      "kernel_oom_events": 0,
+      "diagnostic_launcher_removed": true
+    },
+    "tests": {
+      "arm64_ctest": "7/7 passed",
+      "muos_linux": "33/33 passed",
+      "muos_macos": "31 passed, 2 Linux-only tests skipped",
+      "old_kernel_regression": "passed on actual handheld"
+    },
+    "earlier_memory_fix_validation": {
+      "application_binary_sha256": "effdf31f34ec55b1ccf60ac922def94b504d83c18190e9b57b2d6e11577dcfce",
+      "evidence": "validation-tubetv/tater-tubetv-validation.json",
+      "tests": {
+        "initial": {
+          "played": true,
+          "first": 0.0,
+          "second": 1.723,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 12.11
+        },
+        "channel_up": {
+          "played": true,
+          "first": 0.355,
+          "second": 2.357,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 6.96
+        },
+        "channel_back": {
+          "played": true,
+          "first": 1.688,
+          "second": 3.688,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 4.62
+        },
+        "return_video": {
+          "played": true,
+          "first": 0.021,
+          "second": 1.813,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 3.18
+        },
+        "stability_before": 2.854667,
+        "stability_after": 295.267367,
+        "second_launch": {
+          "played": true,
+          "first": 0.0,
+          "second": 1.981,
+          "codec": "h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10)",
+          "path_host": "10.4.20.204",
+          "after_seconds": 9.23
+        },
+        "app_alive": true,
+        "guard_triggered": false,
+        "memory": {
+          "home": {
+            "samples": 45,
+            "peak_rss_kib": 85596,
+            "last_rss_kib": 80060,
+            "min_available_kib": 850120
+          },
+          "initial-lineup": {
+            "samples": 2,
+            "peak_rss_kib": 82780,
+            "last_rss_kib": 82780,
+            "min_available_kib": 853492
+          },
+          "tubetv-initial": {
+            "samples": 65,
+            "peak_rss_kib": 357880,
+            "last_rss_kib": 305748,
+            "min_available_kib": 576992
+          },
+          "tubetv-channel-up": {
+            "samples": 35,
+            "peak_rss_kib": 310260,
+            "last_rss_kib": 310216,
+            "min_available_kib": 562964
+          },
+          "tubetv-channel-back": {
+            "samples": 24,
+            "peak_rss_kib": 310220,
+            "last_rss_kib": 310220,
+            "min_available_kib": 558092
+          },
+          "guide": {
+            "samples": 66,
+            "peak_rss_kib": 324604,
+            "last_rss_kib": 324476,
+            "min_available_kib": 543340
+          },
+          "teletext": {
+            "samples": 59,
+            "peak_rss_kib": 324692,
+            "last_rss_kib": 313116,
+            "min_available_kib": 611272
+          },
+          "tubetv-return-video": {
+            "samples": 16,
+            "peak_rss_kib": 313156,
+            "last_rss_kib": 313156,
+            "min_available_kib": 583056
+          },
+          "stability": {
+            "samples": 1239,
+            "peak_rss_kib": 431768,
+            "last_rss_kib": 378188,
+            "min_available_kib": 254764
+          },
+          "exit": {
+            "samples": 13,
+            "peak_rss_kib": 378200,
+            "last_rss_kib": 378200,
+            "min_available_kib": 296616
+          },
+          "second-lineup": {
+            "samples": 2,
+            "peak_rss_kib": 379336,
+            "last_rss_kib": 378264,
+            "min_available_kib": 554240
+          },
+          "tubetv-second-launch": {
+            "samples": 48,
+            "peak_rss_kib": 476364,
+            "last_rss_kib": 423780,
+            "min_available_kib": 454980
+          },
+          "second-exit": {
+            "samples": 28,
+            "peak_rss_kib": 425712,
+            "last_rss_kib": 425456,
+            "min_available_kib": 459088
+          }
+        }
+      },
+      "scope": "Before power-helper integration; lineup/window/guide code is unchanged in final v10"
+    },
+    "limits": [
+      "Fresh-card v10 boot pending",
+      "Multi-hour stability not established",
+      "Server still sends its full 54 MB lineup; handheld bounds conversion and rendering"
+    ]
+  },
+  "previous_v10_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v10-test.img.gz",
+    "sha256": "10f0eef476f852d234cf59b30d0f3995f719d27f21c2a1ed87eca1a428966840",
+    "raw_sha256": "4579ea64ca1145f2cdd75487de133526041a653b3ddcc80ea66d5d94b5d46817",
+    "compressed_bytes": 3659353351,
+    "fresh_card_boot": "pending user test; installed payload tested separately",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "public_access_same_channel_revision": {
+    "date": "2026-12-12",
+    "diagnosis": {
+      "reported_issue": "Channel press blanks the picture while old audio plays, then returns to CH02",
+      "saved_playlists": 1,
+      "channel_mapping": "One channel per saved playlist",
+      "reproduced_before_fix": {
+        "video_under_black_overlay_kept_advancing": true,
+        "same_channel_label": "CH 02",
+        "evidence": "tater-public-access-retune-before.json"
+      },
+      "change": "Ignore a tune to the already-selected channel while its stream, lookup or tune timer is active. Initial startup and retry after failure still proceed.",
+      "automatic_next_video": "Existing schedule-advance path unchanged; hardware check interrupted by network loss",
+      "hardware_status": "Fix copied to handheld with backup; verification interrupted when device became unreachable",
+      "interruption": "User confirmed the battery died; device tests paused while charging",
+      "pending_checks": [
+        "Verify persisted QML after boot",
+        "Complete installed package metadata/checksums update",
+        "Verify Up/Down leaves CH02 playing with one playlist",
+        "Verify automatic next-video handoff"
+      ],
+      "application_source_sha256": "fc801c801f3533cf912e4fb4f7158f57af455e412f3e494a07f0a2a9a1960ff4",
+      "application_binary_sha256": "6a2560451226ef3a1922c2fd284d551e87182813d3498a2eac341f47359b401b"
+    },
+    "app_package": "out/muos/app-public-access/Tater-Tube-rg40xxh-muos.muxapp",
+    "source_sha256": "fc801c801f3533cf912e4fb4f7158f57af455e412f3e494a07f0a2a9a1960ff4",
+    "binary_sha256": "6a2560451226ef3a1922c2fd284d551e87182813d3498a2eac341f47359b401b",
+    "cpp_tests": "7/7 passed",
+    "image_payload_readback": "passed; final binary, QML, launcher and power guard match package",
+    "hardware_status": "pending battery charge and reconnect",
+    "prepared_delta": "/private/tmp/tater-public-access-v11-delta.tar.gz",
+    "prepared_deploy_script": "/private/tmp/tater-deploy-public-access-v11.py"
+  },
+  "system_settings_session_v12": {
+    "settings": [
+      "Wi-Fi",
+      "Bluetooth",
+      "display",
+      "sound",
+      "power",
+      "time",
+      "storage",
+      "SSH"
+    ],
+    "native_menu_runs_in_background": false,
+    "configured_card_ui": "all eight sections rendered via controller navigation",
+    "display_audio": "brightness raw90 ->102 ->90; device volume45 ->50 ->45 with physical readback",
+    "wifi": "five networks found using supplicant scan; existing connection preserved",
+    "bluetooth": "power off/on and original preference restored; pairing needs peripheral test",
+    "crash_recovery": "three SIGKILL tests: first two restarted Tater; third opened Tater Recovery; A restarted normal UI; config preserved",
+    "reboot": "Settings -> Power -> Restart Handheld returned to Tater and confirmed native boot guard; first cold launch grace increased after a timeout/retry",
+    "pending": [
+      "fresh-card flash/boot",
+      "peripheral pairing",
+      "new Wi-Fi connection",
+      "manual clock changes",
+      "SSH disable/enable",
+      "sleep/wake"
+    ],
+    "cold_start": "First launch permits30seconds; later launches10seconds. Updated cold boot passed without a retry.",
+    "source_sha256": "69be9c270bdc04542d33ee15d649c11d1efaf46a0a0d92c5b5b2d13d58e56d39",
+    "post_reboot_playback": "Public Access same-channel continuity, automatic next-video and Home passed; idle leases released",
+    "package_files_verified": 11770,
+    "explicit_system_recovery": "passed: one native loop and renderer, standalone flag cleared; returned to Tater with zero native menu processes",
+    "final_handheld_state": {
+      "app_pids": [
+        31027
+      ],
+      "native_menu_processes": [],
+      "player_processes": [],
+      "home_capture": "/tmp/tater-v12-final-home.png",
+      "battery": 55,
+      "charging": true
+    }
+  },
+  "public_access_current_card": {
+    "same_channel_buttons": "four up/down presses preserved stream, player and advancing playback; no resolver started",
+    "automatic_next_video": "passed; next video playing within19.03seconds after previous clip ended",
+    "home": "stopped player and returned to Tater"
+  },
+  "previous_public_access_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v11-test.img.gz",
+    "sha256": "6450123096b1cd5f3d61b54946e5cc2716392d8615da75d87140000d78269786",
+    "raw_sha256": "6bb239e090157202c0481a0f1c2e1a0d99568af210d0d46f9af8f3f5db90e9e5",
+    "compressed_bytes": 3659099656,
+    "fresh_card_boot": "pending user test",
+    "public_access_playback_test": "pending charged handheld reconnect",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "tater_ui_v13": {
+    "application_source_sha256": "1a3b85f6dd27be3b774e940229794286f1516af88e78c27dd44aa940b08ab1be",
+    "recovery_shortcut": "Tater Recovery opened via real controller, then restarted normal Tater; no native menu processes",
+    "startup_choice": "Tater/Recovery control persisted through reboot; both modes rendered and confirmed boot guard",
+    "original_startup_preference_restored": true,
+    "battery": "live percentage and charging indicator visible on Home, Recovery and Setup",
+    "setup_display": "storage/runtime/complete previews passed with live idle PID leases and cleanup; factory marker remained0; no SD preparation executed",
+    "native_storage_reset": "unchanged SHA256 in image",
+    "native_ui_removal": "factory installer, music/credits screens, loading message, critical-error message and normal/safe-mode fallback replaced with Tater routes",
+    "linux_fixture_tests": 56,
+    "qt_ctest_targets": 8,
+    "installed_files_verified": 11772,
+    "final_handheld_state": {
+      "boot_id": "a5a60d13-9f54-4c30-a175-5d458630a330",
+      "normal_pid": 2480,
+      "native_menu_processes": [],
+      "boot_confirmed": true,
+      "factory_marker": "0",
+      "config_preserved": true,
+      "original_startup_preference_restored": true,
+      "battery": 90,
+      "charging": true,
+      "qml_errors": 0,
+      "capture": "/tmp/tater-v13-final-home.png"
+    },
+    "fresh_card_setup": "pending hardware flash test",
+    "remaining_checks": [
+      "new-network connection",
+      "Bluetooth pairing",
+      "manual clock changes",
+      "SSH disable/enable",
+      "sleep/wake",
+      "Sunshine pairing/streaming"
+    ]
+  },
+  "previous_tater_settings_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v12-test.img.gz",
+    "sha256": "63dcb7e5ff31536fdbcefdb587bc72e71d9eb2c40e189b36e6a919d09dca95df",
+    "raw_sha256": "8220f760417e42a38cf9658c46a9d7d304d0a4927069d2956bdc77cb6d72b554",
+    "compressed_bytes": 3642592962,
+    "fresh_card_boot": "pending user test",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "previous_branding_v13_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v13-test.img.gz",
+    "sha256": "bb79555a6996eb255c4220745a81410f0543832ec942bfd791581847b2547628",
+    "raw_sha256": "f9299ac4f801d91ff4b166f9cefa3117224c37a85231d68b04de4d77990afbf6",
+    "compressed_bytes": 3658979240,
+    "fresh_card_boot_and_preparation": "pending user test",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "branding_wifi_v14": {
+    "binary_sha256": "b2aad894c1af789afd5048c8a5f5ff1ab6c8f96377bf1f37fb8666662d584325",
+    "source_sha256": "eb5bb17d9d70041fb14d4b05761efce6066cb326a83848029b32886130a6829e",
+    "linux_fixture_tests": 62,
+    "ctest_targets": 8,
+    "branding": "matching boot/reboot artwork with Powered by muOS footer; native Tater asset priority",
+    "first_boot_notice": "only early muwarn launch removed; written notices and native storage reset retained",
+    "v13_fresh_flash": "user reported successful setup and boot",
+    "device_branding_installation": "nine files backed up, written and SHA256 readback verified; native boot FAT logo verified",
+    "wifi_pipe_regression": "original executor reproduced false timeout on device; fixed executor returned foreground success",
+    "real_wifi_reconnect": "User restored Wi-Fi through Tater and confirmed Connected normally; connected profile and SSH verified. A forced low-level reconnect had returned native failure in 8.84 seconds.",
+    "screen_preview": "Both native splash roles select the approved assets and framebuffer captures show matching artwork. Native musplash returns 1 (failed to flush framebuffer), also present in the original pre-update reboot trace; Tater restored automatically.",
+    "fresh_v14_flash": "pending user test",
+    "image_sha256": "5b404b8504d3ff36b37a2040d34ec576cb389c1c3e56947ac06cc3e10ab72f1e",
+    "installed_files_verified": 11774,
+    "wifi_connected_after_ui_test": true,
+    "native_halt_sha256": "44de9bddea50de9062fc64366de9abc0f8aaabe2860f2d23a52252d68f454d0a",
+    "physical_branding_reboot": "User confirmed both new reboot and boot screens appeared, including Powered by muOS footer",
+    "final_reboot": {
+      "normal_boot": "passed",
+      "ui_ready_pid": 2490,
+      "wifi_auto_connected": "10.4.20.208",
+      "factory_reset": "0",
+      "native_menu_processes": 0,
+      "qml_engine_failures": 0,
+      "physical_splashes": "user confirmed both boot and reboot screens appeared",
+      "binary_sha256": "b2aad894c1af789afd5048c8a5f5ff1ab6c8f96377bf1f37fb8666662d584325"
+    }
+  },
+  "previous_first_run_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v14-test.img.gz",
+    "sha256": "5b404b8504d3ff36b37a2040d34ec576cb389c1c3e56947ac06cc3e10ab72f1e",
+    "raw_sha256": "9a7f0765b15b3f16c50f47227350c73614b5025cee1df65385fb9df88a89d5ff",
+    "compressed_bytes": 3660945174,
+    "fresh_card_boot_and_preparation": "pending v14 user test; user reported successful v13 fresh setup",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "wifi_onboarding_v15": {
+    "recorded_on": "2026-12-12",
+    "binary_sha256": "d22428a56bd6f56896b00578a247f8c4a31f959728b46acfc19155b785301ed9",
+    "source_sha256": "749ca49e18942a32485b1d82d3a30da7d53b68d77e73fe86b393e21a475ef7c1",
+    "linux_fixture_tests": 64,
+    "ctest_targets": 8,
+    "first_run_sequence": "automatic storage setup -> reboot -> required Wi-Fi welcome -> Continue -> main app",
+    "startup_smoke": {
+      "fresh_no_wifi": "first-run UI rendered without app-module initialization",
+      "completed_offline_boot": "normal app initialized and exited cleanly while helper reports no connection"
+    },
+    "hardware": {
+      "first_run_pid": 20239,
+      "normal_app_pid": 22801,
+      "back_cannot_skip": true,
+      "continue_saved_marker": true,
+      "boot_reconnect_enabled": true,
+      "setup_idle_guard_released": true,
+      "module_initialization_deferred_until_complete": true,
+      "app_config_unchanged": true,
+      "capture": "/tmp/tater-v15-main-after-setup.png"
+    },
+    "installed_package": {
+      "verified_files": 11775,
+      "seconds": 49.97,
+      "marker_mode": "0o755",
+      "binary_sha256": "d22428a56bd6f56896b00578a247f8c4a31f959728b46acfc19155b785301ed9"
+    },
+    "marker_permissions": "SD exFAT reports mounted mode; marker contains only completion version, no credentials",
+    "fresh_v15_flash": "User confirmed successful fresh boot and Wi-Fi setup; subsequent Game Center scan issue fixed in v16.",
+    "final_password_retry": {
+      "changed_files": [
+        "build-info.json",
+        "usr/share/240mp/views/DeviceSettings.qml",
+        "SHA256SUMS"
+      ],
+      "unchanged_file_manifest": "matches previously verified package",
+      "binary_unchanged": true,
+      "source_sha256": "749ca49e18942a32485b1d82d3a30da7d53b68d77e73fe86b393e21a475ef7c1"
+    },
+    "password_retry_ui_test": "saved password reuse fails, replacement password succeeds; controller UI continues only afterward",
+    "final_device_state": {
+      "normal_app_ready": 22801,
+      "setup_complete": true,
+      "config_preserved": true,
+      "final_source_sha256": "749ca49e18942a32485b1d82d3a30da7d53b68d77e73fe86b393e21a475ef7c1"
+    },
+    "image": {
+      "image": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v15-test.img.gz",
+      "bytes": 3663045608,
+      "compressed_sha256": "5546bb340257d972bb8b7d447a0bae36e6f7e9311803a9101b72605423786e73",
+      "independent_host_hash": "passed",
+      "onboarding_binary_and_qml_helper_payloads": "match final tested source/package",
+      "image_validation": {
+        "source_base_hash": "passed",
+        "gpt_crc_and_layout": "passed",
+        "bootloader_environment_kernel_userdata_preserved": "passed",
+        "application_file_readback": "passed",
+        "ext4_and_fat_checks": "passed",
+        "filesystem_format_preserved": "passed",
+        "gzip_integrity": "passed",
+        "fresh_card_hardware_boot": "pending user test"
+      }
+    }
+  },
+  "previous_game_scan_image": {
+    "path": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v15-test.img.gz",
+    "sha256": "5546bb340257d972bb8b7d447a0bae36e6f7e9311803a9101b72605423786e73",
+    "raw_sha256": "d03cf95c7540d0f72ecff94c5fa6f3bd100de0caab365916d12b7012fa6ce84a",
+    "compressed_bytes": 3663045608,
+    "fresh_card_boot_and_preparation": "pending v15 user test; user reported successful v13 fresh setup",
+    "validation": {
+      "source_base_hash": "passed",
+      "gpt_crc_and_layout": "passed",
+      "bootloader_environment_kernel_userdata_preserved": "passed",
+      "application_file_readback": "passed",
+      "ext4_and_fat_checks": "passed",
+      "filesystem_format_preserved": "passed",
+      "gzip_integrity": "passed",
+      "fresh_card_hardware_boot": "pending user test"
+    }
+  },
+  "game_scan_v16": {
+    "recorded_on": "2026-12-12",
+    "binary_sha256": "33432f1749296ea16ed700937a7d72312ca6f38305014ad64e551d20e02652a8",
+    "source_sha256": "eebf02e6486619a2d5a234abceac8ba742c3153670081262f7f7150ef338ac25",
+    "rom_matching": "all six bundled manifests use filename matching; no Tater ROM MD5/SHA or engine preflight in discovery/staging",
+    "qt_ctest_targets": 8,
+    "scan": {
+      "app_pid": 14355,
+      "catalog_version": 9,
+      "scan_seconds": 19.9,
+      "systems": 13,
+      "games": 7305,
+      "system_counts": {
+        "Intellivision": 4,
+        "MSX": 1,
+        "NES": 1393,
+        "Nintendo 64": 391,
+        "Genesis": 1,
+        "Sega 32X": 1,
+        "Game Boy": 1052,
+        "SNES": 1854,
+        "TurboGrafx-16": 1,
+        "Virtual Boy": 22,
+        "Arcade MAME 2003": 791,
+        "PlayStation": 1788,
+        "Ports": 6
+      },
+      "process_read_characters_delta": 2748078,
+      "ports": [
+        {
+          "title": "2 Ship 2 Harkinian",
+          "status": "READY"
+        },
+        {
+          "title": "Dusklight (Twilight Princess)",
+          "status": "READY"
+        },
+        {
+          "title": "Ship of Harkinian",
+          "status": "READY"
+        },
+        {
+          "title": "Super Mario 64 Coop Deluxe",
+          "status": "READY"
+        },
+        {
+          "title": "SpaghettiKart",
+          "status": "READY"
+        },
+        {
+          "title": "Starship",
+          "status": "READY"
+        }
+      ],
+      "capture": "/tmp/tater-v16-game-systems.png"
+    },
+    "cached_reopen_and_emulator": {
+      "cached_reopen_seconds_including_1_5_second_observation": 1.87,
+      "cache_reused_without_rescan": true,
+      "emulator_pids_seen": [
+        21912
+      ],
+      "emulators_remaining_after_home": [],
+      "tater_still_running": true,
+      "capture": "/tmp/tater-v16-returned-home.png"
+    },
+    "emulator_visual_check": "emulator process started and Home closed it; framebuffer capture black, physical gameplay not confirmed",
+    "installed_package": {
+      "verified_files": 11775,
+      "seconds": 46.59,
+      "binary_sha256": "33432f1749296ea16ed700937a7d72312ca6f38305014ad64e551d20e02652a8",
+      "source_sha256": "68ff6cf11f1cd687717e46d280b1626d41b11c5cac2a852f19c10fce07b1ef17",
+      "game_list_user_confirmation": "Yes, the game list opens"
+    },
+    "final_doc_metadata": {
+      "changed_files": [
+        "build-info.json",
+        "usr/share/240mp/modules/retro/ports/README.md",
+        "SHA256SUMS"
+      ],
+      "unchanged_manifest_entries": "match previous full verification",
+      "binary_sha256": "33432f1749296ea16ed700937a7d72312ca6f38305014ad64e551d20e02652a8",
+      "source_sha256": "eebf02e6486619a2d5a234abceac8ba742c3153670081262f7f7150ef338ac25"
+    },
+    "user_confirmation": "Yes, the game list opens",
+    "fresh_v15_install": "user confirmed successful clean boot and Wi-Fi setup",
+    "fresh_v16_flash": "pending user test",
+    "image": {
+      "image": "out/muos/images-complete/Tater-Tube-1.9.7-rg40xxh-muos2606-complete-v16-test.img.gz",
+      "bytes": 3657337513,
+      "compressed_sha256": "620a7a0f0bbc3984f117de8765fd27ea68f1d05d9922947673f9d7351b5d7d78",
+      "independent_host_hash": "passed",
+      "filename_matching_binary_and_manifest_payloads": "match final tested source/package",
+      "image_validation": {
+        "source_base_hash": "passed",
+        "gpt_crc_and_layout": "passed",
+        "bootloader_environment_kernel_userdata_preserved": "passed",
+        "application_file_readback": "passed",
+        "ext4_and_fat_checks": "passed",
+        "filesystem_format_preserved": "passed",
+        "gzip_integrity": "passed",
+        "fresh_card_hardware_boot": "pending user test"
+      }
+    }
+  }
+}

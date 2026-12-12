@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DEFAULT_MANIFEST_URL="https://raw.githubusercontent.com/TaterTotterson/Tater-Tube/main/update-manifest.json"
+DEFAULT_MANIFEST_URL="https://github.com/TaterTotterson/Tater-Tube/releases/download/pi-stable/update-manifest.json"
 MANIFEST_URL="${1:-${MP240_UPDATE_MANIFEST_URL:-$DEFAULT_MANIFEST_URL}}"
 INSTALL_PREFIX="${MP240_INSTALL_PREFIX:-/opt/240mp}"
 SERVICE_NAME="${MP240_SERVICE_NAME:-240mp.service}"
@@ -312,12 +312,14 @@ binary_archive = manifest.get("binary_archive", "")
 print(manifest.get("version", ""))
 print(binary_archive)
 print(repo)
+print(manifest.get("binary_sha256", ""))
 PY
 )
 
 VERSION="${manifest_values[0]:-}"
 BINARY_ARCHIVE="${manifest_values[1]:-}"
 REPO_URL="${manifest_values[2]:-}"
+BINARY_SHA256="${manifest_values[3]:-}"
 
 if [ -z "$VERSION" ] || [ -z "$BINARY_ARCHIVE" ]; then
     log "Manifest is missing version or binary_archive."
@@ -326,6 +328,13 @@ fi
 
 step 15 "DOWNLOADING $VERSION" "${REPO_URL:-PREBUILT ARCHIVE}"
 curl -fsSL "$BINARY_ARCHIVE" -o "$TMP_DIR/update.tar.gz"
+if [ -n "$BINARY_SHA256" ]; then
+    if [[ ! "$BINARY_SHA256" =~ ^[a-f0-9]{64}$ ]]; then
+        log "Manifest has an invalid binary checksum."
+        exit 1
+    fi
+    printf '%s  %s\n' "$BINARY_SHA256" "$TMP_DIR/update.tar.gz" | sha256sum -c -
+fi
 
 step 22 "UNPACKING UPDATE" "VERIFYING PAYLOAD"
 mkdir -p "$TMP_DIR/install"
