@@ -19,187 +19,151 @@
 
 # Tater Tube
 
-Tater Tube is a retro VCR-style media frontend for Raspberry Pi and Linux handhelds.
+A retro TV and media player for **Raspberry Pi and Linux handhelds**. Watch your
+movies and shows, listen to music, tune into live TV, play retro games, or stream
+your PC—all from a controller-friendly menu.
 
-Version **1.9.9** adds 14 muOS handheld models with built-in Wi-Fi, Tater device
-setup and recovery, ROM download progress and managed storage, and matching OTA
-packages. See [what changed](CHANGELOG.md) and the
-[handheld device list and installation guide](HANDHELDS.md).
+Tater boots straight into the app. Ready-to-flash images include the playback
+and gaming tools, so you can start by connecting your media services.
 
-It ships as ready-to-flash Raspberry Pi images for:
+**[Download the latest release](https://github.com/TaterTotterson/Tater-Tube/releases/latest)**
+· [Raspberry Pi setup](INSTALL.md)
+· [Handheld setup](HANDHELDS.md#install-and-update)
+· [What's new](CHANGELOG.md)
 
-- Raspberry Pi 4 composite NTSC
-- Raspberry Pi 4 composite PAL
-- Raspberry Pi 5 HDMI auto-resolution
+Looking for Steam Deck or a Linux desktop? Visit the separate
+[Steam edition](https://github.com/TaterTotterson/Tater-Tube-Steam).
 
-The image boots straight into Tater Tube with the boot screen, Argon IR defaults, Bluetooth gamepad pairing, SSH for debugging, RetroArch support, yt-dlp support, and the module runtime already installed.
+## Choose your device
 
-## Modules
+| Your setup | Image to choose |
+|---|---|
+| Raspberry Pi 4 connected to an NTSC CRT | `crt-ntsc` |
+| Raspberry Pi 4 connected to a PAL CRT | `crt-pal` |
+| Raspberry Pi 5 connected to an HDMI screen | `pi5-hdmi-auto` |
+| Anbernic or TrimUI handheld listed below | The image for your exact model |
 
-### The Tube
+The handheld edition includes **14 models with built-in Wi-Fi**:
 
-The Tube connects Tater Tube to [Tater Tube Server](https://github.com/TaterTotterson/tater-tube-server). This is the server-backed module for Newznab streaming, local server libraries, server-side transcoding, and custom Local TV Mode channels.
+- **Anbernic:** RG Vita Pro, RG34XX H, RG34XX SP, RG35XX H, RG35XX PLUS,
+  RG35XX PRO, RG35XX SP, RG40XX H, RG40XX V, RGCUBEXX, and RG SP.
+- **TrimUI:** Brick, Brick Pro, and Smart Pro.
 
-- Pair with a short PIN from the Tater Tube Server web UI
-- Browse Stream and Local sections separately
-- Stream includes Newznab movie, TV, music, search, and trending views
-- Local includes movie, TV, and folder libraries configured on the server
-- Local TV Mode supports custom channels, automatic channels, commercials, and live timeline channel switching
-- Player-side quality options can request Auto, CRT 480p, HDMI 1080p, or HDMI 4K transcoding
-- Server keeps Newznab credentials, local media paths, hardware transcoding settings, and library scanning off the Pi
+Handheld images are based on [muOS](https://muos.dev), with Tater's own startup,
+setup, settings, and recovery screens. Models that need an external Wi-Fi
+adapter are excluded. The [handheld guide](HANDHELDS.md) lists the image name
+for each model.
 
-Run Tater Tube Server on a NAS, desktop, or home server, usually through Docker. Map `/config` for server settings, map any local media folders you want to expose, and pass hardware devices such as `/dev/dri` when using hardware transcoding. Full server setup lives in the [server repo](https://github.com/TaterTotterson/tater-tube-server).
+## Get started
 
-### Video on Demand
+1. **Download your image** from the [release page](https://github.com/TaterTotterson/Tater-Tube/releases/latest).
+   Use the download table to find your device or Pi display type.
+   If it comes in numbered parts, [join them first](#if-the-image-is-split-into-parts).
+2. **Flash the image** to an SD card with Raspberry Pi Imager or balenaEtcher.
+   Back up anything you need from the card first.
+3. **Insert the card and power on.** On dual-slot handhelds, use the system
+   slot, usually labelled **TF1/INT**.
+4. **Connect to your home network.** A new handheld install shows Tater's setup
+   screen, prepares the card, and restarts once. Its first app launch then walks
+   you through Wi-Fi. For Pi networking and display setup, follow the
+   [Pi setup guide](INSTALL.md#flash-the-ready-to-flash-image).
+5. **Connect your media** in Settings, then open the section you want to use.
 
-- Emby, Jellyfin, and Plex library browsing
-- Plex PIN sign in through `https://plex.tv/link`
-- Movies, TV, Other Videos, resume playback, autoplay next episode, audio tracks, and subtitles
-- TV Mode creates movie, TV, genre, cartoon, classic, and decade-style channels when metadata is available
-- Custom TV Mode channels can be created in Web Setup from selected movies and series
-- Local commercial categories can be used between videos and as optional mid-roll breaks
+### If the image is split into parts
 
-### Tape Deck
+Some images are too large for a single GitHub download. Download the image's
+`.parts.json` file, **every matching numbered part**, and `join-images.py` into
+one folder. From that folder, run:
 
-- Streams music from Emby/Jellyfin, Plex, or Tater Tube Server
-- Shows each album as a tape
-- Cassette-style playback screen with audio-reactive VU bars
-- Next track uses a short tape-style fast-forward effect
-
-### Over The Air
-
-- Direct HDHomeRun playback
-- No guide required
-- Opens like an old TV tuner
-- Up/down changes channels during playback
-
-### Public Access
-
-- Plays saved YouTube playlists through mpv and yt-dlp
-- Accepts a full playlist URL or just the playlist code
-- Supports multiple playlists, playlist refresh, autoplay next, and shuffle
-- TV Mode turns playlists into shuffled channels with optional local commercials
-
-### Game Center
-
-- Browses RetroNAS ROM folders organized by manufacturer and system
-- Launches directly into RetroArch
-- Supports common Pi-friendly systems through Nintendo 64 and PlayStation when matching cores are available
-- Uses one global RetroPad controller map across cores
-- Matches native-port ROMs by filename without MD5/SHA scans
-- Shows ROM download progress; Home cancels preparation
-- Bounds downloaded ROM storage and removes the least recently played copies
-- Supports device-specific in-app OTA updates across the 14 included muOS Wi-Fi handheld profiles
-
-
-Downloaded ROMs use a shared least-recently-played cache. The default budget is
-50% of the filesystem containing Tater's data, capped at 128 GiB. Game Center →
-ROM Download Cache Limit also offers fixed limits up to 256 GiB. Every download
-leaves 5% of the filesystem free (at least 512 MiB, at most 2 GiB), even when the
-selected cache limit is larger. If a game cannot fit, Tater explains the problem
-before launching; existing saves are preserved.
-
-The preparation screen shows the game title, transferred bytes, percentage and
-speed; Home cancels. Network games are prepared locally before the emulator
-starts, including CUE/BIN and M3U companions. Missing cache files are downloaded
-again on the next selection. Only registered ROM copies are evicted, in order
-of recent use; source libraries, saves, states, settings and generated port
-assets are retained. Local ROM libraries are played in place. Port ROM copies
-share the same budget. No ROM checksums are calculated for these downloads.
-
-### PC Link
-
-- Pairs with Sunshine hosts through Moonlight
-- Lists and launches Sunshine apps
-- Includes CRT, HD, 1440p, and 4K stream presets
-- Controller streaming depends on host-side virtual gamepad support
-
-### Local Files
-
-- Browses folders on the Pi
-- Plays common video formats
-- Supports `m3u` and `m3u8` playlists
-- Loop and shuffle options
-
-## Web Setup
-
-Open this from a phone or computer on the same network:
-
-```text
-http://tatertube.local:24024/setup
+```sh
+python3 join-images.py "your-image.parts.json"
 ```
 
-Use Web Setup for module logins, API keys, HDHomeRun setup, Tater Tube Server pairing, RetroNAS paths, Sunshine pairing, Bluetooth/gamepad settings, local commercial uploads, and custom TV Mode channels.
+Replace `your-image.parts.json` with the name you downloaded. The tool checks
+and joins the files into one `.img.gz` or `.img.xz` image for flashing.
+**Flash the joined image, not an individual part.**
 
-Commercials are local files uploaded into categories. Video on Demand, Public Access TV Mode, and The Tube Local TV Mode can all use the selected commercial categories without relying on YouTube playlists.
+## Connect your media
 
-If `MP240_API_TOKEN` is set, Web Setup and API calls require `Authorization: Bearer <token>` or `X-240MP-Token: <token>`.
+Use the services you already have; you only need to set up the sections you
+want to use.
 
-## Local API
+| Section | What it's for |
+|---|---|
+| **The Tube** | Your Tater Tube Server library, streaming, and custom TV channels |
+| **Video on Demand** | Movies and shows from Emby, Jellyfin, or Plex |
+| **Tape Deck** | Music from your connected media server, with a cassette-style player |
+| **Public Access** | Saved YouTube playlists and shuffled TV-style channels |
+| **Over The Air** | Live TV from an HDHomeRun tuner on your network |
+| **Game Center** | Retro games from RetroNAS or a local ROM folder, plus native game ports |
+| **PC Link** | Games and apps streamed from a PC running Sunshine |
+| **Local Files** | Videos and playlists stored on your device or attached storage |
 
-Tater Tube includes a small HTTP API for companion apps and voice-assistant bridges. It runs on port `24024` in the Pi image.
+[Tater Tube Server](https://github.com/TaterTotterson/tater-tube-server) runs
+separately on your computer or NAS. Its repository has the server setup guide.
+For other services, add the server address or account in Tater's settings.
 
-```bash
-curl http://tatertube.local:24024/api/v1/status
-```
+On Pi, you can also use Web Setup from a phone or computer on the same network:
+open `http://YOUR-PI-IP:24024/setup`, replacing `YOUR-PI-IP` with your Pi's address.
+Handheld setup and device settings are available directly on the handheld.
 
-Useful endpoints:
+## Everyday controls
 
-```text
-GET  /api/v1/status
-POST /api/v1/player/play-pause
-POST /api/v1/player/pause
-POST /api/v1/player/resume
-POST /api/v1/player/stop
-POST /api/v1/player/seek          {"position_ms": 60000} or {"offset_ms": 30000}
-POST /api/v1/player/skip-forward  {"offset_ms": 30000}
-POST /api/v1/player/skip-back     {"offset_ms": -10000}
-POST /api/v1/player/volume-up
-POST /api/v1/player/volume-down
-POST /api/v1/player/mute
-POST /api/v1/player/key           {"key": "LEFT", "repeat": 1}
-POST /api/v1/library/search       {"query": "batman", "types": ["movie", "show", "game"], "limit": 10}
-POST /api/v1/library/launch       {"id": "vod:movie:ITEM_ID"}
-```
+- **D-pad:** move through menus.
+- **Confirm (usually A):** open the selected item.
+- **B / Back:** go back; from the main menu, open Settings.
+- **Home:** exit a game or cancel a ROM download.
 
-Search results return launch IDs such as `vod:movie:...`, `vod:show:...`, and `game:nes:...`.
+On handhelds, go to **Settings → System → Device Settings** for Wi-Fi,
+Bluetooth, brightness, sound, power, time, storage, and SSH access. Battery level
+and charging status appear at the top right of the main menu.
 
-## Install
+Pi images also support Bluetooth controllers and Argon IR remotes. Controller
+mapping and Pi hardware options are covered in the [Pi guide](INSTALL.md).
 
-- [muOS handheld images](HANDHELDS.md) — model selection and builds for the
-  14 included devices with built-in Wi-Fi, with Tater startup/setup, media and
-  game runtimes, device settings and per-model OTA packages. The original
-  [RG40XX H development history](RG40XXH.md) remains available.
-- [Flash the ready-to-flash Raspberry Pi image](INSTALL.md#flash-the-ready-to-flash-image)
-- [Update an existing Tater Tube image](INSTALL.md#update-an-existing-tater-tube-image)
-- [Build a custom image](INSTALL.md#build-a-custom-image)
-- [Development builds](BUILDING.md)
+## Games and storage
 
-Download the latest `.img.xz` for your display from the GitHub release page, flash it with Raspberry Pi Imager or Balena Etcher, and boot the Pi.
+Game Center uses **your own game files**. Connect a RetroNAS library or choose
+a local ROM folder in Game Center settings. Some systems also need BIOS files,
+and native ports may require a particular game version; see the
+[game-port guide](modules/retro/ports/README.md).
 
-Release builds reuse a checksum-pinned ARM64 runtime bundle for Moonlight and
-the native Game Center ports. This keeps the project open source while avoiding
-four identical multi-hour engine rebuilds for every application tag; bundle
-sources and rebuild commands are documented in [BUILDING.md](BUILDING.md).
+Games from your network library are downloaded when needed. A preparation
+screen shows progress and download speed, and **Home** cancels the download.
 
-## Hardware Notes
+Downloaded games have a storage limit: by default, up to half the data drive,
+with a maximum of 128 GB. Change **ROM Download Cache Limit** in Game Center
+settings if you want a different limit. When more room is needed, Tater removes
+the downloaded games you have not played for the longest time. Your saves,
+settings, and original library stay in place. Removed downloads can be fetched
+again the next time you play.
 
-- Pi 4 composite images default to analog video and analog audio
-- Pi 5 HDMI image uses the display's preferred EDID mode
-- Argon IR receiver default is GPIO23, physical pin 16
-- Argon ONE fan control supports Auto, Off, and fixed-speed settings
-- SSH is enabled for debugging on the ready-to-flash images
+## Keep Tater up to date
 
-## License
+Open **Settings → System → Check For Updates**. Normal updates keep your
+settings, saves, Wi-Fi profiles, and downloaded games. You do not need to flash
+the SD card again for these app updates.
 
-This project is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for the full text.
+Updates are matched to your device. If a release needs a fresh image, follow its
+release notes and back up your data before reflashing.
 
-You are free to use, study, and modify this code. If you distribute a modified version, you must also distribute it under GPL-3.0 and make the source available.
+## Help and more information
 
-## Credits
+- [Raspberry Pi installation and setup](INSTALL.md)
+- [Handheld models, installation, and recovery](HANDHELDS.md)
+- [Release notes](CHANGELOG.md)
+- [Report a problem](https://github.com/TaterTotterson/Tater-Tube/issues)—include
+  your device, Tater version, and what happened.
+- [Build from source and developer notes](BUILDING.md)
+- [Local control API](INSTALL.md#local-control-api)
 
-Tater Tube started as a fork of [anthonycaccese/240-MP](https://github.com/anthonycaccese/240-MP). This fork is focused on appliance-style Pi images, The Tube, Emby/Jellyfin and Plex playback, HDHomeRun OTA, Public Access playlists, Tape Deck, RetroNAS games, PC Link, and Argon IR defaults.
+## Credits and license
 
-## Trademarks
+Tater Tube started as a fork of
+[anthonycaccese/240-MP](https://github.com/anthonycaccese/240-MP). The handheld
+edition builds on [muOS](https://muos.dev) and its device support.
 
-The Tater name and logo are governed by the [Tater Trademark Policy](TRADEMARKS.md).
+Tater Tube is licensed under the **GNU General Public License v3.0**. See
+[LICENSE](LICENSE) for the terms, including source-sharing requirements when
+redistributing modified versions. The Tater name and logo are covered by the
+[Tater Trademark Policy](TRADEMARKS.md).
