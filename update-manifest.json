@@ -1,14 +1,21 @@
 {
-  "version": "v1.9.7",
-  "app_version": "1.9.7",
-  "channel": "main",
+  "version": "v1.9.9",
+  "app_version": "1.9.9",
+  "channel": "stable",
   "repo": "https://github.com/TaterTotterson/Tater-Tube",
-  "manifest_url": "https://raw.githubusercontent.com/TaterTotterson/Tater-Tube/main/update-manifest.json",
-  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube/releases/download/v1.9.7/Tater-Tube-v1.9.7-linux-arm64.tar.gz",
-  "source_archive": "https://github.com/TaterTotterson/Tater-Tube/archive/refs/tags/v1.9.7.tar.gz",
+  "manifest_url": "https://github.com/TaterTotterson/Tater-Tube/releases/download/pi-stable/update-manifest.json",
+  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube/releases/download/v1.9.9/Tater-Tube-v1.9.9-linux-arm64.tar.gz",
+  "source_archive": "https://github.com/TaterTotterson/Tater-Tube/archive/refs/tags/v1.9.9.tar.gz",
   "notes": [
-    "Extends flat SMB and NAS library support to all six bundled Game Center ports while retaining the grouped RetroNAS layout.",
-    "Recognizes common N64, Nintendo 64, Nintendo64, GameCube, Game Cube, and Nintendo GameCube folder names for local and remote libraries.",
-    "Refreshes the game-library cache once after updating so ports are rediscovered automatically."
-  ]
+    "Adds Tater images for 14 muOS handheld models with built-in Wi-Fi alongside the Pi 4 NTSC/PAL and Pi 5 HDMI images.",
+    "Adds Tater boot and reboot artwork, automatic SD preparation, required first-run Wi-Fi, device settings, battery status and Tater recovery on handhelds.",
+    "Bundles handheld YouTube, native video playback, Moonlight, RetroNAS and six game-port engines using each model's native display and controller configuration.",
+    "Improves playback handoffs, Public Access retuning, Tube TV memory use, Tape Deck metering, HDHomeRun discovery and playback idle handling.",
+    "Matches bundled game-port ROMs by filename without MD5/SHA scans and shows download progress, speed and Home-to-cancel controls.",
+    "Manages downloaded ROMs in a least-recently-played cache, using up to half the data filesystem by default, capped at 128 GiB, while preserving saves and settings.",
+    "Publishes checksum-verified Pi and model-specific handheld OTA packages after all release builds succeed, with automatic handheld update recovery and a verified join tool for split SD images.",
+    "Fixes draft-release discovery during asset uploads so complete image builds can be published."
+  ],
+  "binary_sha256": "2d44ea219b224792fff2786996ec9421a0dab079c8aa4704ed0113c979d398c3",
+  "binary_bytes": 189824350
 }
