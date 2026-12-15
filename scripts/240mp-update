@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DEFAULT_MANIFEST_URL="https://github.com/TaterTotterson/Tater-Tube/releases/download/pi-stable/update-manifest.json"
+DEFAULT_MANIFEST_URL="https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/pi-stable/update-manifest.json"
 MANIFEST_URL="${1:-${MP240_UPDATE_MANIFEST_URL:-$DEFAULT_MANIFEST_URL}}"
 INSTALL_PREFIX="${MP240_INSTALL_PREFIX:-/opt/240mp}"
 SERVICE_NAME="${MP240_SERVICE_NAME:-240mp.service}"

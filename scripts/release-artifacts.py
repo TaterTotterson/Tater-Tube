@@ -224,7 +224,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('plan', 'pi-image', 'handheld', 'collect'))
     parser.add_argument('--tag', default=os.environ.get('GITHUB_REF_NAME', ''))
-    parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY', 'TaterTotterson/Tater-Tube'))
+    parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY', 'TaterTotterson/Tater-Tube-Retro'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--input', type=Path)
     parser.add_argument('--target')

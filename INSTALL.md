@@ -19,7 +19,7 @@ The release images are built for:
 
 ## Flash the ready-to-flash image
 
-1. Open the [latest release](https://github.com/TaterTotterson/Tater-Tube/releases/latest).
+1. Open the [latest release](https://github.com/TaterTotterson/Tater-Tube-Retro/releases/latest).
 2. Download `image_...crt-ntsc...img.xz` for an NTSC CRT, `image_...crt-pal...img.xz` for a PAL CRT, or `image_...pi5-hdmi-auto...img.xz` for a Raspberry Pi 5 HDMI setup.
 3. Flash it to an SD card with Raspberry Pi Imager, Balena Etcher, or `dd`.
 4. Put the SD card in the matching Raspberry Pi.
@@ -192,7 +192,7 @@ Use Settings, System, then Check For Updates for normal appliance updates. The b
 From SSH:
 
 ```bash
-bash <(curl -fsSL https://github.com/TaterTotterson/Tater-Tube/releases/latest/download/install.sh)
+bash <(curl -fsSL https://github.com/TaterTotterson/Tater-Tube-Retro/releases/latest/download/install.sh)
 ```
 
 Then reboot:

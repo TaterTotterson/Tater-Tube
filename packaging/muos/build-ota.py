@@ -81,7 +81,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--application', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--repository', default='TaterTotterson/Tater-Tube')
+    parser.add_argument('--repository', default='TaterTotterson/Tater-Tube-Retro')
     parser.add_argument('--release-tag')
     parser.add_argument('--source-archive', type=Path)
     args = parser.parse_args()

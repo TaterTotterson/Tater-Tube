@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Renames the repository to **Tater Tube Retro** and updates OTA, installer and
+  release links. Existing update targets and package filenames stay compatible.
+
 ## 1.9.11 — December 14, 2026
 
 - Adds theme lighting on TrimUI Brick, Brick Pro and Smart Pro, plus Anbernic

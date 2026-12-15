@@ -2,7 +2,7 @@
 PKG_NAME="tater-tube"
 PKG_VERSION="@SNAPSHOT@"
 PKG_LICENSE="GPL-3.0-only"
-PKG_SITE="https://github.com/TaterTotterson/Tater-Tube"
+PKG_SITE="https://github.com/TaterTotterson/Tater-Tube-Retro"
 PKG_URL=""
 PKG_ARCH="aarch64"
 PKG_DEPENDS_TARGET="toolchain qt6 SDL2 libdrm mpv emulationstation"

@@ -16,7 +16,7 @@ import zipfile
 import profiles
 
 
-def build(source, work, output, release=False, player=None, features=None, device='rg40xxh', repository='TaterTotterson/Tater-Tube'):
+def build(source, work, output, release=False, player=None, features=None, device='rg40xxh', repository='TaterTotterson/Tater-Tube-Retro'):
     profile = profiles.runtime_profile(source, device, repository)
     spec = importlib.util.spec_from_file_location(
         'app_packaging', source / 'packaging/rg40xxh/assemble-release-image.py')
@@ -220,7 +220,7 @@ if __name__ == '__main__':
     parser.add_argument('--player', type=Path)
     parser.add_argument('--features', type=Path)
     parser.add_argument('--device', default='rg40xxh')
-    parser.add_argument('--repository', default='TaterTotterson/Tater-Tube')
+    parser.add_argument('--repository', default='TaterTotterson/Tater-Tube-Retro')
     args = parser.parse_args()
     args.work.parent.mkdir(parents=True, exist_ok=True)
     with (args.work.parent / '.muos-app-build.lock').open('a') as lock:

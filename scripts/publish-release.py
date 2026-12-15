@@ -142,7 +142,7 @@ if __name__ == '__main__':
     parser.add_argument('--assets', type=Path, required=True)
     parser.add_argument('--notes', type=Path, required=True)
     parser.add_argument('--tag', default=os.environ.get('GITHUB_REF_NAME', ''))
-    parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY', 'TaterTotterson/Tater-Tube'))
+    parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY', 'TaterTotterson/Tater-Tube-Retro'))
     parser.add_argument('--commit', default=os.environ.get('GITHUB_SHA', ''))
     args = parser.parse_args()
     publish(release.plan(args.tag, args.repository), args.assets, args.notes, args.commit)

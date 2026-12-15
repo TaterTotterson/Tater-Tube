@@ -31,7 +31,7 @@ PROFILE_PATH = Path(__file__).with_name('device-profile.json')
 PROFILE = json.loads(PROFILE_PATH.read_text()) if PROFILE_PATH.exists() else {
     'id': 'rg40xxh', 'board': 'rg40xx-h', 'target': 'rg40xxh-muos2606-aarch64',
     'firmware': '2606.0_ANDROMEDA', 'firmware_build': 'db2a3bd0',
-    'manifest_url': 'https://github.com/TaterTotterson/Tater-Tube/releases/download/rg40xxh-stable/rg40xxh-update-manifest.json'}
+    'manifest_url': 'https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/rg40xxh-stable/rg40xxh-update-manifest.json'}
 TARGET, FIRMWARE, BUILD, FEED = (PROFILE[key] for key in ('target', 'firmware', 'firmware_build', 'manifest_url'))
 MiB = 1024 * 1024
 

@@ -13,7 +13,7 @@ done
 device=$(python3 "$root/packaging/muos/profiles.py" --device "$device" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
 base_output=$root/out/muos
 [[ "$device" = rg40xxh ]] || base_output=$root/out/muos/devices/$device
-repository=${MUOS_OTA_REPOSITORY:-${GITHUB_REPOSITORY:-TaterTotterson/Tater-Tube}}
+repository=${MUOS_OTA_REPOSITORY:-${GITHUB_REPOSITORY:-TaterTotterson/Tater-Tube-Retro}}
 builder=${MUOS_SDK_IMAGE:-tater-tube-rg40xxh-release-builder:debian13}
 output=${MUOS_OTA_OUTPUT_DIR:-$base_output/ota}
 app_output=${MUOS_APP_OUTPUT_DIR:-$base_output/app-ota}

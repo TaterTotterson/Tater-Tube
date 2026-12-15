@@ -239,7 +239,7 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path)
     parser.add_argument('--group')
     parser.add_argument('--tag', default=os.environ.get('GITHUB_REF_NAME', ''))
-    parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY', 'TaterTotterson/Tater-Tube'))
+    parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY', 'TaterTotterson/Tater-Tube-Retro'))
     args = parser.parse_args()
     config = release.plan(args.tag, args.repository)
     if args.action == 'draft': draft(config)

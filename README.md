@@ -17,7 +17,7 @@
   </a>
 </p>
 
-# Tater Tube
+# Tater Tube Retro
 
 A retro TV and media player for **Raspberry Pi and Linux handhelds**. Watch your
 movies and shows, listen to music, tune into live TV, play retro games, or stream
@@ -26,7 +26,7 @@ your PC—all from a controller-friendly menu.
 Tater boots straight into the app. Ready-to-flash images include the playback
 and gaming tools, so you can start by connecting your media services.
 
-**[Download the latest release](https://github.com/TaterTotterson/Tater-Tube/releases/latest)**
+**[Download the latest release](https://github.com/TaterTotterson/Tater-Tube-Retro/releases/latest)**
 · [Raspberry Pi setup](INSTALL.md)
 · [Handheld setup](HANDHELDS.md#install-and-update)
 · [What's new](CHANGELOG.md)
@@ -56,7 +56,7 @@ for each model.
 
 ## Get started
 
-1. **Download your image** from the [release page](https://github.com/TaterTotterson/Tater-Tube/releases/latest).
+1. **Download your image** from the [release page](https://github.com/TaterTotterson/Tater-Tube-Retro/releases/latest).
    Use the download table to find your device or Pi display type.
    If it comes in numbered parts, [join them first](#if-the-image-is-split-into-parts).
 2. **Flash the image** to an SD card with Raspberry Pi Imager or balenaEtcher.
@@ -152,7 +152,7 @@ release notes and back up your data before reflashing.
 - [Raspberry Pi installation and setup](INSTALL.md)
 - [Handheld models, installation, and recovery](HANDHELDS.md)
 - [Release notes](CHANGELOG.md)
-- [Report a problem](https://github.com/TaterTotterson/Tater-Tube/issues)—include
+- [Report a problem](https://github.com/TaterTotterson/Tater-Tube-Retro/issues)—include
   your device, Tater version, and what happened.
 - [Build from source and developer notes](BUILDING.md)
 - [Local control API](INSTALL.md#local-control-api)

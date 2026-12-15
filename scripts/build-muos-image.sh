@@ -106,7 +106,7 @@ docker run "${COMMON[@]}" \
     --mount "type=bind,source=$OUTPUT/app-complete,target=/output" \
     --entrypoint python3 tater-tube-rg40xxh-release-builder:debian13 \
     /src/packaging/muos/build-app.py --source /src --work /work/muos-release-"$DEVICE" \
-    --output /output --release --player /player --features /features --device "$DEVICE" --repository "${GITHUB_REPOSITORY:-TaterTotterson/Tater-Tube}"
+    --output /output --release --player /player --features /features --device "$DEVICE" --repository "${GITHUB_REPOSITORY:-TaterTotterson/Tater-Tube-Retro}"
 RELEASE_ARGS=()
 if [[ -n ${MUOS_RELEASE_TAG:-} ]]; then
     RELEASE_ARGS=(--release-tag "$MUOS_RELEASE_TAG")
@@ -114,7 +114,7 @@ fi
 python3 "$REPO_ROOT/packaging/muos/build-ota.py" \
     --application "$OUTPUT/app-complete/Tater-Tube-$DEVICE-muos.muxapp" \
     --source-archive "$OUTPUT/app-complete/tater-tube-source.tar.gz" \
-    --output "$OUTPUT/ota" --repository "${GITHUB_REPOSITORY:-TaterTotterson/Tater-Tube}" \
+    --output "$OUTPUT/ota" --repository "${GITHUB_REPOSITORY:-TaterTotterson/Tater-Tube-Retro}" \
     "${RELEASE_ARGS[@]}"
 docker run "${COMMON[@]}" --privileged --network none --mount "type=bind,source=$CACHE,target=/cache" \
     --mount "type=bind,source=$OUTPUT/app-complete,target=/app,readonly" \

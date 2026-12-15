@@ -27,7 +27,7 @@ def device(source, name='rg40xxh'):
     return {**profile, 'source_revision': data['source_revision'], 'source_url': data['source_url']}
 
 
-def runtime_profile(source, name='rg40xxh', repository='TaterTotterson/Tater-Tube'):
+def runtime_profile(source, name='rg40xxh', repository='TaterTotterson/Tater-Tube-Retro'):
     value = device(source, name)
     return {key: value[key] for key in ('id', 'name', 'board', 'architecture', 'firmware',
             'firmware_build', 'display', 'builtin_wifi', 'bluetooth', 'sticks', 'clamshell',
@@ -38,7 +38,7 @@ def runtime_profile(source, name='rg40xxh', repository='TaterTotterson/Tater-Tub
                 'manifest_url': f'https://github.com/{repository}/releases/download/{value["id"]}-stable/{value["id"]}-update-manifest.json'}
 
 
-def release_info(source, name='rg40xxh', repository='TaterTotterson/Tater-Tube'):
+def release_info(source, name='rg40xxh', repository='TaterTotterson/Tater-Tube-Retro'):
     value = runtime_profile(source, name, repository)
     common = json.loads((Path(source) / 'packaging/muos/ota-release.json').read_text())
     return {**common, **{key: value[key] for key in ('target', 'firmware', 'firmware_build', 'manifest_url')},

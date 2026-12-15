@@ -28,7 +28,7 @@
 
 namespace {
 constexpr const char *kDefaultUpdateManifestUrl =
-    "https://github.com/TaterTotterson/Tater-Tube/releases/download/pi-stable/update-manifest.json";
+    "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/pi-stable/update-manifest.json";
 constexpr const char *kPiUpdateHelper = "/usr/local/sbin/240mp-update";
 constexpr const char *kSshControlHelper = "/usr/local/sbin/240mp-ssh-control";
 constexpr const char *kBluetoothControlHelper = "/usr/local/sbin/240mp-bluetooth-control";
@@ -1509,7 +1509,7 @@ QVariantMap AppCore::getUpdateInfo() const {
     QVariantMap info{
         {"currentVersion", appVersion()},
         {"manifestUrl", updateManifestUrl()},
-        {"repo", "https://github.com/TaterTotterson/Tater-Tube"},
+        {"repo", "https://github.com/TaterTotterson/Tater-Tube-Retro"},
         {"canInstall", canInstallUpdates()}
     };
     if (handheldBuild()) {

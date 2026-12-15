@@ -6,7 +6,7 @@
 
 namespace HandheldUpdate {
 inline constexpr const char *Target = "rg40xxh-muos2606-aarch64";
-inline constexpr const char *Feed = "https://github.com/TaterTotterson/Tater-Tube/releases/download/rg40xxh-stable/rg40xxh-update-manifest.json";
+inline constexpr const char *Feed = "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/rg40xxh-stable/rg40xxh-update-manifest.json";
 
 inline bool validManifest(const QJsonObject &manifest, QString *error, const QJsonObject &identity = {})
 {

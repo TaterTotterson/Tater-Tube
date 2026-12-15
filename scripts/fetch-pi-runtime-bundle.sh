@@ -17,7 +17,7 @@ source "${LOCK_FILE}"
 : "${PI_RUNTIME_BUNDLE_FILE:?Missing PI_RUNTIME_BUNDLE_FILE in lock}"
 : "${PI_RUNTIME_BUNDLE_SHA256:?Missing PI_RUNTIME_BUNDLE_SHA256 in lock}"
 
-repository="${PI_RUNTIME_BUNDLE_REPOSITORY:-TaterTotterson/Tater-Tube}"
+repository="${PI_RUNTIME_BUNDLE_REPOSITORY:-TaterTotterson/Tater-Tube-Retro}"
 url="https://github.com/${repository}/releases/download/${PI_RUNTIME_BUNDLE_TAG}/${PI_RUNTIME_BUNDLE_FILE}"
 download_dir="$(mktemp -d)"
 archive="${download_dir}/${PI_RUNTIME_BUNDLE_FILE}"

@@ -265,7 +265,7 @@ receive that bootstrap over SSH without reflashing.
 
 Each device has its own update manifest, published alongside the Pi assets.
 RG40XX H retains its original channel:
-`https://github.com/TaterTotterson/Tater-Tube/releases/download/rg40xxh-stable/rg40xxh-update-manifest.json`.
+`https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/rg40xxh-stable/rg40xxh-update-manifest.json`.
 Until a handheld release is published there, Check For Updates reports that no
 handheld update has been published. Building files locally does not publish them.
 
