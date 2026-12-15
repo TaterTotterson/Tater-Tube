@@ -150,6 +150,7 @@ private:
     QProcess *m_process = nullptr;
     QProcess *m_preparationPowerGuard = nullptr;
     QProcess *m_coreInstallProcess = nullptr;
+    QProcess *m_mountProcess = nullptr;
     QFutureWatcher<QVariantMap> *m_gameCacheWatcher = nullptr;
     QFutureWatcher<QVariantMap> *m_portPreparationWatcher = nullptr;
     std::shared_ptr<std::atomic_bool> m_portPreparationCancelled;

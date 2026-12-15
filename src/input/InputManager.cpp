@@ -1690,6 +1690,7 @@ void InputManager::pressAction(Action a, const QString &device) {
         return;
     if (a == Action::None)
         return;
+    emit userActivity();
     setLastInputDevice(device);
     if (a == Action::Home) {
         m_repeatDelayTimer.stop();
@@ -1881,6 +1882,8 @@ bool InputManager::eventFilter(QObject *obj, QEvent *event) {
     if (type != QEvent::KeyPress && type != QEvent::KeyRelease)
         return false;
     const auto *ke = static_cast<QKeyEvent *>(event);
+    if (type == QEvent::KeyPress)
+        emit userActivity();
 
     const bool synthetic = (ke->nativeScanCode() == kSyntheticScanCode);
     if (!synthetic && ke->key() == Qt::Key_Home) {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reconnects handheld RetroNAS sessions after sleep before downloading a ROM,
+  and avoids stale folder checks that incorrectly reject games after wake.
+- Keeps Game Center responsive while connecting to RetroNAS, restores normal
+  CPU speed on menu input after idle/wake, and reduces the playback guard's CPU use.
 - Adds theme lighting on TrimUI Brick, Brick Pro and Smart Pro, plus Anbernic
   RG40XX H, RG40XX V, RGCUBEXX and RG Vita Pro. Ambient LEDs follow the current
   theme's highlight color, including live Off Air highlight changes.

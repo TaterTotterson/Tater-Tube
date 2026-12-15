@@ -403,6 +403,10 @@ RetroBackend::RetroBackend(const QString &appRoot, const QString &dataRoot, QObj
 RetroBackend::~RetroBackend()
 {
     stop_game();
+    if (m_mountProcess) {
+        m_mountProcess->kill();
+        m_mountProcess->waitForFinished(1000);
+    }
     if (m_portPreparationWatcher) {
         m_portPreparationWatcher->waitForFinished();
         delete m_portPreparationWatcher;
@@ -1343,30 +1347,35 @@ void RetroBackend::mount_retronas(const QString &host,
         program = sudoPath;
     }
 
-    QProcess process;
-    process.setProcessChannelMode(QProcess::MergedChannels);
-    process.start(program, args);
-    if (!process.waitForStarted(2000)) {
-        emit mountFinished(false, QStringLiteral("COULD NOT START RETRO MOUNT HELPER"));
-        return;
-    }
-
-    if (!process.waitForFinished(60000)) {
-        process.kill();
-        process.waitForFinished(1000);
-        emit mountFinished(false, QStringLiteral("RETRO MOUNT TIMED OUT"));
-        return;
-    }
-
-    const QString output = QString::fromUtf8(process.readAll()).trimmed();
-    const bool ok = process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
-    // A successful automatic reconnect to the same share does not change the
-    // library. Preserve the game cache; settings changes and the explicit
-    // Refresh Library action already invalidate it when required.
-    emit authStateChanged();
-    emit mountFinished(ok, ok
-        ? QStringLiteral("RETRONAS READY")
-        : (output.isEmpty() ? QStringLiteral("RETRO MOUNT FAILED") : output.toUpper()));
+    if (m_mountProcess) return;
+    auto *process = new QProcess(this);
+    m_mountProcess = process;
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    const auto finished = [this, process](bool ok, const QString &message) {
+        if (m_mountProcess != process) return;
+        m_mountProcess = nullptr;
+        process->deleteLater();
+        // Reconnecting the same library must preserve its completed catalog.
+        emit authStateChanged();
+        emit mountFinished(ok, message);
+    };
+    connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+        [process, finished](int code, QProcess::ExitStatus status) {
+            const bool ok = code == 0 && status == QProcess::NormalExit;
+            const QString output = QString::fromUtf8(process->readAll()).trimmed();
+            finished(ok, ok ? QStringLiteral("RETRONAS READY")
+                : (output.isEmpty() ? QStringLiteral("RETRO MOUNT FAILED") : output.toUpper()));
+        });
+    connect(process, &QProcess::errorOccurred, this, [finished](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            finished(false, QStringLiteral("COULD NOT START RETRO MOUNT HELPER"));
+    });
+    QTimer::singleShot(60000, process, [this, process, finished] {
+        if (m_mountProcess != process) return;
+        process->kill();
+        finished(false, QStringLiteral("RETRO MOUNT TIMED OUT"));
+    });
+    process->start(program, args);
 #endif
 }
 
@@ -1564,9 +1573,23 @@ void RetroBackend::launchLocalGame(const QString &systemId, const QString &path,
         return;
     }
 
-    const QString sysDir = systemDirectory(*def);
     const bool cachedGame = prepared && pathIsInside(path, QDir(m_dataRoot).filePath("rom-cache/files"));
-    if (!cachedGame && (sysDir.isEmpty() || !pathIsInside(path, sysDir))) {
+    const QString relative = QDir(gamesRoot()).relativeFilePath(QDir::cleanPath(path));
+    if (!cachedGame && !GamePortCatalog::splitLibraryPath(def->folders, relative)) {
+        emit errorOccurred(QStringLiteral("ROM PATH IS NOT IN THE SYSTEM FOLDER"));
+        return;
+    }
+
+    // Do not stat a sleeping/stale FUSE share on the UI thread. Reconnect in
+    // the download worker first; staging still checks canonical containment.
+    const QString cleanPath = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+    const QString cleanMount = QDir::cleanPath(mountPoint());
+    if (!prepared && setting(QStringLiteral("local_path")).isEmpty()
+        && cleanPath.startsWith(cleanMount + QDir::separator())) {
+        prepareLibraryGame(systemId, path);
+        return;
+    }
+    if (!cachedGame && !pathIsInside(path, gamesRoot())) {
         emit errorOccurred(QStringLiteral("ROM PATH IS NOT IN THE SYSTEM FOLDER"));
         return;
     }
@@ -1577,11 +1600,6 @@ void RetroBackend::launchLocalGame(const QString &systemId, const QString &path,
         return;
     }
 
-    if (!prepared && setting(QStringLiteral("local_path")).isEmpty()
-        && pathIsInside(path, mountPoint())) {
-        prepareLibraryGame(systemId, path);
-        return;
-    }
     stop_game();
 
     const QString cfgPath = writeRetroarchConfig();
@@ -1689,6 +1707,16 @@ void RetroBackend::prepareLibraryGame(const QString &systemId, const QString &pa
     const QString sourceIdentity = setting(QStringLiteral("retronas_host")) + QLatin1Char('/')
         + setting(QStringLiteral("retronas_share")) + QLatin1Char('/') + setting(QStringLiteral("retronas_path"));
     const QString dataRoot = m_dataRoot;
+    const QString mountHelper = mountHelperPath();
+    const QString mountTarget = mountPoint();
+    const QString host = setting(QStringLiteral("retronas_host"));
+    const QString share = setting(QStringLiteral("retronas_share"), QStringLiteral("retronas"));
+    QString credentialPath, credentialError;
+    if (!writeCredentialsFile(setting(QStringLiteral("retronas_username")),
+            setting(QStringLiteral("retronas_password")), &credentialPath, &credentialError)) {
+        emit errorOccurred(QStringLiteral("COULD NOT PREPARE RETRONAS LOGIN"));
+        return;
+    }
     const qint64 limit = RomCache::configuredLimit(setting(QStringLiteral("rom_cache_limit")));
     auto cancelled = std::make_shared<std::atomic_bool>(false);
     m_portPreparationCancelled = cancelled;
@@ -1711,6 +1739,34 @@ void RetroBackend::prepareLibraryGame(const QString &systemId, const QString &pa
     emit gamePreparing(cleanGameTitle(QFileInfo(path).fileName()));
     emit downloadProgress(0, 0, 0);
     watcher->setFuture(QtConcurrent::run([=]() {
+        if (!host.isEmpty()) {
+            QString program = mountHelper;
+            QStringList args{QStringLiteral("mount"), host, share, mountTarget,
+                credentialPath.isEmpty() ? QStringLiteral("-") : credentialPath};
+#ifdef Q_OS_LINUX
+            if (::geteuid() != 0) {
+                args.prepend(program);
+                args.prepend(QStringLiteral("-n"));
+                program = QStringLiteral("/usr/bin/sudo");
+            }
+#endif
+            QProcess mount;
+            mount.setProcessChannelMode(QProcess::MergedChannels);
+            mount.start(program, args);
+            if (!mount.waitForStarted(2000))
+                return QVariantMap{{"ok", false}, {"error", QStringLiteral("COULD NOT START RETRONAS RECONNECT")}};
+            QElapsedTimer deadline;
+            deadline.start();
+            while (!mount.waitForFinished(100)) {
+                if (cancelled->load() || deadline.elapsed() > 60000) {
+                    mount.kill();
+                    mount.waitForFinished(1000);
+                    return QVariantMap{{"ok", false}, {"error", QStringLiteral("RETRONAS RECONNECT TIMED OUT. CHECK WI-FI AND TRY AGAIN")}};
+                }
+            }
+            if (mount.exitStatus() != QProcess::NormalExit || mount.exitCode() != 0)
+                return QVariantMap{{"ok", false}, {"error", QStringLiteral("RETRONAS IS NOT READY. CHECK WI-FI AND TRY AGAIN")}};
+        }
         RomCache cache(dataRoot, limit);
         QString staged, error;
         const bool ok = cache.stageLibraryGame(sourceRoot, path, &staged, &error,

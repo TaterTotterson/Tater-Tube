@@ -8,6 +8,11 @@ import unittest
 import sys
 import socket
 import struct
+import contextlib
+import hashlib
+import io
+import json
+from unittest.mock import patch, Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'packaging/muos'))
@@ -18,6 +23,49 @@ from nas_dns import ipv4_answers, read_name
 
 
 class MuosMountTest(unittest.TestCase):
+    def test_reopens_mounted_smb_session_after_wake(self):
+        for wake, should_reopen in [('100', False), ('200', True)]:
+            with self.subTest(wake=wake), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                run, target = root / 'run', root / 'retronas'
+                run.mkdir(); target.mkdir()
+                state = {'host': 'nas.local', 'share': 'retronas', 'target': str(target),
+                         'login': hashlib.sha256(b'guest\0\0').hexdigest(),
+                         'cache_policy': 'managed-roms-v2', 'wake_generation': '100', 'pid': 42}
+                (run / 'retronas-mount.json').write_text(json.dumps(state))
+                original_exists = Path.exists
+                exists = lambda path: True if str(path) == '/dev/fuse' else original_exists(path)
+                result = Mock(returncode=0, stdout=b'obscured\n', stderr=b'')
+                child = Mock(pid=99); child.poll.return_value = None
+                with patch.object(MOUNT, 'RUN_ROOT', run), \
+                        patch.object(MOUNT, 'validate_target', return_value=target), \
+                        patch.object(MOUNT, 'wake_generation', return_value=wake), \
+                        patch.object(MOUNT, 'owned_process', return_value=True), \
+                        patch.object(MOUNT, 'unmount') as unmount, \
+                        patch.object(MOUNT.os.path, 'ismount', return_value=True), \
+                        patch.object(MOUNT.shutil, 'which', return_value='/fake-rclone'), \
+                        patch.object(MOUNT.os, 'access', return_value=True), \
+                        patch.object(MOUNT, 'resolve_host', return_value='10.0.0.1'), \
+                        patch.object(MOUNT.subprocess, 'run', return_value=result), \
+                        patch.object(MOUNT.subprocess, 'Popen', return_value=child) as start, \
+                        patch.object(Path, 'exists', exists), contextlib.redirect_stdout(io.StringIO()):
+                    MOUNT.main(['retro-mount', 'mount', 'nas.local', 'retronas', str(target), '-'])
+                    self.assertEqual(unmount.called, should_reopen)
+                    self.assertEqual(start.called, should_reopen)
+                    if should_reopen:
+                        saved = json.loads((run / 'retronas-mount.json').read_text())
+                        self.assertEqual(saved['wake_generation'], wake)
+                        self.assertEqual(saved['pid'], 99)
+
+    def test_sleep_wake_changes_the_mount_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            self.assertEqual(MOUNT.wake_generation(run), '')
+            (run / 'input_resume').write_text('146\n')
+            self.assertEqual(MOUNT.wake_generation(run), '146')
+            (run / 'input_resume').write_text('300\n')
+            self.assertNotEqual(MOUNT.wake_generation(run), '146')
+
     def test_only_the_application_mount_point_is_allowed(self):
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory) / 'data'

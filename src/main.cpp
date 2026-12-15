@@ -299,6 +299,8 @@ int main(int argc, char *argv[]) {
     // Gamepad key events are posted straight to the root window so they reach
     // the QML focus item even when another window (mpv) holds OS focus.
     inputManager.setTargetWindow(qobject_cast<QQuickWindow *>(rootObject));
+    QObject::connect(&inputManager, &InputManager::userActivity,
+                     &deviceSettings, &DeviceSettingsBackend::noteActivity);
     if (RuntimePlatform::handheldBuild()) {
         const QString powerHelper = qEnvironmentVariable("TATER_TUBE_PLAYBACK_POWER_HELPER");
         const QString idleRunDir = qEnvironmentVariable("TATER_TUBE_IDLE_RUN_DIR");

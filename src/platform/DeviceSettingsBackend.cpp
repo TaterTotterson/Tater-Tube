@@ -9,7 +9,10 @@
 #include <QColor>
 #include <QDir>
 #include <QDateTime>
+#include <QRegularExpression>
 #include <ctime>
+
+static QByteArray readDeviceFile(const QString &path);
 
 DeviceSettingsBackend::DeviceSettingsBackend(QObject *parent, const QString &ledRoot,
         const QString &blankFlag, const QString &systemRoot) : QObject(parent),
@@ -18,9 +21,18 @@ DeviceSettingsBackend::DeviceSettingsBackend(QObject *parent, const QString &led
     m_lightingTimer.setSingleShot(true);
     m_lightingTimer.setInterval(120);
     connect(&m_lightingTimer, &QTimer::timeout, this, &DeviceSettingsBackend::applyThemeLighting);
-    if (themeLightingAvailable()) {
+    if (available()) {
+        m_resumeToken = readDeviceFile(QDir(m_systemRoot).filePath("run/muos/input_resume"));
         m_lightingRefreshTimer.setInterval(2000);
-        connect(&m_lightingRefreshTimer, &QTimer::timeout, this, &DeviceSettingsBackend::refreshThemeLighting);
+        connect(&m_lightingRefreshTimer, &QTimer::timeout, this, [this] {
+            const auto resume = readDeviceFile(QDir(m_systemRoot).filePath("run/muos/input_resume"));
+            if (!resume.isEmpty() && resume != m_resumeToken) {
+                m_resumeToken = resume;
+                m_activityThrottle.invalidate();
+                noteActivity();
+            }
+            refreshThemeLighting();
+        });
         m_lightingRefreshTimer.start();
     }
     if (available()) {
@@ -48,6 +60,42 @@ static QByteArray readDeviceFile(const QString &path) {
     if (path.isEmpty()) return {};
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.read(1024).trimmed() : QByteArray();
+}
+
+void DeviceSettingsBackend::noteActivity() {
+    if (!available() || (m_activityThrottle.isValid() && m_activityThrottle.elapsed() < 1000)) return;
+    m_activityThrottle.start();
+    const QDir system(m_systemRoot);
+    if (QFileInfo::exists(m_blankFlag)) return; // Physical sleep still owns the display.
+    QFile activity(system.filePath("run/muos/input_activity"));
+    if (activity.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        activity.write(QByteArray::number(QDateTime::currentMSecsSinceEpoch()));
+    if (!QFileInfo::exists(system.filePath("run/muos/is_idle"))) return;
+
+    // SDL input can bypass the native hotkey daemon's activity tracking.
+    // Restore its saved active governor, rather than pinning maximum clocks.
+    const QString path = QString::fromUtf8(readDeviceFile(system.filePath("opt/muos/device/config/cpu/governor")));
+    const QRegularExpression allowed(QStringLiteral("^/sys/devices/system/cpu/cpu[0-9]+/cpufreq/scaling_governor$"));
+    if (allowed.match(path).hasMatch()) {
+        const QString fullPath = system.filePath(path.mid(1));
+        const QByteArray saved = readDeviceFile(system.filePath("run/muos/wake_cpu_gov"));
+        const QByteArray availableGovernors = readDeviceFile(QFileInfo(fullPath).dir().filePath("scaling_available_governors"));
+        if (!saved.isEmpty() && availableGovernors.split(' ').contains(saved)
+            && readDeviceFile(fullPath) == "powersave") {
+            QFile governor(fullPath);
+            if (governor.open(QIODevice::WriteOnly | QIODevice::Truncate)) governor.write(saved);
+        }
+    }
+    const QString display = system.filePath("opt/muos/script/var/display.sh");
+    if (QFileInfo::exists(display)) {
+        QProcess active;
+        active.setProgram(QStringLiteral("/bin/sh"));
+        active.setArguments({QStringLiteral("-c"), QStringLiteral(". \"$1\"; DISPLAY_ACTIVE"),
+            QStringLiteral("tater-activity"), display});
+        active.setStandardOutputFile(QProcess::nullDevice());
+        active.setStandardErrorFile(QProcess::nullDevice());
+        active.startDetached();
+    }
 }
 
 QVariantMap DeviceSettingsBackend::readBatteryInfo(const QString &capacityPath, const QString &chargerPath) {

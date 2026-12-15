@@ -15,6 +15,43 @@
 class DeviceSettingsUiTest : public QObject {
     Q_OBJECT
 private slots:
+    void restoresIdleGovernorOnInputAndWakeWithoutWakingPhysicalSleep() {
+        QTemporaryDir temporary;
+        const auto write = [](const QString &path, const QByteArray &data) {
+            QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+            QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate)); file.write(data);
+        };
+        const auto read = [](const QString &path) {
+            QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed() : QByteArray();
+        };
+        const QString governor = "sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
+        write(temporary.filePath(governor), "powersave");
+        write(temporary.filePath("sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors"), "powersave schedutil performance");
+        write(temporary.filePath("opt/muos/device/config/cpu/governor"), "/" + governor.toUtf8());
+        write(temporary.filePath("run/muos/wake_cpu_gov"), "schedutil");
+        write(temporary.filePath("run/muos/is_idle"), "");
+        write(temporary.filePath("run/muos/input_resume"), "100");
+        write(temporary.filePath("helper.py"), "");
+        const auto previous = qgetenv("TATER_TUBE_DEVICE_HELPER");
+        const auto restore = qScopeGuard([previous] {
+            if (previous.isNull()) qunsetenv("TATER_TUBE_DEVICE_HELPER");
+            else qputenv("TATER_TUBE_DEVICE_HELPER", previous);
+        });
+        qputenv("TATER_TUBE_DEVICE_HELPER", temporary.filePath("helper.py").toUtf8());
+        DeviceSettingsBackend backend(nullptr, temporary.filePath("leds"), temporary.filePath("blank"), temporary.path());
+        backend.noteActivity();
+        QCOMPARE(read(temporary.filePath(governor)), QByteArray("schedutil"));
+        QVERIFY(!read(temporary.filePath("run/muos/input_activity")).isEmpty());
+        write(temporary.filePath(governor), "powersave");
+        write(temporary.filePath("blank"), "");
+        write(temporary.filePath("run/muos/input_resume"), "200");
+        QTest::qWait(2200);
+        QCOMPARE(read(temporary.filePath(governor)), QByteArray("powersave"));
+        QVERIFY(QFile::remove(temporary.filePath("blank")));
+        write(temporary.filePath("run/muos/input_resume"), "210");
+        QTRY_COMPARE_WITH_TIMEOUT(read(temporary.filePath(governor)), QByteArray("schedutil"), 3000);
+    }
+
     void themeLightingOtherBackends_data() {
         QTest::addColumn<QString>("board");
         QTest::addColumn<QString>("node");

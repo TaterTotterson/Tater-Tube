@@ -30,7 +30,7 @@ class MuosPlaybackPowerTest(unittest.TestCase):
             proc = Path(folder)
             player = proc / '42'
             player.mkdir()
-            (player / 'status').write_text('Name:\tmpv\nPPid:\t10\n')
+            (player / 'stat').write_text('42 (mpv player) S 10 1 1 0 0\n')
             (player / 'cmdline').write_bytes(b'mpv\0--input-ipc-server=/tmp/240mp-mpv.sock\0')
             self.assertTrue(power.media_active(10, proc))
             self.assertFalse(power.media_active(11, proc))

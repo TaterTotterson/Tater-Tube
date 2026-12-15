@@ -47,6 +47,7 @@ public:
     QVariantMap hints() const { return m_hints; }
 
 signals:
+    void userActivity();
     void gamepadConnectedChanged();
     void lastInputDeviceChanged();
     void hintsChanged();

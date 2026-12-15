@@ -22,7 +22,18 @@ private slots:
     void detectsCompositeDisplayModes();
     void filenameMatchingSkipsHashesAndEngineValidation();
     void cancelledStagingDoesNotCreateACachedRom();
+    void validatesCachedSystemPathsWithoutListingTheSleepingShare();
 };
+
+void GamePortCatalogTest::validatesCachedSystemPathsWithoutListingTheSleepingShare()
+{
+    const QStringList aliases{QStringLiteral("NES"), QStringLiteral("Nintendo/NES")};
+    QVERIFY(GamePortCatalog::splitLibraryPath(aliases, "nintendo/nes/Game.nes"));
+    QVERIFY(GamePortCatalog::splitLibraryPath(aliases, "NES/Subfolder/Game.nes"));
+    QVERIFY(!GamePortCatalog::splitLibraryPath(aliases, "nintendo/snes/Game.sfc"));
+    QVERIFY(!GamePortCatalog::splitLibraryPath(aliases, "../NES/Game.nes"));
+    QVERIFY(!GamePortCatalog::splitLibraryPath(aliases, "nintendo/nes/../../../Game.nes"));
+}
 
 void GamePortCatalogTest::filenameMatchingSkipsHashesAndEngineValidation()
 {

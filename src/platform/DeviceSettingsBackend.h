@@ -4,6 +4,7 @@
 #include <QProcess>
 #include <QVariantMap>
 #include <QTimer>
+#include <QElapsedTimer>
 
 class DeviceSettingsBackend : public QObject {
     Q_OBJECT
@@ -34,6 +35,7 @@ public:
     Q_INVOKABLE bool sessionAction(const QString &action);
     bool themeLightingAvailable() const;
     Q_INVOKABLE bool setThemeLighting(const QString &color, bool enabled, int brightness);
+    void noteActivity();
 signals:
     void busyChanged();
     void stateChanged();
@@ -62,4 +64,6 @@ private:
     QTimer m_lightingTimer;
     QTimer m_lightingRefreshTimer;
     bool m_lightingWasBlank = false;
+    QByteArray m_resumeToken;
+    QElapsedTimer m_activityThrottle;
 };

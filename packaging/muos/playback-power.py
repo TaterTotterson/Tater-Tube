@@ -85,12 +85,16 @@ def media_active(owner, proc=Path('/proc')):
     except OSError:
         # The handheld's 4.9 kernel omits the optional task/children interface.
         children = []
-        for status in proc.glob('[0-9]*/status'):
+        for entry in os.scandir(proc):
+            if not entry.name.isdigit():
+                continue
             try:
-                if any(line.split() == ['PPid:', str(owner)]
-                       for line in status.read_text().splitlines()):
-                    children.append(status.parent.name)
-            except OSError:
+                # stat is much smaller than status. Avoid parsing every field
+                # of every process four times a second on the handheld CPU.
+                fields = (Path(entry.path) / 'stat').read_text().rsplit(')', 1)[1].split()
+                if int(fields[1]) == owner:
+                    children.append(entry.name)
+            except (OSError, IndexError, ValueError):
                 pass
     for child in children:
         try:
@@ -102,7 +106,7 @@ def media_active(owner, proc=Path('/proc')):
     return False
 
 
-def watch(owner, run_dir, interval=0.25):
+def watch(owner, run_dir, interval=1.0):
     identity = process_identity(owner)
     leases = [IdleLease(Path(run_dir) / name) for name in ('idle_game_inhibit', 'idle_sleep_inhibit')]
     try:

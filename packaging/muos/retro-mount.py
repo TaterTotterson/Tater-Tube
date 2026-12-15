@@ -63,6 +63,15 @@ def owned_process(pid, target):
         return False
 
 
+def wake_generation(run_root=Path('/run/muos')):
+    # Wi-Fi is stopped during suspend. A still-mounted FUSE directory does not
+    # mean its old SMB session survived; replace that session on the next use.
+    try:
+        return (run_root / 'input_resume').read_text().strip()
+    except OSError:
+        return ''
+
+
 def unmount(target, state, state_file):
     if os.path.ismount(target):
         pid = state.get('pid', 0)
@@ -114,7 +123,7 @@ def main(argv):
     user, password, domain = parse_credentials(credential_path)
     login = hashlib.sha256((user + '\0' + password + '\0' + domain).encode()).hexdigest()
     desired = {'host': host, 'share': share, 'target': str(target), 'login': login,
-               'cache_policy': 'managed-roms-v1'}
+               'cache_policy': 'managed-roms-v2', 'wake_generation': wake_generation()}
     if os.path.ismount(target):
         if all(state.get(k) == v for k, v in desired.items()) and owned_process(state.get('pid', 0), target):
             print('mounted=1')
