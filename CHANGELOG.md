@@ -1,22 +1,24 @@
 # Changes
 
-## Unreleased
+## 1.9.11 — December 14, 2026
 
-- Handhelds on battery now dim after 2 minutes idle, sleep after 5 minutes
-  total idle and shut down after 10 minutes asleep by default. The update
-  changes only the previous default timer combination. Changes to Dim After
-  and Sleep After take effect without rebooting.
-- Reconnects handheld RetroNAS sessions after sleep before downloading a ROM,
-  and avoids stale folder checks that incorrectly reject games after wake.
-- Keeps Game Center responsive while connecting to RetroNAS and reduces the
-  playback guard's CPU use.
-- Fixes sluggish menus on wake when the handheld saved its idle CPU setting.
-  Joystick rings and theme lighting return after the display dims and wakes.
 - Adds theme lighting on TrimUI Brick, Brick Pro and Smart Pro, plus Anbernic
-  RG40XX H, RG40XX V, RGCUBEXX and RG Vita Pro. Ambient LEDs follow the current
-  theme's highlight color, including live Off Air highlight changes.
-- Adds Theme Lighting and LED Brightness under Settings → Appearance. Lighting
-  preferences are saved, and the theme color returns after native sleep.
+  RG40XX H, RG40XX V, RGCUBEXX and RG Vita Pro. The LEDs follow the menu
+  highlight, including live Off Air color changes. Adjust **Theme Lighting**
+  and **LED Brightness** under **Settings → Appearance**.
+- Restores menu speed and theme lighting after the screen dims or the handheld
+  wakes from sleep.
+- On battery, handhelds now dim after 2 minutes idle, sleep after 5 minutes
+  total idle and shut down after 10 minutes asleep by default. Charging keeps
+  automatic sleep and timed shutdown disabled.
+- The update changes **Sleep After** to 5 minutes only when the timers match
+  the old defaults (2 minutes, Off, 10 minutes). To turn automatic sleep off
+  again, choose **Device Settings → Power → Sleep After → Off**.
+- Keeps Game Center responsive while connecting to RetroNAS and reconnects
+  after wake to prevent errors when launching games. Reduces CPU use while
+  checking for media playback.
+- Includes all three Raspberry Pi images and 14 Wi-Fi handheld images, with
+  matching OTA updates for existing installations.
 
 ## 1.9.10 — December 14, 2026
 

@@ -3,10 +3,11 @@
   "target": "rg40xxh-muos2606-aarch64",
   "firmware": "2606.0_ANDROMEDA",
   "firmware_build": "db2a3bd0",
-  "revision": 21,
+  "revision": 22,
   "notes": [
-    "Fixes cropped, zoomed and off-screen video on TrimUI handhelds, including the Brick Pro.",
-    "Keeps 4:3 and widescreen playback centered and fitted to the handheld display across video sections and channel changes.",
-    "Updates Tater without reflashing, preserving device settings, saves, Wi-Fi setup and downloaded games."
+    "On supported models, LEDs follow the menu highlight. Adjust Theme Lighting and LED Brightness under Settings → Appearance.",
+    "Restores menu speed and lighting after dimming or sleep. Fixes RetroNAS game launch errors after wake.",
+    "On battery, the screen dims after 2 minutes idle, the handheld sleeps after 5 minutes total idle and powers off after 10 minutes asleep by default.",
+    "Only the previous default timer combination changes. To disable automatic sleep again, choose Device Settings → Power → Sleep After → Off."
   ]
 }
