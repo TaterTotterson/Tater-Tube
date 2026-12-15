@@ -202,6 +202,31 @@ class DeviceSettings:
             raise SettingsError('That value is outside the supported range.')
         return value
 
+    def theme_lighting(self, params):
+        color = params.get('color')
+        enabled = params.get('enabled')
+        brightness = self.integer(params.get('brightness'), 0, 100)
+        if not isinstance(color, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', color):
+            raise SettingsError('Choose a valid theme color.')
+        if not isinstance(enabled, bool):
+            raise SettingsError('Choose On or Off.')
+        led = self.system / 'sys/class/led_anim'
+        board = self.read(self.device / 'board/name')
+        if board not in ('tui-brick', 'tui-brick-pro', 'tui-spoon') or not (led / 'max_scale').is_file():
+            return {'lighting_available': False}
+        # Native sleep owns LED power. Resume reapplies the current theme after
+        # its blank marker clears; do not turn the lights back on while asleep.
+        if (self.system / 'tmp/mux_blank').exists():
+            return {'lighting_available': True, 'deferred': True}
+        color = color.upper()
+        channels = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+        level = brightness * 255 // 100 if enabled else 0
+        # Use the pinned firmware helper: Brick Pro stick rings use GRB and
+        # its shoulder LEDs require a separate raw frame. It handles both.
+        self.script('device/rgb.sh', '-b', 'sysfs', '1', level, *channels, timeout=4)
+        return {'lighting_available': True, 'color': color, 'enabled': enabled,
+                'brightness': brightness}
+
     def change(self, key, value):
         if key == 'brightness':
             percent = self.integer(value, 5, 100)
@@ -436,6 +461,7 @@ class DeviceSettings:
                 self.command(['bluetoothctl', 'power', 'on' if preference == '1' else 'off'], timeout=8)
             return {}
         if operation == 'set': return self.change(params.get('key'), params.get('value'))
+        if operation == 'theme_lighting': return self.theme_lighting(params)
         if operation == 'wifi_scan': return self.wifi_scan()
         if operation == 'wifi_connect': return self.wifi_connect(params)
         if operation == 'wifi_setup_complete': return self.complete_wifi_setup()

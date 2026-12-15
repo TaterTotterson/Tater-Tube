@@ -14,8 +14,11 @@ class DeviceSettingsBackend : public QObject {
     Q_PROPERTY(int batteryPercent READ batteryPercent NOTIFY batteryChanged)
     Q_PROPERTY(bool charging READ charging NOTIFY batteryChanged)
     Q_PROPERTY(QVariantMap setupState READ setupState NOTIFY setupStateChanged)
+    Q_PROPERTY(bool themeLightingAvailable READ themeLightingAvailable CONSTANT)
 public:
-    explicit DeviceSettingsBackend(QObject *parent = nullptr);
+    explicit DeviceSettingsBackend(QObject *parent = nullptr,
+        const QString &ledRoot = QStringLiteral("/sys/class/led_anim"),
+        const QString &blankFlag = QStringLiteral("/tmp/mux_blank"));
     ~DeviceSettingsBackend() override;
     bool available() const;
     bool supervised() const;
@@ -28,6 +31,8 @@ public:
     Q_INVOKABLE void refreshBattery();
     Q_INVOKABLE bool request(const QString &operation, const QVariantMap &params = {});
     Q_INVOKABLE bool sessionAction(const QString &action);
+    bool themeLightingAvailable() const;
+    Q_INVOKABLE bool setThemeLighting(const QString &color, bool enabled, int brightness);
 signals:
     void busyChanged();
     void stateChanged();
@@ -36,6 +41,8 @@ signals:
     void completed(const QString &operation, const QVariantMap &result);
 private:
     void finish(QProcess *process, const QString &operation, bool started);
+    void applyThemeLighting();
+    void refreshThemeLighting();
     QString m_helper;
     QPointer<QProcess> m_process;
     QVariantMap m_state;
@@ -44,4 +51,11 @@ private:
     QTimer m_batteryTimer;
     QTimer m_setupTimer;
     QVariantMap m_setupState;
+    QString m_ledRoot;
+    QString m_blankFlag;
+    QVariantMap m_themeLighting;
+    QPointer<QProcess> m_lightingProcess;
+    QTimer m_lightingTimer;
+    QTimer m_lightingRefreshTimer;
+    bool m_lightingWasBlank = false;
 };

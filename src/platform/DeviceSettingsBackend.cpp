@@ -6,10 +6,21 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QTimer>
+#include <QColor>
 #include <ctime>
 
-DeviceSettingsBackend::DeviceSettingsBackend(QObject *parent) : QObject(parent),
-    m_helper(qEnvironmentVariable("TATER_TUBE_DEVICE_HELPER")) {
+DeviceSettingsBackend::DeviceSettingsBackend(QObject *parent, const QString &ledRoot,
+        const QString &blankFlag) : QObject(parent),
+    m_helper(qEnvironmentVariable("TATER_TUBE_DEVICE_HELPER")),
+    m_ledRoot(ledRoot), m_blankFlag(blankFlag) {
+    m_lightingTimer.setSingleShot(true);
+    m_lightingTimer.setInterval(120);
+    connect(&m_lightingTimer, &QTimer::timeout, this, &DeviceSettingsBackend::applyThemeLighting);
+    if (themeLightingAvailable()) {
+        m_lightingRefreshTimer.setInterval(2000);
+        connect(&m_lightingRefreshTimer, &QTimer::timeout, this, &DeviceSettingsBackend::refreshThemeLighting);
+        m_lightingRefreshTimer.start();
+    }
     if (available()) {
         refreshBattery();
         m_batteryTimer.setInterval(15000);
@@ -57,6 +68,14 @@ void DeviceSettingsBackend::refreshBattery() {
 }
 
 DeviceSettingsBackend::~DeviceSettingsBackend() {
+    QPointer<QProcess> lighting = m_lightingProcess;
+    if (lighting && lighting->state() != QProcess::NotRunning) {
+        lighting->terminate();
+        if (!lighting->waitForFinished(500) && lighting) {
+            lighting->kill();
+            lighting->waitForFinished(500);
+        }
+    }
     QPointer<QProcess> process = m_process;
     if (process && process->state() != QProcess::NotRunning) {
         process->terminate();
@@ -65,6 +84,74 @@ DeviceSettingsBackend::~DeviceSettingsBackend() {
             process->waitForFinished(1000);
         }
     }
+}
+
+bool DeviceSettingsBackend::themeLightingAvailable() const {
+    return available() && QFileInfo::exists(m_ledRoot + "/max_scale")
+        && QFileInfo::exists(m_ledRoot + "/effect_rgb_hex_m");
+}
+
+bool DeviceSettingsBackend::setThemeLighting(const QString &color, bool enabled, int brightness) {
+    const QColor accent(color);
+    if (!themeLightingAvailable() || !accent.isValid() || brightness < 0 || brightness > 100)
+        return false;
+    const QVariantMap value{{"color", accent.name(QColor::HexRgb).toUpper()},
+        {"enabled", enabled}, {"brightness", brightness}};
+    if (value != m_themeLighting) {
+        m_themeLighting = value;
+        m_lightingTimer.start();
+    }
+    return true;
+}
+
+void DeviceSettingsBackend::refreshThemeLighting() {
+    if (m_themeLighting.isEmpty()) return;
+    if (QFileInfo::exists(m_blankFlag)) {
+        m_lightingWasBlank = true;
+        return;
+    }
+    const int brightness = m_themeLighting.value("enabled").toBool()
+        ? m_themeLighting.value("brightness").toInt() : 0;
+    const int expectedScale = (brightness * 255 / 100) * 60 / 255;
+    const QString expectedColor = m_themeLighting.value("color").toString().mid(1);
+    const bool changed = readDeviceFile(m_ledRoot + "/max_scale").toInt() != expectedScale
+        || QString::fromUtf8(readDeviceFile(m_ledRoot + "/effect_rgb_hex_m")).toUpper() != expectedColor;
+    if (m_lightingWasBlank || changed) m_lightingTimer.start();
+    m_lightingWasBlank = false;
+}
+
+void DeviceSettingsBackend::applyThemeLighting() {
+    if (m_themeLighting.isEmpty() || !themeLightingAvailable()) return;
+    if (QFileInfo::exists(m_blankFlag)) {
+        m_lightingWasBlank = true;
+        return;
+    }
+    // Lighting must never occupy the Wi-Fi/Bluetooth/settings request queue.
+    // Keep only the latest color while an earlier update is in flight.
+    if (m_lightingProcess) return;
+    const QVariantMap params = m_themeLighting;
+    auto *process = new QProcess(this);
+    m_lightingProcess = process;
+    process->setProcessChannelMode(QProcess::SeparateChannels);
+    connect(process, &QProcess::started, this, [process, params] {
+        process->write(QJsonDocument(QJsonObject{{"operation", "theme_lighting"},
+            {"params", QJsonObject::fromVariantMap(params)}}).toJson(QJsonDocument::Compact));
+        process->closeWriteChannel();
+    });
+    const auto finish = [this, process, params] {
+        if (m_lightingProcess != process) return;
+        m_lightingProcess.clear();
+        process->deleteLater();
+        if (m_themeLighting != params) m_lightingTimer.start();
+    };
+    connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, finish);
+    connect(process, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) finish();
+    });
+    QTimer::singleShot(5000, process, [this, process] {
+        if (m_lightingProcess == process && process->state() != QProcess::NotRunning) process->kill();
+    });
+    process->start(QStringLiteral("/usr/bin/python3"), {m_helper});
 }
 
 bool DeviceSettingsBackend::available() const {

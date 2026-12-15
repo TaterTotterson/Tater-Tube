@@ -167,6 +167,27 @@ Window {
     property string accentColor:    currentTheme === "Off Air"
         ? (offAirHighlightColors[offAirHighlightColor] || offAirHighlightColors["Orange"])
         : (allThemes[currentTheme] || allThemes["Off Air"]).accent
+    readonly property bool themeLightingAvailable: deviceSettingsBackend
+        ? deviceSettingsBackend.themeLightingAvailable : false
+    property bool themeLightingEnabled: true
+    property int themeLightingBrightness: 30
+    onAccentColorChanged: syncThemeLighting()
+
+    function syncThemeLighting() {
+        if (root.handheldUi && root.themeLightingAvailable)
+            deviceSettingsBackend.setThemeLighting(root.accentColor,
+                root.themeLightingEnabled, root.themeLightingBrightness)
+    }
+
+    function loadThemeLighting(cfg) {
+        var settings = (cfg && cfg.app) ? cfg.app : {}
+        var enabled = settings.theme_lighting_enabled
+        root.themeLightingEnabled = !(enabled === false || enabled === 0
+            || enabled === "0" || String(enabled).toLowerCase() === "off"
+            || String(enabled).toLowerCase() === "false")
+        root.themeLightingBrightness = root.clampInt(settings.theme_lighting_brightness, 0, 100, 30)
+        root.syncThemeLighting()
+    }
     property bool staticBackgroundEnabled: !!((allThemes[currentTheme] || allThemes["Off Air"]).static)
 
     readonly property real sw: width
@@ -235,6 +256,8 @@ Window {
         function onAppSettingChanged(key, value) {
             if (key === "color_scheme") root.currentTheme = value
             if (key === "off_air_highlight_color") root.offAirHighlightColor = value
+            if (key === "theme_lighting_enabled" || key === "theme_lighting_brightness")
+                root.loadThemeLighting(appCore.get_settings())
             if (key === "vcr_clock_minutes" || key === "vcr_clock_set_at_ms")
                 root.loadVcrClock(appCore.get_settings())
             if (key === "sleep_timer_mode" || key === "sleep_timer_end_ms")
@@ -362,6 +385,7 @@ Window {
             savedOffAirHighlight = "Orange"
         }
         root.offAirHighlightColor = savedOffAirHighlight
+        loadThemeLighting(cfg)
         loadVcrClock(cfg)
         loadSleepTimer(cfg)
 

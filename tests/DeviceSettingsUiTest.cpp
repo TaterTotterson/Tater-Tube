@@ -5,6 +5,7 @@
 #include <QQuickItem>
 #include <QTemporaryDir>
 #include <QFile>
+#include <QDir>
 #include <QSignalSpy>
 #include <QScopeGuard>
 #include "platform/DeviceSettingsBackend.h"
@@ -13,6 +14,58 @@
 class DeviceSettingsUiTest : public QObject {
     Q_OBJECT
 private slots:
+    void themeLightingCoalescesChangesWithoutBlockingSettingsAndRestoresAfterSleep() {
+        QTemporaryDir temporary;
+        QVERIFY(QDir().mkpath(temporary.filePath("leds")));
+        const auto write = [](const QString &path, const QByteArray &data) {
+            QFile f(path); QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate)); f.write(data);
+        };
+        write(temporary.filePath("leds/max_scale"), "0");
+        write(temporary.filePath("leds/effect_rgb_hex_m"), "000000 ");
+        const QString helper = temporary.filePath("helper.py");
+        write(helper, R"PY(import json,sys,time
+from pathlib import Path
+root=Path(__file__).parent
+request=json.load(sys.stdin)
+if request['operation']=='theme_lighting':
+    params=request['params']
+    with (root/'lighting-calls').open('a') as f:f.write(json.dumps(params)+'\n')
+    level=params['brightness']*255//100 if params['enabled'] else 0
+    (root/'leds/max_scale').write_text(str(level*60//255))
+    (root/'leds/effect_rgb_hex_m').write_text(params['color'][1:]+' ')
+else:time.sleep(0.4)
+print(json.dumps({'ok':True}))
+)PY");
+        const auto previous = qgetenv("TATER_TUBE_DEVICE_HELPER");
+        const auto restore = qScopeGuard([previous] {
+            if (previous.isNull()) qunsetenv("TATER_TUBE_DEVICE_HELPER");
+            else qputenv("TATER_TUBE_DEVICE_HELPER", previous);
+        });
+        qputenv("TATER_TUBE_DEVICE_HELPER", helper.toUtf8());
+        DeviceSettingsBackend backend(nullptr, temporary.filePath("leds"), temporary.filePath("blank"));
+        QVERIFY(backend.themeLightingAvailable());
+        QVERIFY(!backend.setThemeLighting("not a color", true, 30));
+        QVERIFY(!backend.setThemeLighting("#FF4A00", true, 101));
+        QVERIFY(backend.request("status"));
+        QVERIFY(backend.busy());
+        QVERIFY(backend.setThemeLighting("#FF4A00", true, 30));
+        QVERIFY(backend.setThemeLighting("#00E5FF", true, 30));
+        const auto read = [](const QString &path) {
+            QFile f(path); return f.open(QIODevice::ReadOnly) ? f.readAll().trimmed() : QByteArray();
+        };
+        QTRY_COMPARE(read(temporary.filePath("leds/effect_rgb_hex_m")), QByteArray("00E5FF"));
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(read(temporary.filePath("lighting-calls")).count('\n'), 0); // one coalesced update
+        write(temporary.filePath("blank"), "");
+        write(temporary.filePath("leds/max_scale"), "0");
+        QTest::qWait(2200);
+        QCOMPARE(read(temporary.filePath("leds/max_scale")), QByteArray("0"));
+        QVERIFY(QFile::remove(temporary.filePath("blank")));
+        QTRY_COMPARE_WITH_TIMEOUT(read(temporary.filePath("leds/max_scale")), QByteArray("17"), 3500);
+        QVERIFY(backend.setThemeLighting("#00E5FF", false, 30));
+        QTRY_COMPARE(read(temporary.filePath("leds/max_scale")), QByteArray("0"));
+    }
+
     void drmSessionRestoresWindowsWithoutRequiringFbdev() {
 #ifdef Q_OS_LINUX
         const QByteArray previous = qgetenv("TATER_TUBE_DRM_HANDOFF");

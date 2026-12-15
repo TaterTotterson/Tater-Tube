@@ -161,6 +161,21 @@ FocusScope {
                 moduleId: ""
             })
         }
+        if (root.themeLightingAvailable) {
+            var lighting = appSettings["theme_lighting_enabled"]
+            var lightingEnabled = !(lighting === false || lighting === 0 || lighting === "0"
+                || String(lighting).toLowerCase() === "off" || String(lighting).toLowerCase() === "false")
+            items.push({
+                type: "toggle", key: "theme_lighting_enabled", label: "Theme Lighting",
+                value: lightingEnabled ? "ON" : "OFF", enabled: lightingEnabled, moduleId: ""
+            })
+            items.push({
+                type: "list_single", key: "theme_lighting_brightness", label: "LED Brightness",
+                options: ["10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"],
+                value: root.clampInt(appSettings["theme_lighting_brightness"], 10, 100, 30) + "%",
+                moduleId: ""
+            })
+        }
     }
 
     function buildMenuSoundItems(items) {

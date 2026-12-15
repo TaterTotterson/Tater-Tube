@@ -2,6 +2,7 @@
 """Native settings boundary: fixtures never touch host hardware or credentials."""
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -45,6 +46,70 @@ class MuosDeviceSettingsTest(unittest.TestCase):
         zones.mkdir(parents=True)
         (zones / 'Chicago').write_bytes(b'TZif' + b'\0' * 20)
         (self.base / 'system/etc').mkdir()
+
+    def lighting_fixture(self, board='tui-brick-pro'):
+        (self.settings.device / 'board/name').write_text(board)
+        self.settings.write('system/build', 'db2a3bd0')
+        profile = self.base / 'device-profile.json'
+        profile.write_text(json.dumps({'board': board, 'firmware': '2606.0_ANDROMEDA',
+                                      'firmware_build': 'db2a3bd0'}))
+        self.settings.device_profile_path = profile
+        led = self.settings.system / 'sys/class/led_anim'
+        led.mkdir(parents=True)
+        (led / 'max_scale').write_text('0')
+        (led / 'effect_rgb_hex_m').write_text('000000 ')
+        return led
+
+    def test_theme_lighting_uses_native_static_color_and_moderate_brightness(self):
+        self.lighting_fixture()
+        self.settings.write('settings/general/rgb', '0')
+        result = self.settings.dispatch('theme_lighting',
+            {'color': '#ff4a00', 'enabled': True, 'brightness': 30})
+        self.assertEqual(result['color'], '#FF4A00')
+        self.assertTrue(result['lighting_available'])
+        self.assertEqual(self.calls, [['sh', str(self.settings.root / 'script/device/rgb.sh'),
+                                      '-b', 'sysfs', '1', '76', '255', '74', '0']])
+        self.assertEqual(self.settings.get('settings/general/rgb'), '0')
+
+    def test_theme_lighting_off_sets_zero_brightness(self):
+        self.lighting_fixture()
+        self.settings.dispatch('theme_lighting', {'color': '#00E5FF', 'enabled': False, 'brightness': 80})
+        self.assertEqual(self.calls[0][-4:], ['0', '0', '229', '255'])
+
+    def test_theme_lighting_defers_to_native_sleep(self):
+        self.lighting_fixture()
+        blank = self.settings.system / 'tmp/mux_blank'
+        blank.parent.mkdir(parents=True)
+        blank.touch()
+        result = self.settings.dispatch('theme_lighting', {'color': '#FF4A00', 'enabled': True, 'brightness': 30})
+        self.assertTrue(result['deferred'])
+        self.assertEqual(self.calls, [])
+
+    def test_theme_lighting_is_a_noop_on_other_devices_or_missing_hardware(self):
+        params = {'color': '#FFFFFF', 'enabled': True, 'brightness': 30}
+        self.assertEqual(self.settings.dispatch('theme_lighting', params), {'lighting_available': False})
+        led = self.lighting_fixture()
+        (led / 'max_scale').unlink()
+        self.assertEqual(self.settings.dispatch('theme_lighting', params), {'lighting_available': False})
+        self.assertEqual(self.calls, [])
+
+    def test_theme_lighting_rejects_bad_values_before_hardware_access(self):
+        self.lighting_fixture()
+        params = {'color': '#FF4A00', 'enabled': True, 'brightness': 30}
+        for key, value in [('color', '#FF4A00;reboot'), ('color', 'orange'), ('color', None),
+                           ('enabled', 'yes'), ('brightness', True), ('brightness', -1), ('brightness', 101)]:
+            with self.subTest(key=key, value=value), self.assertRaises(MODULE.SettingsError):
+                self.settings.dispatch('theme_lighting', {**params, key: value})
+        self.assertEqual(self.calls, [])
+
+    def test_theme_lighting_supported_trimui_profiles(self):
+        for board in ('tui-brick-pro', 'tui-brick', 'tui-spoon'):
+            with self.subTest(board=board):
+                if (self.settings.system / 'sys/class/led_anim').exists():
+                    shutil.rmtree(self.settings.system / 'sys/class/led_anim')
+                self.lighting_fixture(board)
+                self.assertTrue(self.settings.dispatch('theme_lighting',
+                    {'color': '#39FF14', 'enabled': True, 'brightness': 100})['lighting_available'])
 
     def test_status_has_no_network_password(self):
         self.settings.wifi_connect({'ssid': 'test$(private)%', 'password': 'secret#pass%word'})

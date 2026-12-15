@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+- Adds theme lighting on TrimUI handhelds. Ambient LEDs follow the current
+  theme's highlight color, including live Off Air highlight changes.
+- Adds Theme Lighting and LED Brightness under Settings → Appearance. Lighting
+  preferences are saved, and the theme color returns after native sleep.
+
 ## 1.9.10 — December 14, 2026
 
 - Fixes cropped, zoomed or off-screen video on TrimUI handhelds by using the
