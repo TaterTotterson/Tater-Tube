@@ -1,16 +1,19 @@
 {
-  "version": "v1.9.10",
-  "app_version": "1.9.10",
+  "version": "v1.9.11",
+  "app_version": "1.9.11",
   "channel": "stable",
   "repo": "https://github.com/TaterTotterson/Tater-Tube",
   "manifest_url": "https://github.com/TaterTotterson/Tater-Tube/releases/download/pi-stable/update-manifest.json",
-  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube/releases/download/v1.9.10/Tater-Tube-v1.9.10-linux-arm64.tar.gz",
-  "source_archive": "https://github.com/TaterTotterson/Tater-Tube/archive/refs/tags/v1.9.10.tar.gz",
+  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube/releases/download/v1.9.11/Tater-Tube-v1.9.11-linux-arm64.tar.gz",
+  "source_archive": "https://github.com/TaterTotterson/Tater-Tube/archive/refs/tags/v1.9.11.tar.gz",
   "notes": [
-    "Fixes cropped, zoomed and off-screen video on TrimUI handhelds, including the Brick Pro.",
-    "Fits handheld playback to the screen across video sections, keeping 4:3 and widescreen pictures centered when channels or video resolutions change.",
-    "Refreshes the three Pi images and all 14 Wi-Fi handheld images, with matching OTA packages. Existing handheld installs can update without reflashing."
+    "Matches LEDs to the menu highlight on TrimUI Brick, Brick Pro and Smart Pro, plus Anbernic RG40XX H, RG40XX V, RGCUBEXX and RG Vita Pro. Adjust Theme Lighting and LED Brightness under Settings \u2192 Appearance.",
+    "Restores menu speed and theme lighting after the display dims or the handheld wakes.",
+    "On battery, handhelds now dim after 2 minutes idle, sleep after 5 minutes total idle and shut down after 10 minutes asleep by default. Charging disables automatic sleep and timed shutdown.",
+    "Only the old default timer combination changes. To disable automatic sleep again, choose Device Settings \u2192 Power \u2192 Sleep After \u2192 Off.",
+    "Keeps Game Center responsive while connecting to RetroNAS and fixes missing ROM errors after wake.",
+    "Includes all three Raspberry Pi images and 14 Wi-Fi handheld images, with matching OTA updates."
   ],
-  "binary_sha256": "1f4b189fa6943ea7457d688ac3d0fd75c890b1ddb78843d4a77c7369684b682f",
-  "binary_bytes": 189831685
+  "binary_sha256": "41cc5103f4f4904bbaf4e55425627665bc44e386d5d3f3055fadfa2486327aa6",
+  "binary_bytes": 189843023
 }
