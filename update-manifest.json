@@ -1,21 +1,16 @@
 {
-  "version": "v1.9.9",
-  "app_version": "1.9.9",
+  "version": "v1.9.10",
+  "app_version": "1.9.10",
   "channel": "stable",
   "repo": "https://github.com/TaterTotterson/Tater-Tube",
   "manifest_url": "https://github.com/TaterTotterson/Tater-Tube/releases/download/pi-stable/update-manifest.json",
-  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube/releases/download/v1.9.9/Tater-Tube-v1.9.9-linux-arm64.tar.gz",
-  "source_archive": "https://github.com/TaterTotterson/Tater-Tube/archive/refs/tags/v1.9.9.tar.gz",
+  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube/releases/download/v1.9.10/Tater-Tube-v1.9.10-linux-arm64.tar.gz",
+  "source_archive": "https://github.com/TaterTotterson/Tater-Tube/archive/refs/tags/v1.9.10.tar.gz",
   "notes": [
-    "Adds Tater images for 14 muOS handheld models with built-in Wi-Fi alongside the Pi 4 NTSC/PAL and Pi 5 HDMI images.",
-    "Adds Tater boot and reboot artwork, automatic SD preparation, required first-run Wi-Fi, device settings, battery status and Tater recovery on handhelds.",
-    "Bundles handheld YouTube, native video playback, Moonlight, RetroNAS and six game-port engines using each model's native display and controller configuration.",
-    "Improves playback handoffs, Public Access retuning, Tube TV memory use, Tape Deck metering, HDHomeRun discovery and playback idle handling.",
-    "Matches bundled game-port ROMs by filename without MD5/SHA scans and shows download progress, speed and Home-to-cancel controls.",
-    "Manages downloaded ROMs in a least-recently-played cache, using up to half the data filesystem by default, capped at 128 GiB, while preserving saves and settings.",
-    "Publishes checksum-verified Pi and model-specific handheld OTA packages after all release builds succeed, with automatic handheld update recovery and a verified join tool for split SD images.",
-    "Fixes draft-release discovery during asset uploads so complete image builds can be published."
+    "Fixes cropped, zoomed and off-screen video on TrimUI handhelds, including the Brick Pro.",
+    "Fits handheld playback to the screen across video sections, keeping 4:3 and widescreen pictures centered when channels or video resolutions change.",
+    "Refreshes the three Pi images and all 14 Wi-Fi handheld images, with matching OTA packages. Existing handheld installs can update without reflashing."
   ],
-  "binary_sha256": "2d44ea219b224792fff2786996ec9421a0dab079c8aa4704ed0113c979d398c3",
-  "binary_bytes": 189824350
+  "binary_sha256": "1f4b189fa6943ea7457d688ac3d0fd75c890b1ddb78843d4a77c7369684b682f",
+  "binary_bytes": 189831685
 }
