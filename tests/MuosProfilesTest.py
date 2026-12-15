@@ -57,6 +57,15 @@ class MuosProfilesTest(unittest.TestCase):
                 self.assertRegex(p['base']['sha256'], r'^[a-f0-9]{64}$')
                 self.assertGreater(p['base']['bytes'], 1024**3)
 
+    def test_rgb_capabilities_match_the_pinned_firmware_flags(self):
+        expected = {'rg-vita-pro', 'rg40xx-h', 'rg40xx-v', 'rgcubexx-h',
+                    'tui-brick-pro', 'tui-brick', 'tui-spoon'}
+        self.assertEqual({p['board'] for p in self.profiles if p['rgb_lighting']}, expected)
+        for p in self.profiles:
+            with self.subTest(device=p['id']):
+                self.assertEqual(p['rgb_lighting'], p['upstream_config']['led/rgb']['value'] == '1')
+                self.assertEqual(PROFILES.runtime_profile(ROOT, p['id'])['rgb_lighting'], p['rgb_lighting'])
+
     def test_distinct_partition_and_display_families_are_not_coerced_to_rg40(self):
         self.assertEqual(PROFILES.device(ROOT, 'rg-vita-pro')['root_partition'], 4)
         self.assertEqual(PROFILES.device(ROOT, 'tui-brick')['boot_partition'], 4)

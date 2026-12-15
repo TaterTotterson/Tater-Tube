@@ -172,6 +172,7 @@ Window {
     property bool themeLightingEnabled: true
     property int themeLightingBrightness: 30
     onAccentColorChanged: syncThemeLighting()
+    onVisibleChanged: { if (visible) syncThemeLighting() }
 
     function syncThemeLighting() {
         if (root.handheldUi && root.themeLightingAvailable)

@@ -55,6 +55,15 @@ packages for a different model or firmware base. OTA updates preserve settings,
 saves and ROM cache; they update Tater and private runtimes rather than replacing
 the base firmware. A base OS change requires an explicit migration or fresh image.
 
+### Theme lighting
+
+RGB-equipped models offer **Theme Lighting** and **LED Brightness** under
+**Settings → Appearance**. Their ambient LEDs follow the active theme's highlight
+color, including changes to Off Air's Highlight Color. Supported models are
+TrimUI Brick, Brick Pro and Smart Pro, plus Anbernic RG40XX H, RG40XX V,
+RGCUBEXX and RG Vita Pro. The controls appear when the model's RGB hardware is
+available; power and charging indicators keep their normal behavior.
+
 ## Build a model
 
 Requirements: ARM64 Docker, internet for the pinned base/source downloads, and

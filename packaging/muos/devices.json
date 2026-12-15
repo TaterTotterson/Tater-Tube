@@ -108,9 +108,14 @@
         "storage/root/num": {
           "value": "4",
           "git_blob": "b8626c4cff2849624fb67f87cd0ad72b163671ad"
+        },
+        "led/rgb": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": true
     },
     {
       "id": "rg34xx-h",
@@ -209,9 +214,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": false
     },
     {
       "id": "rg34xx-sp",
@@ -310,9 +320,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": false
     },
     {
       "id": "rg35xx-h",
@@ -411,9 +426,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": false
     },
     {
       "id": "rg35xx-plus",
@@ -512,9 +532,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": false
     },
     {
       "id": "rg35xx-pro",
@@ -613,9 +638,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": false
     },
     {
       "id": "rg35xx-sp",
@@ -714,9 +744,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": false
     },
     {
       "id": "rg40xxh",
@@ -815,9 +850,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": true
     },
     {
       "id": "rg40xx-v",
@@ -916,9 +956,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": true
     },
     {
       "id": "rgcubexx-h",
@@ -1017,9 +1062,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": true
     },
     {
       "id": "rgsp",
@@ -1118,9 +1168,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "0",
+          "git_blob": "c227083464fb9af8955c90d2924774ee50abb547"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": false
     },
     {
       "id": "tui-brick-pro",
@@ -1219,9 +1274,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": true
     },
     {
       "id": "tui-brick",
@@ -1320,9 +1380,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": true
     },
     {
       "id": "tui-spoon",
@@ -1421,9 +1486,14 @@
         "storage/root/num": {
           "value": "5",
           "git_blob": "7813681f5b41c028345ca62a2be376bae70b7f61"
+        },
+        "led/rgb": {
+          "value": "1",
+          "git_blob": "56a6051ca2b02b04ef92d5150c9ef600403cb1de"
         }
       },
-      "controller_name": "muOS-Keys"
+      "controller_name": "muOS-Keys",
+      "rgb_lighting": true
     }
   ]
 }

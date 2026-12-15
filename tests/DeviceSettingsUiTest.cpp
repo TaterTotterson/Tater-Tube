@@ -5,6 +5,7 @@
 #include <QQuickItem>
 #include <QTemporaryDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QDir>
 #include <QSignalSpy>
 #include <QScopeGuard>
@@ -14,6 +15,63 @@
 class DeviceSettingsUiTest : public QObject {
     Q_OBJECT
 private slots:
+    void themeLightingOtherBackends_data() {
+        QTest::addColumn<QString>("board");
+        QTest::addColumn<QString>("node");
+        QTest::newRow("RG40XX H") << QString("rg40xx-h") << QString("dev/ttyS5");
+        QTest::newRow("RG40XX V") << QString("rg40xx-v") << QString("dev/ttyS5");
+        QTest::newRow("RGCUBEXX") << QString("rgcubexx-h") << QString("dev/ttyS5");
+        QTest::newRow("RG Vita Pro") << QString("rg-vita-pro")
+            << QString("sys/devices/platform/singleadc-joypad/led_set");
+    }
+
+    void themeLightingOtherBackends() {
+        QFETCH(QString, board);
+        QFETCH(QString, node);
+        QTemporaryDir temporary;
+        const auto write = [](const QString &path, const QByteArray &data) {
+            QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+            QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate)); file.write(data);
+        };
+        write(temporary.filePath("opt/muos/device/config/led/rgb"), "1");
+        write(temporary.filePath("opt/muos/device/config/board/name"), board.toUtf8());
+        write(temporary.filePath(node), "");
+        const QString helper = temporary.filePath("helper.py");
+        write(helper, R"PY(import json,sys
+from pathlib import Path
+request=json.load(sys.stdin)
+with (Path(__file__).parent/'calls').open('a') as f:f.write(json.dumps(request)+'\n')
+print(json.dumps({'ok':True}))
+)PY");
+        const auto previous = qgetenv("TATER_TUBE_DEVICE_HELPER");
+        const auto restore = qScopeGuard([previous] {
+            if (previous.isNull()) qunsetenv("TATER_TUBE_DEVICE_HELPER");
+            else qputenv("TATER_TUBE_DEVICE_HELPER", previous);
+        });
+        qputenv("TATER_TUBE_DEVICE_HELPER", helper.toUtf8());
+        DeviceSettingsBackend backend(nullptr, temporary.filePath("sys/class/led_anim"),
+            temporary.filePath("tmp/mux_blank"), temporary.path());
+        QVERIFY(backend.themeLightingAvailable());
+        QVERIFY(backend.setThemeLighting("#00E5FF", true, 30));
+        const auto read = [](const QString &path) {
+            QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed() : QByteArray();
+        };
+        QTRY_VERIFY(read(temporary.filePath("calls")).contains("#00E5FF"));
+        // Returning from an external player/game must restore the same theme,
+        // even if its color has not changed in the meantime.
+        QVERIFY(backend.setThemeLighting("#00E5FF", true, 30));
+        QTRY_COMPARE(read(temporary.filePath("calls")).count('\n'), 1);
+        // A kernel sleep can hide the entire blank period from the event loop.
+        // The native recent-wake marker must still reapply the theme once.
+        write(temporary.filePath("run/muos/recent_wake"), "1");
+        QTRY_COMPARE_WITH_TIMEOUT(read(temporary.filePath("calls")).count('\n'), 2, 3500);
+        write(temporary.filePath("opt/muos/device/config/led/rgb"), "0");
+        QVERIFY(!backend.themeLightingAvailable());
+        write(temporary.filePath("opt/muos/device/config/led/rgb"), "1");
+        QVERIFY(QFile::remove(temporary.filePath(node)));
+        QVERIFY(!backend.themeLightingAvailable());
+    }
+
     void themeLightingCoalescesChangesWithoutBlockingSettingsAndRestoresAfterSleep() {
         QTemporaryDir temporary;
         QVERIFY(QDir().mkpath(temporary.filePath("leds")));
@@ -22,6 +80,10 @@ private slots:
         };
         write(temporary.filePath("leds/max_scale"), "0");
         write(temporary.filePath("leds/effect_rgb_hex_m"), "000000 ");
+        QVERIFY(QDir().mkpath(temporary.filePath("opt/muos/device/config/led")));
+        QVERIFY(QDir().mkpath(temporary.filePath("opt/muos/device/config/board")));
+        write(temporary.filePath("opt/muos/device/config/led/rgb"), "1");
+        write(temporary.filePath("opt/muos/device/config/board/name"), "tui-brick-pro");
         const QString helper = temporary.filePath("helper.py");
         write(helper, R"PY(import json,sys,time
 from pathlib import Path
@@ -42,7 +104,7 @@ print(json.dumps({'ok':True}))
             else qputenv("TATER_TUBE_DEVICE_HELPER", previous);
         });
         qputenv("TATER_TUBE_DEVICE_HELPER", helper.toUtf8());
-        DeviceSettingsBackend backend(nullptr, temporary.filePath("leds"), temporary.filePath("blank"));
+        DeviceSettingsBackend backend(nullptr, temporary.filePath("leds"), temporary.filePath("blank"), temporary.path());
         QVERIFY(backend.themeLightingAvailable());
         QVERIFY(!backend.setThemeLighting("not a color", true, 30));
         QVERIFY(!backend.setThemeLighting("#FF4A00", true, 101));

@@ -49,6 +49,9 @@ class MuosDeviceSettingsTest(unittest.TestCase):
 
     def lighting_fixture(self, board='tui-brick-pro'):
         (self.settings.device / 'board/name').write_text(board)
+        rgb = self.settings.device / 'led/rgb'
+        rgb.parent.mkdir(parents=True, exist_ok=True)
+        rgb.write_text('1')
         self.settings.write('system/build', 'db2a3bd0')
         profile = self.base / 'device-profile.json'
         profile.write_text(json.dumps({'board': board, 'firmware': '2606.0_ANDROMEDA',
@@ -110,6 +113,51 @@ class MuosDeviceSettingsTest(unittest.TestCase):
                 self.lighting_fixture(board)
                 self.assertTrue(self.settings.dispatch('theme_lighting',
                     {'color': '#39FF14', 'enabled': True, 'brightness': 100})['lighting_available'])
+
+    def test_theme_lighting_serial_rings_use_both_native_color_triplets(self):
+        for board in ('rg40xx-h', 'rg40xx-v', 'rgcubexx-h'):
+            with self.subTest(board=board):
+                self.lighting_fixture(board)
+                port = self.settings.system / 'dev/ttyS5'
+                port.parent.mkdir(parents=True, exist_ok=True)
+                port.touch()
+                self.calls.clear()
+                result = self.settings.dispatch('theme_lighting',
+                    {'color': '#3EA0FF', 'enabled': True, 'brightness': 50})
+                self.assertEqual(result['backend'], 'serial')
+                self.assertEqual(self.calls, [[str(self.settings.root / 'frontend/murgb'),
+                    '-b', 'serial', '1', '127', '62', '160', '255', '62', '160', '255']])
+                self.calls.clear()
+                self.settings.dispatch('theme_lighting',
+                    {'color': '#3EA0FF', 'enabled': False, 'brightness': 50})
+                self.assertEqual(self.calls[0][4], '0')
+                shutil.rmtree(self.settings.system / 'sys/class/led_anim')
+
+    def test_theme_lighting_vita_uses_native_joypad_interface(self):
+        self.lighting_fixture('rg-vita-pro')
+        control = self.settings.system / 'sys/devices/platform/singleadc-joypad/led_set'
+        control.parent.mkdir(parents=True); control.touch()
+        result = self.settings.dispatch('theme_lighting',
+            {'color': '#FF2BD6', 'enabled': True, 'brightness': 30})
+        self.assertEqual(result['backend'], 'joypad')
+        self.assertEqual(self.calls, [[str(self.settings.root / 'frontend/murgb'),
+            '-b', 'joypad', '1', '76', '255', '43', '214']])
+        control.unlink()
+        port = self.settings.system / 'dev/ttyS5'
+        port.parent.mkdir(parents=True); port.touch()
+        self.calls.clear()
+        self.assertFalse(self.settings.dispatch('theme_lighting',
+            {'color': '#FF2BD6', 'enabled': True, 'brightness': 30})['lighting_available'])
+        self.assertEqual(self.calls, [])
+
+    def test_theme_lighting_requires_native_rgb_capability_even_if_a_serial_port_exists(self):
+        self.lighting_fixture('rg40xx-h')
+        port = self.settings.system / 'dev/ttyS5'
+        port.parent.mkdir(parents=True); port.touch()
+        (self.settings.device / 'led/rgb').write_text('0')
+        self.assertFalse(self.settings.dispatch('theme_lighting',
+            {'color': '#FF4A00', 'enabled': True, 'brightness': 30})['lighting_available'])
+        self.assertEqual(self.calls, [])
 
     def test_status_has_no_network_password(self):
         self.settings.wifi_connect({'ssid': 'test$(private)%', 'password': 'secret#pass%word'})

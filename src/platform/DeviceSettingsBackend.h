@@ -18,7 +18,8 @@ class DeviceSettingsBackend : public QObject {
 public:
     explicit DeviceSettingsBackend(QObject *parent = nullptr,
         const QString &ledRoot = QStringLiteral("/sys/class/led_anim"),
-        const QString &blankFlag = QStringLiteral("/tmp/mux_blank"));
+        const QString &blankFlag = QStringLiteral("/tmp/mux_blank"),
+        const QString &systemRoot = QStringLiteral("/"));
     ~DeviceSettingsBackend() override;
     bool available() const;
     bool supervised() const;
@@ -43,6 +44,7 @@ private:
     void finish(QProcess *process, const QString &operation, bool started);
     void applyThemeLighting();
     void refreshThemeLighting();
+    QString themeLightingBackend() const;
     QString m_helper;
     QPointer<QProcess> m_process;
     QVariantMap m_state;
@@ -53,6 +55,8 @@ private:
     QVariantMap m_setupState;
     QString m_ledRoot;
     QString m_blankFlag;
+    QString m_systemRoot;
+    qint64 m_lightingWakeStamp = 0;
     QVariantMap m_themeLighting;
     QPointer<QProcess> m_lightingProcess;
     QTimer m_lightingTimer;

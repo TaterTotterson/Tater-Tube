@@ -7,12 +7,14 @@
 #include <QSaveFile>
 #include <QTimer>
 #include <QColor>
+#include <QDir>
+#include <QDateTime>
 #include <ctime>
 
 DeviceSettingsBackend::DeviceSettingsBackend(QObject *parent, const QString &ledRoot,
-        const QString &blankFlag) : QObject(parent),
+        const QString &blankFlag, const QString &systemRoot) : QObject(parent),
     m_helper(qEnvironmentVariable("TATER_TUBE_DEVICE_HELPER")),
-    m_ledRoot(ledRoot), m_blankFlag(blankFlag) {
+    m_ledRoot(ledRoot), m_blankFlag(blankFlag), m_systemRoot(systemRoot) {
     m_lightingTimer.setSingleShot(true);
     m_lightingTimer.setInterval(120);
     connect(&m_lightingTimer, &QTimer::timeout, this, &DeviceSettingsBackend::applyThemeLighting);
@@ -87,8 +89,23 @@ DeviceSettingsBackend::~DeviceSettingsBackend() {
 }
 
 bool DeviceSettingsBackend::themeLightingAvailable() const {
-    return available() && QFileInfo::exists(m_ledRoot + "/max_scale")
-        && QFileInfo::exists(m_ledRoot + "/effect_rgb_hex_m");
+    return available() && !themeLightingBackend().isEmpty();
+}
+
+QString DeviceSettingsBackend::themeLightingBackend() const {
+    const QDir system(m_systemRoot);
+    if (readDeviceFile(system.filePath("opt/muos/device/config/led/rgb")) != "1") return {};
+    const QByteArray board = readDeviceFile(system.filePath("opt/muos/device/config/board/name"));
+    if (board == "tui-brick" || board == "tui-brick-pro" || board == "tui-spoon") {
+        return QFileInfo::exists(m_ledRoot + "/max_scale")
+            && QFileInfo::exists(m_ledRoot + "/effect_rgb_hex_m") ? QStringLiteral("sysfs") : QString();
+    }
+    if (board == "rg40xx-h" || board == "rg40xx-v" || board == "rgcubexx-h")
+        return QFileInfo::exists(system.filePath("dev/ttyS5")) ? QStringLiteral("serial") : QString();
+    if (board == "rg-vita-pro")
+        return QFileInfo::exists(system.filePath("sys/devices/platform/singleadc-joypad/led_set"))
+            ? QStringLiteral("joypad") : QString();
+    return {};
 }
 
 bool DeviceSettingsBackend::setThemeLighting(const QString &color, bool enabled, int brightness) {
@@ -97,10 +114,8 @@ bool DeviceSettingsBackend::setThemeLighting(const QString &color, bool enabled,
         return false;
     const QVariantMap value{{"color", accent.name(QColor::HexRgb).toUpper()},
         {"enabled", enabled}, {"brightness", brightness}};
-    if (value != m_themeLighting) {
-        m_themeLighting = value;
-        m_lightingTimer.start();
-    }
+    m_themeLighting = value;
+    m_lightingTimer.start();
     return true;
 }
 
@@ -114,9 +129,16 @@ void DeviceSettingsBackend::refreshThemeLighting() {
         ? m_themeLighting.value("brightness").toInt() : 0;
     const int expectedScale = (brightness * 255 / 100) * 60 / 255;
     const QString expectedColor = m_themeLighting.value("color").toString().mid(1);
-    const bool changed = readDeviceFile(m_ledRoot + "/max_scale").toInt() != expectedScale
-        || QString::fromUtf8(readDeviceFile(m_ledRoot + "/effect_rgb_hex_m")).toUpper() != expectedColor;
-    if (m_lightingWasBlank || changed) m_lightingTimer.start();
+    const bool changed = themeLightingBackend() == QStringLiteral("sysfs")
+        && (readDeviceFile(m_ledRoot + "/max_scale").toInt() != expectedScale
+            || QString::fromUtf8(readDeviceFile(m_ledRoot + "/effect_rgb_hex_m")).toUpper() != expectedColor);
+    // Serial rings have no readback. muOS leaves this marker for several
+    // seconds after wake, even if Qt was frozen throughout the blank period.
+    const QFileInfo wake(QDir(m_systemRoot).filePath("run/muos/recent_wake"));
+    const qint64 stamp = wake.exists() ? wake.lastModified().toMSecsSinceEpoch() : 0;
+    const bool woke = stamp && stamp != m_lightingWakeStamp;
+    m_lightingWakeStamp = stamp;
+    if (m_lightingWasBlank || changed || woke) m_lightingTimer.start();
     m_lightingWasBlank = false;
 }
 

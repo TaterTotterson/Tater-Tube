@@ -31,7 +31,7 @@ def runtime_profile(source, name='rg40xxh', repository='TaterTotterson/Tater-Tub
     value = device(source, name)
     return {key: value[key] for key in ('id', 'name', 'board', 'architecture', 'firmware',
             'firmware_build', 'display', 'builtin_wifi', 'bluetooth', 'sticks', 'clamshell',
-            'controller_mapping')} | {
+            'controller_mapping', 'rgb_lighting')} | {
                 'schema_version': 1, 'base_sha256': value['base']['sha256'],
                 'sdl_video_driver': 'mali' if value['board'].startswith('rg') and value['board'] != 'rg-vita-pro' else '',
                 'target': value['id'] + '-muos2606-aarch64',

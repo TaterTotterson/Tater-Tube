@@ -202,6 +202,19 @@ class DeviceSettings:
             raise SettingsError('That value is outside the supported range.')
         return value
 
+    def lighting_backend(self):
+        if self.read(self.device / 'led/rgb') != '1':
+            return ''
+        board = self.read(self.device / 'board/name')
+        led = self.system / 'sys/class/led_anim'
+        if board in ('tui-brick', 'tui-brick-pro', 'tui-spoon'):
+            return 'sysfs' if all((led / name).is_file() for name in ('max_scale', 'effect_rgb_hex_m')) else ''
+        if board in ('rg40xx-h', 'rg40xx-v', 'rgcubexx-h'):
+            return 'serial' if (self.system / 'dev/ttyS5').exists() else ''
+        if board == 'rg-vita-pro':
+            return 'joypad' if (self.system / 'sys/devices/platform/singleadc-joypad/led_set').is_file() else ''
+        return ''
+
     def theme_lighting(self, params):
         color = params.get('color')
         enabled = params.get('enabled')
@@ -210,9 +223,8 @@ class DeviceSettings:
             raise SettingsError('Choose a valid theme color.')
         if not isinstance(enabled, bool):
             raise SettingsError('Choose On or Off.')
-        led = self.system / 'sys/class/led_anim'
-        board = self.read(self.device / 'board/name')
-        if board not in ('tui-brick', 'tui-brick-pro', 'tui-spoon') or not (led / 'max_scale').is_file():
+        backend = self.lighting_backend()
+        if not backend:
             return {'lighting_available': False}
         # Native sleep owns LED power. Resume reapplies the current theme after
         # its blank marker clears; do not turn the lights back on while asleep.
@@ -223,8 +235,14 @@ class DeviceSettings:
         level = brightness * 255 // 100 if enabled else 0
         # Use the pinned firmware helper: Brick Pro stick rings use GRB and
         # its shoulder LEDs require a separate raw frame. It handles both.
-        self.script('device/rgb.sh', '-b', 'sysfs', '1', level, *channels, timeout=4)
-        return {'lighting_available': True, 'color': color, 'enabled': enabled,
+        if backend == 'sysfs':
+            self.script('device/rgb.sh', '-b', 'sysfs', '1', level, *channels, timeout=4)
+        else:
+            # The pinned native binary implements both the H700 ring protocol
+            # and Vita Pro's joypad attributes. Send the same color to both rings.
+            values = channels * 2 if backend == 'serial' else channels
+            self.command([self.root / 'frontend/murgb', '-b', backend, '1', level, *values], timeout=4)
+        return {'lighting_available': True, 'backend': backend, 'color': color, 'enabled': enabled,
                 'brightness': brightness}
 
     def change(self, key, value):

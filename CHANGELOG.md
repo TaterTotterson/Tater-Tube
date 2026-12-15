@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Adds theme lighting on TrimUI handhelds. Ambient LEDs follow the current
+- Adds theme lighting on TrimUI Brick, Brick Pro and Smart Pro, plus Anbernic
+  RG40XX H, RG40XX V, RGCUBEXX and RG Vita Pro. Ambient LEDs follow the current
   theme's highlight color, including live Off Air highlight changes.
 - Adds Theme Lighting and LED Brightness under Settings → Appearance. Lighting
   preferences are saved, and the theme color returns after native sleep.
