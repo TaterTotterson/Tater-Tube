@@ -3,11 +3,10 @@
   "target": "rg40xxh-muos2606-aarch64",
   "firmware": "2606.0_ANDROMEDA",
   "firmware_build": "db2a3bd0",
-  "revision": 20,
+  "revision": 21,
   "notes": [
-    "Adds Tater images and separate OTA targets for 14 muOS handhelds with built-in Wi-Fi.",
-    "Adds Tater setup, device settings, battery status and recovery, with native display and controller profiles.",
-    "Improves handheld media playback and shows ROM download progress with a least recently played cache.",
-    "Verifies updates and preserves device settings, saves, Wi-Fi setup and downloaded games."
+    "Fixes cropped, zoomed and off-screen video on TrimUI handhelds, including the Brick Pro.",
+    "Keeps 4:3 and widescreen playback centered and fitted to the handheld display across video sections and channel changes.",
+    "Updates Tater without reflashing, preserving device settings, saves, Wi-Fi setup and downloaded games."
   ]
 }

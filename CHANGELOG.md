@@ -1,10 +1,13 @@
 # Changes
 
-## Unreleased
+## 1.9.10 — December 14, 2026
 
 - Fixes cropped, zoomed or off-screen video on TrimUI handhelds by using the
   full screen for playback. The shared handheld fix applies across video sections
   and keeps the picture fitted when channels or video resolutions change.
+- Keeps 4:3 and widescreen videos centered with the correct aspect ratio.
+- Refreshes all three Pi images, all 14 Wi-Fi handheld images and their OTA
+  packages. Existing handheld installs can update without reflashing.
 
 ## 1.9.9 — December 12, 2026
 
