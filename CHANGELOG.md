@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Fixes cropped, zoomed or off-screen video on TrimUI handhelds by using the
+  full screen for playback. The shared handheld fix applies across video sections
+  and keeps the picture fitted when channels or video resolutions change.
+
 ## 1.9.9 — December 12, 2026
 
 - Adds images for 14 muOS handhelds with built-in Wi-Fi. Each model keeps its

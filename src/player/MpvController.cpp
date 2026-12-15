@@ -1556,7 +1556,11 @@ void MpvController::appendVideoArgs(QStringList &args) const {
     }
 
     if (m_framebufferVideo) {
-        args << "--vo=sdl" << "--hwdec=no" << "--input-gamepad=no";
+        // Native SDL surfaces cover the panel even when their logical window
+        // follows the source video's size. Request the actual display bounds
+        // so higher/lower resolution videos are scaled and centered correctly.
+        args << "--vo=sdl" << "--hwdec=no" << "--input-gamepad=no"
+             << "--fullscreen";
     } else if (RuntimePlatform::handheldBuild() && !m_headlessMode
             && !qgetenv("WAYLAND_DISPLAY").isEmpty()) {
         // InputManager owns the gamepad; mpv keeps the normal hardware keys.
