@@ -62,7 +62,9 @@ RGB-equipped models offer **Theme Lighting** and **LED Brightness** under
 color, including changes to Off Air's Highlight Color. Supported models are
 TrimUI Brick, Brick Pro and Smart Pro, plus Anbernic RG40XX H, RG40XX V,
 RGCUBEXX and RG Vita Pro. The controls appear when the model's RGB hardware is
-available; power and charging indicators keep their normal behavior.
+available. The lights turn off when the display dims or the handheld sleeps.
+When you wake the display, allow a couple of seconds for the theme color to
+return. Power and charging indicators keep their normal behavior.
 
 ## Build a model
 

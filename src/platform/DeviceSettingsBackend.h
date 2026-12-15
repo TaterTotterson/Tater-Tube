@@ -44,6 +44,10 @@ signals:
     void completed(const QString &operation, const QVariantMap &result);
 private:
     void finish(QProcess *process, const QString &operation, bool started);
+    bool suspending() const;
+    bool displayIdle() const;
+    void refreshPowerState();
+    void restoreActiveGovernor();
     void applyThemeLighting();
     void refreshThemeLighting();
     QString themeLightingBackend() const;
@@ -62,7 +66,9 @@ private:
     QVariantMap m_themeLighting;
     QPointer<QProcess> m_lightingProcess;
     QTimer m_lightingTimer;
-    QTimer m_lightingRefreshTimer;
+    QTimer m_powerTimer;
+    qint64 m_idleStamp = 0;
+    bool m_wasIdle = false;
     bool m_lightingWasBlank = false;
     QByteArray m_resumeToken;
     QElapsedTimer m_activityThrottle;

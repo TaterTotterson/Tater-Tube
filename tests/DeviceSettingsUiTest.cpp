@@ -28,6 +28,7 @@ private slots:
         write(temporary.filePath(governor), "powersave");
         write(temporary.filePath("sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors"), "powersave schedutil performance");
         write(temporary.filePath("opt/muos/device/config/cpu/governor"), "/" + governor.toUtf8());
+        write(temporary.filePath("opt/muos/device/config/cpu/default"), "schedutil");
         write(temporary.filePath("run/muos/wake_cpu_gov"), "schedutil");
         write(temporary.filePath("run/muos/is_idle"), "");
         write(temporary.filePath("run/muos/input_resume"), "100");
@@ -48,8 +49,23 @@ private slots:
         QTest::qWait(2200);
         QCOMPARE(read(temporary.filePath(governor)), QByteArray("powersave"));
         QVERIFY(QFile::remove(temporary.filePath("blank")));
-        write(temporary.filePath("run/muos/input_resume"), "210");
+        // The resume token arrived while blank. It must still be handled
+        // once the panel returns, even if the saved governor is stale.
+        write(temporary.filePath("run/muos/wake_cpu_gov"), "powersave");
         QTRY_COMPARE_WITH_TIMEOUT(read(temporary.filePath(governor)), QByteArray("schedutil"), 3000);
+
+        // RG40XX H: the native daemon has already cleared the idle flags
+        // and consumed the wake policy, leaving the CPU at its minimum.
+        QVERIFY(QFile::remove(temporary.filePath("run/muos/is_idle")));
+        QVERIFY(QFile::remove(temporary.filePath("run/muos/wake_cpu_gov")));
+        write(temporary.filePath(governor), "powersave");
+        DeviceSettingsBackend awake(nullptr, temporary.filePath("leds"), temporary.filePath("blank"), temporary.path());
+        awake.noteActivity();
+        QCOMPARE(read(temporary.filePath(governor)), QByteArray("schedutil"));
+        write(temporary.filePath(governor), "performance");
+        DeviceSettingsBackend alreadyActive(nullptr, temporary.filePath("leds"), temporary.filePath("blank"), temporary.path());
+        alreadyActive.noteActivity();
+        QCOMPARE(read(temporary.filePath(governor)), QByteArray("performance"));
     }
 
     void themeLightingOtherBackends_data() {
@@ -102,6 +118,18 @@ print(json.dumps({'ok':True}))
         // The native recent-wake marker must still reapply the theme once.
         write(temporary.filePath("run/muos/recent_wake"), "1");
         QTRY_COMPARE_WITH_TIMEOUT(read(temporary.filePath("calls")).count('\n'), 2, 3500);
+        if (board == "rg40xx-h") {
+            // The two-minute display dim is independent of kernel suspend.
+            // The serial controller has no color readback or recent_wake event.
+            write(temporary.filePath("run/muos/is_idle"), "");
+            write(temporary.filePath("run/muos/idle_state"), "1");
+            QTest::qWait(2300);
+            QCOMPARE(read(temporary.filePath("calls")).count('\n'), 2);
+            write(temporary.filePath("run/muos/idle_state"), "0");
+            QVERIFY(QFile::remove(temporary.filePath("run/muos/is_idle")));
+            QTRY_COMPARE_WITH_TIMEOUT(read(temporary.filePath("calls")).count('\n'), 3, 3000);
+            QVERIFY(read(temporary.filePath("calls")).split('\n').last().contains("#00E5FF"));
+        }
         write(temporary.filePath("opt/muos/device/config/led/rgb"), "0");
         QVERIFY(!backend.themeLightingAvailable());
         write(temporary.filePath("opt/muos/device/config/led/rgb"), "1");

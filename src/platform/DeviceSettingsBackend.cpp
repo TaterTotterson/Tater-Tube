@@ -1,4 +1,5 @@
 #include "DeviceSettingsBackend.h"
+#include "RuntimePlatform.h"
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QFile>
@@ -22,20 +23,13 @@ DeviceSettingsBackend::DeviceSettingsBackend(QObject *parent, const QString &led
     m_lightingTimer.setInterval(120);
     connect(&m_lightingTimer, &QTimer::timeout, this, &DeviceSettingsBackend::applyThemeLighting);
     if (available()) {
-        m_resumeToken = readDeviceFile(QDir(m_systemRoot).filePath("run/muos/input_resume"));
-        m_lightingRefreshTimer.setInterval(2000);
-        connect(&m_lightingRefreshTimer, &QTimer::timeout, this, [this] {
-            const auto resume = readDeviceFile(QDir(m_systemRoot).filePath("run/muos/input_resume"));
-            if (!resume.isEmpty() && resume != m_resumeToken) {
-                m_resumeToken = resume;
-                m_activityThrottle.invalidate();
-                noteActivity();
-            }
-            refreshThemeLighting();
-        });
-        m_lightingRefreshTimer.start();
-    }
-    if (available()) {
+        const QDir system(m_systemRoot);
+        m_resumeToken = readDeviceFile(system.filePath("run/muos/input_resume"));
+        m_idleStamp = QFileInfo(system.filePath("run/muos/idle_state")).lastModified().toMSecsSinceEpoch();
+        m_wasIdle = displayIdle();
+        m_powerTimer.setInterval(2000);
+        connect(&m_powerTimer, &QTimer::timeout, this, &DeviceSettingsBackend::refreshPowerState);
+        m_powerTimer.start();
         refreshBattery();
         m_batteryTimer.setInterval(15000);
         connect(&m_batteryTimer, &QTimer::timeout, this, &DeviceSettingsBackend::refreshBattery);
@@ -62,30 +56,73 @@ static QByteArray readDeviceFile(const QString &path) {
     return file.open(QIODevice::ReadOnly) ? file.read(1024).trimmed() : QByteArray();
 }
 
+bool DeviceSettingsBackend::suspending() const {
+    // On externally powered and H700 handhelds Qt can keep running during sleep.
+    return QFileInfo::exists(m_blankFlag)
+        || QFileInfo::exists(QDir(m_systemRoot).filePath("run/muos/suspend_cpu_gov"));
+}
+
+bool DeviceSettingsBackend::displayIdle() const {
+    return QFileInfo::exists(QDir(m_systemRoot).filePath("run/muos/is_idle"));
+}
+
+void DeviceSettingsBackend::refreshPowerState() {
+    if (suspending()) {
+        m_lightingWasBlank = true;
+        return;
+    }
+    const QDir system(m_systemRoot);
+    const auto resume = readDeviceFile(system.filePath("run/muos/input_resume"));
+    if (!resume.isEmpty() && resume != m_resumeToken) {
+        m_resumeToken = resume;
+        m_activityThrottle.invalidate();
+        noteActivity();
+        m_lightingWasBlank = true;
+    }
+    // DISPLAY_ACTIVE restores muOS lighting before clearing is_idle. Its
+    // idle_state timestamp also catches a dim/wake between two timer ticks.
+    const QFileInfo state(system.filePath("run/muos/idle_state"));
+    const auto stamp = state.lastModified().toMSecsSinceEpoch();
+    const bool idle = displayIdle();
+    if (!idle && (m_wasIdle || (stamp != m_idleStamp && readDeviceFile(state.filePath()) == "0"))) {
+        restoreActiveGovernor();
+        m_lightingWasBlank = true;
+    }
+    m_idleStamp = stamp;
+    m_wasIdle = idle;
+    if (!idle) refreshThemeLighting();
+}
+
+void DeviceSettingsBackend::restoreActiveGovernor() {
+    const QDir system(m_systemRoot);
+    const QString path = QString::fromUtf8(readDeviceFile(system.filePath("opt/muos/device/config/cpu/governor")));
+    static const QRegularExpression allowed(QStringLiteral("^/sys/devices/system/cpu/cpu[0-9]+/cpufreq/scaling_governor$"));
+    if (!allowed.match(path).hasMatch()) return;
+    const QString fullPath = system.filePath(path.mid(1));
+    if (readDeviceFile(fullPath) != "powersave") return;
+
+    // A second dim can save the idle policy itself. Native wake can also
+    // consume the saved file before SDL receives the first button press.
+    const auto policies = readDeviceFile(QFileInfo(fullPath).dir().filePath("scaling_available_governors")).simplified().split(' ');
+    auto active = readDeviceFile(system.filePath("run/muos/wake_cpu_gov"));
+    if (active == "powersave" || !policies.contains(active))
+        active = readDeviceFile(system.filePath("opt/muos/device/config/cpu/default"));
+    if (active.isEmpty() || active == "powersave" || !policies.contains(active)) return;
+    QFile governor(fullPath);
+    if (governor.open(QIODevice::WriteOnly | QIODevice::Truncate)) governor.write(active);
+}
+
 void DeviceSettingsBackend::noteActivity() {
     if (!available() || (m_activityThrottle.isValid() && m_activityThrottle.elapsed() < 1000)) return;
+    if (suspending()) return;
     m_activityThrottle.start();
     const QDir system(m_systemRoot);
-    if (QFileInfo::exists(m_blankFlag)) return; // Physical sleep still owns the display.
     QFile activity(system.filePath("run/muos/input_activity"));
     if (activity.open(QIODevice::WriteOnly | QIODevice::Truncate))
         activity.write(QByteArray::number(QDateTime::currentMSecsSinceEpoch()));
-    if (!QFileInfo::exists(system.filePath("run/muos/is_idle"))) return;
-
-    // SDL input can bypass the native hotkey daemon's activity tracking.
-    // Restore its saved active governor, rather than pinning maximum clocks.
-    const QString path = QString::fromUtf8(readDeviceFile(system.filePath("opt/muos/device/config/cpu/governor")));
-    const QRegularExpression allowed(QStringLiteral("^/sys/devices/system/cpu/cpu[0-9]+/cpufreq/scaling_governor$"));
-    if (allowed.match(path).hasMatch()) {
-        const QString fullPath = system.filePath(path.mid(1));
-        const QByteArray saved = readDeviceFile(system.filePath("run/muos/wake_cpu_gov"));
-        const QByteArray availableGovernors = readDeviceFile(QFileInfo(fullPath).dir().filePath("scaling_available_governors"));
-        if (!saved.isEmpty() && availableGovernors.split(' ').contains(saved)
-            && readDeviceFile(fullPath) == "powersave") {
-            QFile governor(fullPath);
-            if (governor.open(QIODevice::WriteOnly | QIODevice::Truncate)) governor.write(saved);
-        }
-    }
+    restoreActiveGovernor();
+    if (!displayIdle()) return;
+    m_wasIdle = true;
     const QString display = system.filePath("opt/muos/script/var/display.sh");
     if (QFileInfo::exists(display)) {
         QProcess active;
@@ -94,6 +131,7 @@ void DeviceSettingsBackend::noteActivity() {
             QStringLiteral("tater-activity"), display});
         active.setStandardOutputFile(QProcess::nullDevice());
         active.setStandardErrorFile(QProcess::nullDevice());
+        RuntimePlatform::prepareDetachedHelper(active);
         active.startDetached();
     }
 }
@@ -169,10 +207,6 @@ bool DeviceSettingsBackend::setThemeLighting(const QString &color, bool enabled,
 
 void DeviceSettingsBackend::refreshThemeLighting() {
     if (m_themeLighting.isEmpty()) return;
-    if (QFileInfo::exists(m_blankFlag)) {
-        m_lightingWasBlank = true;
-        return;
-    }
     const int brightness = m_themeLighting.value("enabled").toBool()
         ? m_themeLighting.value("brightness").toInt() : 0;
     const int expectedScale = (brightness * 255 / 100) * 60 / 255;
@@ -192,7 +226,7 @@ void DeviceSettingsBackend::refreshThemeLighting() {
 
 void DeviceSettingsBackend::applyThemeLighting() {
     if (m_themeLighting.isEmpty() || !themeLightingAvailable()) return;
-    if (QFileInfo::exists(m_blankFlag)) {
+    if (suspending() || displayIdle()) {
         m_lightingWasBlank = true;
         return;
     }

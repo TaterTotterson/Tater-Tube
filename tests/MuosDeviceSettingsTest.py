@@ -81,12 +81,15 @@ class MuosDeviceSettingsTest(unittest.TestCase):
 
     def test_theme_lighting_defers_to_native_sleep(self):
         self.lighting_fixture()
-        blank = self.settings.system / 'tmp/mux_blank'
-        blank.parent.mkdir(parents=True)
-        blank.touch()
-        result = self.settings.dispatch('theme_lighting', {'color': '#FF4A00', 'enabled': True, 'brightness': 30})
-        self.assertTrue(result['deferred'])
-        self.assertEqual(self.calls, [])
+        for flag in (self.settings.system / 'tmp/mux_blank', self.settings.run / 'is_idle',
+                     self.settings.run / 'suspend_cpu_gov'):
+            with self.subTest(flag=flag.name):
+                flag.parent.mkdir(parents=True, exist_ok=True)
+                flag.touch()
+                result = self.settings.dispatch('theme_lighting', {'color': '#FF4A00', 'enabled': True, 'brightness': 30})
+                self.assertTrue(result['deferred'])
+                self.assertEqual(self.calls, [])
+                flag.unlink()
 
     def test_theme_lighting_is_a_noop_on_other_devices_or_missing_hardware(self):
         params = {'color': '#FFFFFF', 'enabled': True, 'brightness': 30}

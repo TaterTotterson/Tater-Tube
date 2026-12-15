@@ -226,9 +226,10 @@ class DeviceSettings:
         backend = self.lighting_backend()
         if not backend:
             return {'lighting_available': False}
-        # Native sleep owns LED power. Resume reapplies the current theme after
-        # its blank marker clears; do not turn the lights back on while asleep.
-        if (self.system / 'tmp/mux_blank').exists():
+        # The display can dim while a lighting request is starting. Let muOS
+        # own the LEDs until its idle/suspend scripts have finished restoring.
+        if ((self.system / 'tmp/mux_blank').exists() or (self.run / 'is_idle').exists()
+                or (self.run / 'suspend_cpu_gov').exists()):
             return {'lighting_available': True, 'deferred': True}
         color = color.upper()
         channels = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
