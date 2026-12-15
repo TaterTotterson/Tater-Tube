@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Handhelds on battery now dim after 2 minutes idle, sleep after 5 minutes
+  total idle and shut down after 10 minutes asleep by default. The update
+  changes only the previous default timer combination. Changes to Dim After
+  and Sleep After take effect without rebooting.
 - Reconnects handheld RetroNAS sessions after sleep before downloading a ROM,
   and avoids stale folder checks that incorrectly reject games after wake.
 - Keeps Game Center responsive while connecting to RetroNAS and reduces the

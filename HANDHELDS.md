@@ -55,6 +55,27 @@ packages for a different model or firmware base. OTA updates preserve settings,
 saves and ROM cache; they update Tater and private runtimes rather than replacing
 the base firmware. A base OS change requires an explicit migration or fresh image.
 
+### Power and sleep
+
+On battery, the default timers run from your last button press in the menu.
+
+| Time idle | What happens |
+| --- | --- |
+| 2 minutes | The screen dims and theme lighting turns off. Press a direction to wake the screen. |
+| 5 minutes total | The handheld sleeps. Tap Power to wake it. |
+| 15 minutes total | After 10 minutes asleep, the handheld shuts down. |
+
+Tap Power to sleep sooner. The 10-minute shutdown timer starts when the
+handheld goes to sleep. While charging, the screen can still dim, but automatic
+sleep and timed shutdown are disabled. Tater keeps the handheld awake during
+media playback.
+
+In **Device Settings**, use **Display → Dim After** and **Power → Sleep After**
+to adjust the timers. If your timers still match the old defaults (2 minutes,
+Off, 10 minutes), the update changes **Sleep After** to 5 minutes once. Other
+timer combinations stay as configured. You can select **Off** again after
+updating and Tater will remember that choice.
+
 ### Theme lighting
 
 RGB-equipped models offer **Theme Lighting** and **LED Brightness** under

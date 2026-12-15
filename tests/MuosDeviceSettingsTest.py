@@ -281,6 +281,64 @@ class MuosDeviceSettingsTest(unittest.TestCase):
             self.settings.change('ssh_enabled', False)
         self.assertEqual(self.settings.get('web/sshd'), '1')
 
+    def power_timers(self):
+        return tuple(self.settings.get('settings/power/' + key)
+                     for key in ('idle_display', 'idle_sleep', 'shutdown'))
+
+    def test_power_defaults_on_new_install_and_all_shipped_profiles(self):
+        devices = json.loads((ROOT / 'packaging/muos/devices.json').read_text())['devices']
+        for device in devices:
+            with self.subTest(board=device['board']):
+                profile = self.base / 'device-profile.json'
+                profile.write_text(json.dumps(device))
+                self.settings = MODULE.DeviceSettings(self.base / device['board'], self.base / 'run',
+                                                      self.base / 'system', profile_path=profile)
+                board = self.settings.device / 'board/name'
+                board.parent.mkdir(parents=True)
+                board.write_text(device['board'])
+                self.settings.write('system/version', device['firmware'])
+                self.settings.write('system/build', device['firmware_build'])
+                self.settings.dispatch('restore', {})
+                self.assertEqual(self.power_timers(), ('120', '300', '600'))
+
+    def test_upgrade_reloads_timers_once_and_keeps_subsequent_off(self):
+        for key, seconds in [('idle_display', 120), ('idle_sleep', 0), ('shutdown', 600)]:
+            self.settings.write('settings/power/' + key, seconds)
+        pid = self.settings.run / 'process/hotkey.pid'
+        pid.parent.mkdir(parents=True)
+        pid.touch()
+        self.settings.dispatch('restore', {})
+        self.assertEqual(self.power_timers(), ('120', '300', '600'))
+        self.assertEqual(len(self.calls), 1)
+        self.assertIn('HOTKEY restart', self.calls[0][2])
+        self.settings.dispatch('restore', {})
+        self.assertEqual(len(self.calls), 1)
+        result = self.settings.dispatch('set', {'key': 'idle_sleep', 'value': 0})
+        self.assertEqual(result['idle_sleep'], 0)
+        self.assertEqual(sum(call[0] == 'sh' for call in self.calls), 2)
+        self.settings.dispatch('restore', {})
+        self.assertEqual(self.power_timers(), ('120', '0', '600'))
+
+    def test_upgrade_preserves_custom_timer_profiles(self):
+        for timers in [('60', '0', '600'), ('120', '900', '600'), ('120', '0', '-1')]:
+            with self.subTest(timers=timers):
+                self.settings.config = self.base / '-'.join(timers)
+                self.settings.write('system/version', '2606.0_ANDROMEDA')
+                for key, seconds in zip(('idle_display', 'idle_sleep', 'shutdown'), timers):
+                    self.settings.write('settings/power/' + key, seconds)
+                self.settings.dispatch('restore', {})
+                self.assertEqual(self.power_timers(), timers)
+        self.assertEqual(self.calls, [])
+
+    def test_timer_migration_leaves_native_wake_handler_running_while_dimmed(self):
+        pid = self.settings.run / 'process/hotkey.pid'
+        pid.parent.mkdir(parents=True)
+        pid.touch()
+        (self.settings.run / 'is_idle').touch()
+        self.settings.dispatch('restore', {})
+        self.assertEqual(self.power_timers(), ('120', '300', '600'))
+        self.assertEqual(self.calls, [])
+
     def test_bluetooth_preference_restored(self):
         self.settings.change('bluetooth_enabled', False)
         self.assertEqual(self.settings.get('tater/bluetooth_enabled'), '0')

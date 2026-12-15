@@ -14,6 +14,9 @@ import tempfile
 import time
 
 
+POWER_DEFAULTS = {'idle_display': 120, 'idle_sleep': 300, 'shutdown': 600}
+
+
 class SettingsError(Exception):
     pass
 
@@ -160,6 +163,32 @@ class DeviceSettings:
         except (OSError, ValueError):
             return 'UTC'
 
+    def display_inactive(self):
+        return ((self.system / 'tmp/mux_blank').exists() or (self.run / 'is_idle').exists()
+                or (self.run / 'suspend_cpu_gov').exists())
+
+    def reload_idle_timers(self):
+        # muhotkey reads both timeouts at startup. Leave an ongoing sleep or
+        # dim/wake cycle alone so its owner can restore brightness and CPU speed.
+        if (self.run / 'process/hotkey.pid').is_file() and not self.display_inactive():
+            self.command(['sh', '-c', '. "$1" && HOTKEY restart', 'sh',
+                          self.root / 'script/var/service.sh'], timeout=10)
+
+    def apply_power_defaults(self):
+        # Fresh images and earlier OTAs share the same muOS defaults. Migrate
+        # only that combination, once, so later choices (including Off) stick.
+        marker = 'tater/power_defaults_v1'
+        if self.get(marker) == '1':
+            return
+        current = {key: self.get('settings/power/' + key) for key in POWER_DEFAULTS}
+        legacy = {'idle_display': '120', 'idle_sleep': '0', 'shutdown': '600'}
+        if all(value in ('', legacy[key]) for key, value in current.items()):
+            for key, seconds in POWER_DEFAULTS.items():
+                if current[key] != str(seconds):
+                    self.write('settings/power/' + key, seconds)
+            self.reload_idle_timers()
+        self.write(marker, 1)
+
     def status(self):
         if not self.available():
             return {'available': False}
@@ -167,8 +196,8 @@ class DeviceSettings:
         return {'available': True, 'wifi': self.wifi_status(), 'bluetooth': self.bluetooth_status(),
                 'brightness': round(self.number('settings/general/brightness', 90) * 100 / max(1, maximum)),
                 'volume': self.number('settings/general/volume', 45),
-                'idle_display': self.number('settings/power/idle_display', 120),
-                'idle_sleep': self.number('settings/power/idle_sleep', 0),
+                'idle_display': self.number('settings/power/idle_display', POWER_DEFAULTS['idle_display']),
+                'idle_sleep': self.number('settings/power/idle_sleep', POWER_DEFAULTS['idle_sleep']),
                 'idle_mute': self.number('settings/power/idle_mute', 1) == 1,
                 'ssh_enabled': self.number('web/sshd') == 1,
                 'ssh_port': self.number('web/sshd_port', 22),
@@ -228,8 +257,7 @@ class DeviceSettings:
             return {'lighting_available': False}
         # The display can dim while a lighting request is starting. Let muOS
         # own the LEDs until its idle/suspend scripts have finished restoring.
-        if ((self.system / 'tmp/mux_blank').exists() or (self.run / 'is_idle').exists()
-                or (self.run / 'suspend_cpu_gov').exists()):
+        if self.display_inactive():
             return {'lighting_available': True, 'deferred': True}
         color = color.upper()
         channels = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
@@ -257,7 +285,9 @@ class DeviceSettings:
             value = self.integer(value, 0, 3600)
             if value not in (0, 30, 60, 120, 300, 600, 900, 1800, 3600):
                 raise SettingsError('Choose one of the listed idle times.')
-            self.write('settings/power/' + key, value)
+            if self.get('settings/power/' + key) != str(value):
+                self.write('settings/power/' + key, value)
+                self.reload_idle_timers()
         elif key in ('idle_mute', 'wifi_boot', 'ssh_enabled'):
             if not isinstance(value, bool):
                 raise SettingsError('Choose On or Off.')
@@ -471,6 +501,7 @@ class DeviceSettings:
             raise SettingsError('Device settings are unavailable on this system.')
         if operation == 'status': return self.status()
         if operation == 'restore':
+            self.apply_power_defaults()
             preference = self.get('tater/bluetooth_enabled')
             if preference in ('0', '1'):
                 # The native adapter is initialized asynchronously at boot.
