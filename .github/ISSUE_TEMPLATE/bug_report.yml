@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to file a bug. Tater Tube targets Raspberry Pi appliance images, Argon IR remote input, Emby/Jellyfin and Plex playback, OTA, Public Access, Game Center, and PC Link.
+        Thanks for taking the time to file a bug. Tater Tube targets Raspberry Pi appliance images, Argon IR remote input, Tater Tube Server playback, OTA, Public Access, Game Center, and PC Link.
   - type: checkboxes
     id: preflight
     attributes:
@@ -20,8 +20,8 @@ body:
       label: Area / module
       description: Which part of Tater Tube does this affect?
       options:
-        - Local Files module
-        - Video on Demand module (Emby/Jellyfin)
+        - The Tube / Tater Tube Server pairing
+        - Over The Air module
         - Tape Deck module
         - Public Access module
         - Game Center module
@@ -75,7 +75,7 @@ body:
       label: Steps to reproduce
       description: What did you do, step by step?
       placeholder: |
-        1. Open the Video on Demand module
+        1. Open The Tube
         2. Select a movie
         3. ...
     validations:

@@ -164,19 +164,24 @@ Window {
     property string secondaryColor: (allThemes[currentTheme] || allThemes["Off Air"]).secondary
     property string tertiaryColor:  (allThemes[currentTheme] || allThemes["Off Air"]).tertiary
     property string surfaceColor:   (allThemes[currentTheme] || allThemes["Off Air"]).surface
-    property string accentColor:    currentTheme === "Off Air"
+    readonly property string themeAccentColor: currentTheme === "Off Air"
         ? (offAirHighlightColors[offAirHighlightColor] || offAirHighlightColors["Orange"])
         : (allThemes[currentTheme] || allThemes["Off Air"]).accent
+    // The Brick Pro LCD needs more green for orange. Its LEDs already match at the original value.
+    readonly property string accentColor: currentTheme === "Off Air" && offAirHighlightColor === "Orange"
+        && handheldUi && deviceSettingsBackend && deviceSettingsBackend.boardName === "tui-brick-pro"
+        ? "#FF7000" : themeAccentColor
     readonly property bool themeLightingAvailable: deviceSettingsBackend
         ? deviceSettingsBackend.themeLightingAvailable : false
     property bool themeLightingEnabled: true
     property int themeLightingBrightness: 30
-    onAccentColorChanged: syncThemeLighting()
+    property bool musicPulseEnabled: true
+    onThemeAccentColorChanged: syncThemeLighting()
     onVisibleChanged: { if (visible) syncThemeLighting() }
 
     function syncThemeLighting() {
         if (root.handheldUi && root.themeLightingAvailable)
-            deviceSettingsBackend.setThemeLighting(root.accentColor,
+            deviceSettingsBackend.setThemeLighting(root.themeAccentColor,
                 root.themeLightingEnabled, root.themeLightingBrightness)
     }
 
@@ -187,6 +192,9 @@ Window {
             || enabled === "0" || String(enabled).toLowerCase() === "off"
             || String(enabled).toLowerCase() === "false")
         root.themeLightingBrightness = root.clampInt(settings.theme_lighting_brightness, 0, 100, 30)
+        var pulse = settings.music_pulse_enabled
+        root.musicPulseEnabled = pulse === undefined || pulse === null || pulse === ""
+            || /^(on|true|1)$/i.test(String(pulse))
         root.syncThemeLighting()
     }
     property bool staticBackgroundEnabled: !!((allThemes[currentTheme] || allThemes["Off Air"]).static)
@@ -194,7 +202,9 @@ Window {
     readonly property real sw: width
     readonly property real sh: height
     // Handhelds use the LCD's full area instead of the CRT overscan margins.
-    readonly property bool handheldUi: appCore.handheldBuild
+    readonly property bool handheldUi: appCore ? appCore.handheldBuild : false
+    readonly property bool menuAnimationsActive: visible
+        && (!handheldUi || !deviceSettingsBackend || deviceSettingsBackend.displayActive)
     readonly property real uiScale: handheldUi ? 1.25 : 1
     readonly property real headerTop: sh * (handheldUi ? 0.05 : 0.125)
     readonly property real headerLeft: sw * (handheldUi ? 0.05 : 0.125)
@@ -257,7 +267,8 @@ Window {
         function onAppSettingChanged(key, value) {
             if (key === "color_scheme") root.currentTheme = value
             if (key === "off_air_highlight_color") root.offAirHighlightColor = value
-            if (key === "theme_lighting_enabled" || key === "theme_lighting_brightness")
+            if (key === "theme_lighting_enabled" || key === "theme_lighting_brightness"
+                    || key === "music_pulse_enabled")
                 root.loadThemeLighting(appCore.get_settings())
             if (key === "vcr_clock_minutes" || key === "vcr_clock_set_at_ms")
                 root.loadVcrClock(appCore.get_settings())
@@ -390,6 +401,14 @@ Window {
         loadVcrClock(cfg)
         loadSleepTimer(cfg)
 
+        // Handheld and Pi firmware already display the boot artwork.
+        if (appCore.steamBuild || Qt.platform.os === "osx") {
+            startupScreen.present(false)
+        } else {
+            if (menuSoundPlayer) menuSoundPlayer.playStartupCue(false)
+            moduleLoader.openFirstPage()
+        }
+
         // Break declarative bindings on macOS so the C++ NSWindow override
         // in forceWindowFullScreen() isn't immediately re-fought by QML.
         if (Qt.platform.os === "osx") {
@@ -408,12 +427,19 @@ Window {
     Timer {
         interval: 500
         repeat: true
-        running: true
+        running: root.menuAnimationsActive
+        triggeredOnStart: true
         onTriggered: {
             root.vcrClockColonVisible = !root.vcrClockColonVisible
             root.vcrClockTick++
-            root.checkSleepTimer()
         }
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.sleepTimerEndMs > 0 && root.sleepTimerMinutes(root.sleepTimerMode) > 0
+        onTriggered: root.checkSleepTimer()
     }
 
     // --- INPUT / APP INFO MIRRORS ---
@@ -427,6 +453,7 @@ Window {
     readonly property var hints: inputManager ? inputManager.hints : ({})
     readonly property string appVersion: appCore ? appCore.appVersion : ""
     property bool volumeOverlayVisible: false
+    readonly property bool deviceVolumeVisible: handheldUi && deviceMeter.visible
 
     // --- APP-LEVEL NAV STACK ---
     property var appNavStack: []
@@ -469,12 +496,17 @@ Window {
         }
     }
 
+    StartupScreen {
+        id: startupScreen
+        onFinished: moduleLoader.openFirstPage()
+    }
+
     // --- MODULE LOADER ---
     StaticBackground {
         anchors.fill: parent
         themeName: root.currentTheme
         visible: root.staticBackgroundEnabled
-        running: visible
+        running: visible && root.menuAnimationsActive
     }
 
     FocusScope {
@@ -497,7 +529,16 @@ Window {
             id: moduleLoader;
             anchors.fill: parent;
             focus: true;
-            source: "views/ModuleList.qml";
+            // The handheld Wi-Fi wizard runs before this window. Pi players
+            // arrive here directly. A saved pairing also counts on upgrades.
+            function openFirstPage() {
+                if (appCore.needs_server_setup()) {
+                    root.appCurrentParams = { serverSettings: true, firstSetup: true }
+                    setSource("views/ModuleSettings.qml", {navParams: root.appCurrentParams})
+                } else {
+                    setSource("views/ModuleList.qml")
+                }
+            }
 
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: (event) => {
@@ -530,7 +571,10 @@ Window {
                     if (now - root.lastAppBackAtMs < 220)
                         return
                     root.lastAppBackAtMs = now
-                    if (root.appNavStack.length === 0) return
+                    if (root.appNavStack.length === 0) {
+                        if (root.appCurrentParams.firstSetup) root.goHome()
+                        return
+                    }
                     var prev = root.appNavStack.pop()
                     root.appCurrentParams = prev.params
                     moduleLoader.setSource(prev.source, { "navParams": prev.params, "navListState": prev.listState || {} })
@@ -598,6 +642,13 @@ Window {
                 font.pixelSize: root.uiFont(0.05)
             }
         }
+    }
+
+    VolumeMeter {
+        id: deviceMeter
+        backend: root.handheldUi ? deviceSettingsBackend : null
+        player: mpvController
+        accent: root.accentColor
     }
 
     Item {

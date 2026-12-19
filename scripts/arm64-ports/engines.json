@@ -1,0 +1,255 @@
+{
+  "lighthouse": {
+    "executable": "Lighthouse",
+    "files": [
+      {
+        "name": "Lighthouse",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/Lighthouse",
+        "sha256": "728b63119fb291ff452b1253347278dcacbbdfcd825d22ea4f6bc934c678933d",
+        "bytes": 17416168
+      },
+      {
+        "name": "assets.zip",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/assets.zip",
+        "sha256": "3ff1a73c0f5e1bbfb5f30197b41392d4f99f81501082aee0cf9eb764f875b033",
+        "bytes": 165980
+      },
+      {
+        "name": "config.yml",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/config.yml",
+        "sha256": "cbbf6150b4facf9e34f2404c1df2cbaab647eacd6bc9d35a8f01e498e654e705",
+        "bytes": 1353
+      },
+      {
+        "name": "gamecontrollerdb.txt",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/gamecontrollerdb.txt",
+        "sha256": "0f17831b6a9e0e9fc2f52bf8ab1bef1d30ffd307d966c2118e556db345ea7e96",
+        "bytes": 610126
+      },
+      {
+        "name": "libs/libSDL2_net-2.0.so.0",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/libs/libSDL2_net-2.0.so.0",
+        "sha256": "99766a2351edc3185039dda2b3759ec324eefe574a1bb6307506592bfd98032d",
+        "bytes": 28544
+      },
+      {
+        "name": "libs/libogg.so.0",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/libs/libogg.so.0",
+        "sha256": "66015f344b53895affd3ff153f402097ebaa2add33246bea2d7fca27b682e07a",
+        "bytes": 38648
+      },
+      {
+        "name": "libs/libtinyxml2.so.10",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/libs/libtinyxml2.so.10",
+        "sha256": "fe359a9d87750ef89777d0dc91b21203a3f69948521608c399491e4f0bcce613",
+        "bytes": 147152
+      },
+      {
+        "name": "libs/libvorbis.so.0",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/libs/libvorbis.so.0",
+        "sha256": "9fa2ef36b894c4fcdc22bcc7624047421de38d9862c727ff2187534e664beeb6",
+        "bytes": 165736
+      },
+      {
+        "name": "libs/libvorbisenc.so.2",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/libs/libvorbisenc.so.2",
+        "sha256": "d0584b63037a885a82b1e94c2d4f48af48a62c47f911ccff8ae8ebfd290cb2c7",
+        "bytes": 653216
+      },
+      {
+        "name": "libs/libvorbisfile.so.3",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/libs/libvorbisfile.so.3",
+        "sha256": "0d0f1186dbb171ab2b42a3459c2591e6d948185cde1d64e6dc75e8223c67da8d",
+        "bytes": 34616
+      },
+      {
+        "name": "libs/libz.so.1",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/libs/libz.so.1",
+        "sha256": "f7421fde8036391750dc2b1dd7299a0a3305a93cb95846fcc381590f565215c1",
+        "bytes": 104608
+      },
+      {
+        "name": "libs/libzip.so.5",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/libs/libzip.so.5",
+        "sha256": "3f79231ef7c8a56f564166e84400be9934f89a10576e75ce8b2d6f2c380b5227",
+        "bytes": 188480
+      },
+      {
+        "name": "defaults/lighthouse.cfg.json",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/lighthouse.cfg.json",
+        "sha256": "5791c235f8f9f71ed74b5b925ed47e71b58b3fc0a62d4ad4cec0e5287004c423",
+        "bytes": 679
+      },
+      {
+        "name": "lighthouse.o2r",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/lighthouse/lighthouse/lighthouse.o2r",
+        "sha256": "cfe2c8bf6f23118d608292b2bfa35252ebc24d20b331ebd0d985ac4aa1aaea6d",
+        "bytes": 337531
+      }
+    ]
+  },
+  "paperboat": {
+    "executable": "Paperboat",
+    "files": [
+      {
+        "name": "Paperboat",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/Paperboat",
+        "sha256": "1818699da76beb04490aecc0ac6c9d89beebf72f973707c949da34923e703f43",
+        "bytes": 42826528
+      },
+      {
+        "name": "assets.zip",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/assets.zip",
+        "sha256": "5b73d2f9c1449218de1c0c18cc550e4044ae9fe6bb8066417e039be8df013a19",
+        "bytes": 371897
+      },
+      {
+        "name": "config.yml",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/config.yml",
+        "sha256": "44953a523a89123a0833e5ce0958e8c55fe912610e9c412f6939abd23559ae40",
+        "bytes": 360
+      },
+      {
+        "name": "gamecontrollerdb.txt",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/gamecontrollerdb.txt",
+        "sha256": "4ef169fcee14ef9563e36ebf731dc6950494e553bf8b56b5fc8aa70181f0d25c",
+        "bytes": 610561
+      },
+      {
+        "name": "libs/libtinyxml2.so.10",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/libs/libtinyxml2.so.10",
+        "sha256": "fe359a9d87750ef89777d0dc91b21203a3f69948521608c399491e4f0bcce613",
+        "bytes": 147152
+      },
+      {
+        "name": "libs/libz.so.1",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/libs/libz.so.1",
+        "sha256": "f7421fde8036391750dc2b1dd7299a0a3305a93cb95846fcc381590f565215c1",
+        "bytes": 104608
+      },
+      {
+        "name": "libs/libzip.so.5",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/libs/libzip.so.5",
+        "sha256": "3f79231ef7c8a56f564166e84400be9934f89a10576e75ce8b2d6f2c380b5227",
+        "bytes": 188480
+      },
+      {
+        "name": "defaults/paperboat.cfg.json",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/paperboat.cfg.json",
+        "sha256": "bf3929223bbb64fe9d29dfbe0a6090628c8f46e6050af037ac972e1412ebd0d7",
+        "bytes": 517
+      },
+      {
+        "name": "paperboat.o2r",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/harbourmasters/paperboat/paperboat/paperboat.o2r",
+        "sha256": "ff7008849cd72805ed85ece38e79484f1e1287fafda3fdebb55f671209e4d5bb",
+        "bytes": 284795
+      }
+    ]
+  },
+  "perfectdark": {
+    "executable": "pd.arm64",
+    "files": [
+      {
+        "name": "gl4es/libGL.so.1",
+        "url": "https://raw.githubusercontent.com/PortsMaster/PortMaster-New/f9b9731ea47b708e4f46364b01e0b59d469d8866/ports/perfectdark/perfectdark/gl4es/libGL.so.1",
+        "sha256": "b2b24ebe56b894e44b2ed8ce335ad8b1c90e8856b3b3f864561122c8ec32f970",
+        "bytes": 2271640
+      },
+      {
+        "name": "pd.arm64",
+        "url": "https://raw.githubusercontent.com/PortsMaster/PortMaster-New/f9b9731ea47b708e4f46364b01e0b59d469d8866/ports/perfectdark/perfectdark/pd.arm64",
+        "sha256": "2caa9268aff4d1dfa01bbf966fed9d23f411aa24ee5365d41292816aaa66b68f",
+        "bytes": 11111848
+      }
+    ]
+  },
+  "zelda3": {
+    "executable": "zelda3",
+    "files": [
+      {
+        "name": "tools/zelda3_assets.xdelta",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/zelda-lttp/zelda-lttp/tools/zelda3_assets.xdelta",
+        "sha256": "8deed243cdf818b78b8803bb8308a6297d487e3da28a473cbd47a14066530cb1",
+        "bytes": 12681
+      },
+      {
+        "name": "zelda3",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/zelda-lttp/zelda-lttp/zelda3",
+        "sha256": "c715113192351df427b92d760aa9626fcdf7c468986c2777d5d70add30709b6a",
+        "bytes": 1445240
+      },
+      {
+        "name": "defaults/zelda3.ini",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/zelda-lttp/zelda-lttp/zelda3.ini",
+        "sha256": "1ba9b7ab116846577268a34b578679c5ce9c86b2fc72592b29d036db0a38019c",
+        "bytes": 1396
+      },
+      {
+        "name": "tools/xdelta3",
+        "url": "https://raw.githubusercontent.com/PortsMaster/PortMaster-GUI/02eec16e498b46174ca80c0f723ca8db081c2350/PortMaster/xdelta3",
+        "sha256": "74a6cb55ed600b2315d37c8273d7aae4041915bddfad47a6a834387f50283148",
+        "bytes": 269056
+      }
+    ]
+  },
+  "sonic3air": {
+    "executable": "sonic3air_linux",
+    "files": [
+      {
+        "name": "data/audiodata.bin",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/sonic-collection/sonic3air/sonic3air/data/audiodata.bin",
+        "sha256": "47670b140edbf1814111dcc2fa82c6fc30ca353eea48be132a399b66b8f51cae",
+        "bytes": 2289447
+      },
+      {
+        "name": "data/enginedata.bin",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/sonic-collection/sonic3air/sonic3air/data/enginedata.bin",
+        "sha256": "b3c406fd656c699009ae07a8f4814c2ee5693e25c7c1e91cc3a4362302424594",
+        "bytes": 508007
+      },
+      {
+        "name": "data/gamedata.bin",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/sonic-collection/sonic3air/sonic3air/data/gamedata.bin",
+        "sha256": "69f29e3640688cc00b065f8f55fea1c057985c20cd4a6ff7f63c7aca3bde2754",
+        "bytes": 3705612
+      },
+      {
+        "name": "data/metadata.json",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/sonic-collection/sonic3air/sonic3air/data/metadata.json",
+        "sha256": "a4cfcfcde91b9fc287feb93338a2eb1acbabc986c94721ac82fac96c2d136282",
+        "bytes": 156
+      },
+      {
+        "name": "data/scripts.bin",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/sonic-collection/sonic3air/sonic3air/data/scripts.bin",
+        "sha256": "93cbe3b039428460e76e8f1ba38a77b63584c1fd814761eb3a8e9da722111355",
+        "bytes": 785859
+      },
+      {
+        "name": "sonic3air_linux",
+        "url": "https://raw.githubusercontent.com/JeodC/RHH-Ports/3135582678aa85dff8baaeb666eeb9a13db1a615/ports/released/sonic-collection/sonic3air/sonic3air/sonic3air_linux",
+        "sha256": "69b40dc833474393811de12a8195ff2f252af2b35f4286bb0c5a7e4bac445871",
+        "bytes": 10695208
+      }
+    ]
+  },
+  "halo": {
+    "executable": "halo",
+    "files": [
+      {
+        "name": "engine.zip",
+        "url": "https://github.com/kirklandsig/halo-ce-anbernic-rg35xx/releases/download/v2026.11.15/halo-ce-portmaster-v2026.11.15.zip",
+        "sha256": "8bba5b07c866a36a089304fc6954b06a068f278010355a59db89485f640ee206",
+        "bytes": 12449435,
+        "members": {
+          "halo": "265abe4d4464b320a18c805f58b8969281f2a0fc51f97786f418a79e3f4f5861",
+          "halo_guest.elf": "9a9aabfbd2d5fc3c07f2a6d00acda775d48ab6ff2d203390be1536754da09cf3",
+          "halo_extract.py": "7f44cf479f61319022b783609365faa4aa25e014a6cf5805d32456b0b1e88337",
+          "licenses/LICENSE.txt": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+          "licenses/THIRD-PARTY-NOTICES.txt": "6148001a4bdd8fc6595071820db343839b81fb83d06928d9b7d67baf9932673f"
+        }
+      }
+    ]
+  }
+}

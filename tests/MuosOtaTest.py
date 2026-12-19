@@ -224,7 +224,8 @@ class MuosOtaTest(unittest.TestCase):
         runtime = importlib.util.module_from_spec(spec); spec.loader.exec_module(runtime)
         package, manifest = self.package({'build-info.json': json.dumps({'ota': self.release,
             'module_runtimes': {'runtimes': 'fixture'}}).encode(),
-            'usr/share/240mp/vendor/handheld/bin/yt-dlp': b'runtime',
+            'usr/share/240mp/vendor/handheld/bin/yt-dlp': b'legacy',
+            'usr/share/240mp/vendor/moonlight-sdl/bin/moonlight': b'runtime',
             'usr/share/240mp/vendor/ports/engine.py': b'engine'})
         output = self.root / 'reuse'
         output.mkdir(); (output / 'previous-cache').write_text('keep when another model is rejected')
@@ -232,7 +233,8 @@ class MuosOtaTest(unittest.TestCase):
             runtime.prepare(package, manifest['archive_sha256'], output, target='tui-brick-muos2606-aarch64')
         self.assertEqual((output / 'previous-cache').read_text(), 'keep when another model is rejected')
         runtime.prepare(package, manifest['archive_sha256'], output)
-        self.assertEqual((output / 'features/handheld/bin/yt-dlp').read_bytes(), b'runtime')
+        self.assertFalse((output / 'features/handheld').exists())
+        self.assertEqual((output / 'features/moonlight-sdl/bin/moonlight').read_bytes(), b'runtime')
         self.assertTrue((output / 'features/ports/engine.py').stat().st_mode & 0o111)
         self.assertIn('ports/engine.py', (output / 'features/SHA256SUMS').read_text())
         with self.assertRaisesRegex(ValueError, 'checksum'):

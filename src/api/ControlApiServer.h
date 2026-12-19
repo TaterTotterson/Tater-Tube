@@ -11,7 +11,6 @@
 
 class AppCore;
 class MpvController;
-class EmbyJellyfinBackend;
 class MoonlightBackend;
 class RetroBackend;
 class QTcpServer;
@@ -24,7 +23,6 @@ class ControlApiServer : public QObject {
 public:
     explicit ControlApiServer(MpvController *player,
                               AppCore *appCore = nullptr,
-                              EmbyJellyfinBackend *mediaBackend = nullptr,
                               RetroBackend *retroBackend = nullptr,
                               MoonlightBackend *moonlightBackend = nullptr,
                               QObject *parent = nullptr);
@@ -61,11 +59,6 @@ private:
     QString moduleIconAssetPath(const QString &moduleName) const;
     void handleSetupSaveRequest(QTcpSocket *socket, const HttpRequest &request);
     void handleSetupActionRequest(QTcpSocket *socket, const HttpRequest &request);
-    void handleSetupEmbyLoginRequest(QTcpSocket *socket, const HttpRequest &request);
-    void handleSetupPlexStartRequest(QTcpSocket *socket);
-    void handleSetupPlexPollRequest(QTcpSocket *socket);
-    void handleSetupPlexSelectRequest(QTcpSocket *socket, const HttpRequest &request);
-    void handleSetupRetroConnectRequest(QTcpSocket *socket, const HttpRequest &request);
     void handleSetupMoonlightPairRequest(QTcpSocket *socket, const HttpRequest &request);
     void handleSetupMoonlightStatusRequest(QTcpSocket *socket);
     void handleSetupTubePairRequest(QTcpSocket *socket, const HttpRequest &request);
@@ -78,14 +71,6 @@ private:
     void handleSetupCommercialFileRequest(QTcpSocket *socket, const HttpRequest &request);
     void handleSetupCommercialDeleteFileRequest(QTcpSocket *socket, const HttpRequest &request);
     void handleSetupCommercialDeleteCategoryRequest(QTcpSocket *socket, const HttpRequest &request);
-    QJsonArray vodCustomChannels() const;
-    void saveVodCustomChannels(const QJsonArray &channels);
-    void handleSetupVodCustomChannelsListRequest(QTcpSocket *socket);
-    void handleSetupVodCustomChannelSaveRequest(QTcpSocket *socket, const HttpRequest &request);
-    void handleSetupVodCustomChannelDeleteRequest(QTcpSocket *socket, const HttpRequest &request);
-    void handleSetupVodSearchRequest(QTcpSocket *socket, const HttpRequest &request);
-    void handleSetupVodLibrariesRequest(QTcpSocket *socket);
-    void handleSetupVodItemsRequest(QTcpSocket *socket, const HttpRequest &request);
     QJsonArray tubeCustomChannels() const;
     void saveTubeCustomChannels(const QJsonArray &channels);
     void handleSetupTubeCustomChannelsListRequest(QTcpSocket *socket);
@@ -99,13 +84,8 @@ private:
     void pressKey(const QString &key, int repeat = 1);
     QStringList requestedTypes(const QJsonObject &body) const;
     bool wantsGames(const QStringList &types) const;
-    bool wantsMedia(const QStringList &types) const;
     QString percentDecode(const QString &value) const;
-    void launchMedia(QTcpSocket *socket, const QString &ratingKey, const QString &kind);
     void launchGame(QTcpSocket *socket, const QString &systemId, const QString &path);
-    void startApiTimeline(const QVariantMap &launch);
-    void stopApiTimeline(int finalPositionMs, int finalDurationMs);
-    void sendApiTimeline(const QString &state, int positionMs = -1, int durationMs = -1);
     void writeBytes(QTcpSocket *socket, int statusCode, const QByteArray &payload,
                     const QByteArray &contentType) const;
     void writeJson(QTcpSocket *socket, int statusCode, const QJsonObject &body) const;
@@ -113,15 +93,11 @@ private:
 
     MpvController *m_player = nullptr;
     AppCore *m_appCore = nullptr;
-    EmbyJellyfinBackend *m_mediaBackend = nullptr;
     RetroBackend *m_retroBackend = nullptr;
     MoonlightBackend *m_moonlightBackend = nullptr;
     QTcpServer *m_server = nullptr;
-    QTimer *m_apiTimelineTimer = nullptr;
     QHash<QTcpSocket *, QByteArray> m_buffers;
     QByteArray m_token;
-    QString m_apiTimelineRatingKey;
-    QString m_apiTimelinePartKey;
     QString m_moonlightPairCode;
     QString m_moonlightPairMessage;
     bool m_moonlightPairing = false;

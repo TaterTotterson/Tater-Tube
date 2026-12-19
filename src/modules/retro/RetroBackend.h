@@ -5,13 +5,17 @@
 #include <QFutureWatcher>
 #include <QHash>
 #include <QProcess>
+#include <QTemporaryDir>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QStringList>
 #include <atomic>
 #include <memory>
 #include "RomCache.h"
+#include "GameServer.h"
+#include <QElapsedTimer>
 #include "platform/FramebufferSession.h"
+#include "JsonFileCache.h"
 
 #ifdef Q_OS_LINUX
 #include <xf86drm.h>
@@ -38,14 +42,19 @@ public:
     ~RetroBackend() override;
 
     bool isRunning() const;
+    void setCacheMaintenance(bool busy) { m_cacheMaintenance = busy; }
 
+    Q_PROPERTY(QVariantList gamePicks READ gamePicks NOTIFY gamePicksChanged)
+    QVariantList gamePicks() const { return m_gamePicks; }
+    void setCoreGamePicks(const QVariant &rankedPicks);
+    Q_INVOKABLE QVariantList server_systems() const { return m_serverSystems; }
+    Q_INVOKABLE void favorite_game(const QString &id, bool favorite);
+    Q_INVOKABLE void dismiss_game(const QString &id);
+    Q_INVOKABLE void game_art(const QString &art);
+    Q_INVOKABLE void backup_game_controller();
+    Q_INVOKABLE void restore_game_controller();
     Q_INVOKABLE QString get_auth_state();
     Q_INVOKABLE QVariantMap get_setup_status();
-    Q_INVOKABLE void mount_retronas(const QString &host,
-                                    const QString &share,
-                                    const QString &remotePath,
-                                    const QString &username,
-                                    const QString &password);
     Q_INVOKABLE void load_systems();
     Q_INVOKABLE void load_games(const QString &systemId);
     Q_INVOKABLE void launch_game(const QString &systemId, const QString &path);
@@ -59,14 +68,17 @@ public:
 
 signals:
     void authStateChanged();
+    void gamePicksChanged();
+    void artworkReady(const QString &art, const QString &url);
+    void serverMessage(const QString &message);
+    void controllerProfileRestored();
     void dynamicOptionsReady(const QString &key, const QVariant &options);
-    void mountFinished(bool ok, const QString &message);
     void systemsLoaded(const QVariantList &systems);
-    void libraryScanProgress(const QString &message);
     void gamesLoaded(const QVariantList &games);
     void gameStarted(const QString &title);
     void gamePreparing(const QString &title);
     void downloadProgress(qint64 received, qint64 total, double bytesPerSecond);
+    void portSetupProgress(const QString &phase, qint64 received, qint64 total);
     void gameFinished();
     void errorOccurred(const QString &message);
     void runningChanged(bool running);
@@ -79,6 +91,7 @@ private slots:
     void onCoreInstallFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
 private:
+    bool m_cacheMaintenance = false;
     struct SystemDef {
         QString id;
         QString label;
@@ -90,48 +103,23 @@ private:
 
     QString setting(const QString &key, const QString &fallback = QString()) const;
     QVariantMap moduleConfig() const;
-    QString mountPoint() const;
-    QString gamesRoot() const;
     QString configuredPortsPath() const;
     QString retroarchPath() const;
-    QString systemDirectory(const SystemDef &def) const;
-    QString corePath(const SystemDef &def) const;
+    QString corePath(const SystemDef &def, const QString & = {}) const;
     QVariantList coreInstallStatusOptions() const;
     void emitCoreInstallStatus();
-    QVariantList availableSystems() const;
-    QVariantList gamesForSystem(const SystemDef &def) const;
-    QVariantList localPortGames() const;
-    void appendPortsToCache(QVariantList *systems,
-                            QVariantMap *gamesBySystem,
-                            const QVariantList &portGames) const;
-    QString gameCachePath() const;
-    QString portRomHashCachePath() const;
-    QString gameCacheRootKey() const;
-    QString gamePortManifestKey() const;
-    QHash<QString, QByteArray> loadPortRomHashCache() const;
-    bool savePortRomHashCache(const QHash<QString, QByteArray> &cache) const;
-    QVariantMap loadGameCache() const;
-    QVariantMap buildGameCache() const;
-    bool saveGameCache(const QVariantMap &cache) const;
-    bool gameCacheIsCurrent(const QVariantMap &cache) const;
-    QVariantMap ensureGameCache() const;
     QVariantList cachedSystems() const;
     QVariantList cachedGamesForSystem(const QString &systemId) const;
-    void clearGameCache() const;
-    void startGameCacheBuild();
     const SystemDef *systemById(const QString &systemId) const;
     QList<SystemDef> systemDefinitions() const;
-    int gameCount(const SystemDef &def, const QString &dirPath, int limit = 9999) const;
-    QString writeRetroarchConfig();
-    void launchLocalGame(const QString &systemId, const QString &path, bool prepared = false);
-    void launchLocalPort(const QString &portId, const QString &romPath, bool prepared = false);
-    void prepareLibraryGame(const QString &systemId, const QString &path);
-    RomCache::Progress preparationProgress(const std::shared_ptr<std::atomic_bool> &cancelled);
+    QString localBiosRoot() const;
+    bool checkFirmware(const QString &system, const QString &game, QVariantList *downloads = nullptr);
+    QString writeRetroarchConfig(const QString &system);
+    void launchLocalGame(const QString &systemId, const QString &path);
+    void launchLocalPort(const QString &portId, const QString &romPath);
+    RomCache::Progress preparationProgress(const std::shared_ptr<std::atomic_bool> &cancelled,
+                                           const QString &localPhase = {});
     void preparePort(const QString &portId, const QString &engine, const QString &romPath);
-    QString credentialsFilePath() const;
-    QString mountHelperPath() const;
-    bool writeCredentialsFile(const QString &username, const QString &password,
-                              QString *pathOut, QString *errorOut) const;
     void prepareHeadlessLaunch();
     void restoreHeadlessDisplay();
     bool detectHeadlessMode() const;
@@ -145,12 +133,31 @@ private:
     void restoreDrmCrtcState(int fd);
 #endif
 
+    void initServerGames();
+    void loadServerGames(bool show);
+    void beginServerGame(const QString &system, const QString &path, const QString &port = {});
+    void finishServerGame();
+    void rebuildServerLists();
+    void serverEvent(const QString &id, const QString &key, const QVariant &value);
+    void controllerBackup(bool restore);
+    QVariantMap filterServerGames(QVariantMap catalog) const;
+    QVariantMap m_serverCatalog, m_serverGroups, m_serverSession;
+    QVariantList m_serverSystems, m_gamePicks;
+    QVariant m_coreGamePicks;
+    std::shared_ptr<GameServer> m_sessionServer;
+    QElapsedTimer m_playTimer;
+    QString m_serverIdentity;
+    bool m_serverRequested = false;
+    bool m_serverLoading = false;
+    bool m_artLoading = false;
+    QString m_nextArt;
+
     QString m_appRoot;
     QString m_dataRoot;
+    std::unique_ptr<QTemporaryDir> m_pspSystem;
     QProcess *m_process = nullptr;
     QProcess *m_preparationPowerGuard = nullptr;
     QProcess *m_coreInstallProcess = nullptr;
-    QProcess *m_mountProcess = nullptr;
     QFutureWatcher<QVariantMap> *m_gameCacheWatcher = nullptr;
     QFutureWatcher<QVariantMap> *m_portPreparationWatcher = nullptr;
     std::shared_ptr<std::atomic_bool> m_portPreparationCancelled;

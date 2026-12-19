@@ -11,10 +11,13 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QSocketNotifier>
 #include <QTextStream>
+#include <QCryptographicHash>
 
 #include <cstring>
+#include <algorithm>
 
 #ifdef Q_OS_LINUX
 #include <cerrno>
@@ -40,6 +43,17 @@ constexpr int kRepeatIntervalMs = 100;
 constexpr const char *kControllerMappingFile = "controller-map.json";
 constexpr const char *kGeneratedInputStart = "# --- Tater Tube controller mapper start ---";
 constexpr const char *kGeneratedInputEnd = "# --- Tater Tube controller mapper end ---";
+
+const QList<QPair<QString, QString>> &menuBindings() {
+    static const QList<QPair<QString, QString>> bindings{
+        {"up","up"},{"down","down"},{"left","left"},{"right","right"},
+        {"l_x_minus","left"},{"l_x_plus","right"},{"l_y_minus","up"},{"l_y_plus","down"},
+        {"l","left"},{"r","right"}, {"b","select"},{"a","back"},
+        // The mapper stores X and Y under the corresponding RetroPad names.
+        {"y","face_x"},{"x","face_y"},
+        {"l2","page_up"},{"r2","page_down"},{"menu","menu"},{"start","play_pause"},{"home","home"}};
+    return bindings;
+}
 
 // Qt reports both shift keys as Qt::Key_Shift; telling them apart takes the
 // platform code. Linux keymaps (eglfs/evdev, X11, Wayland) report evdev's
@@ -89,6 +103,22 @@ bool isLikelyRawTriggerAxis(Uint8 axis)
 {
     return axis == 2 || axis == 5;
 }
+
+bool hasControllerBinding(SDL_GameController *controller, SDL_GameControllerBindType type, int number)
+{
+    if (!controller) return false;
+    const auto matches = [=](const SDL_GameControllerButtonBind &bind) {
+        if (bind.bindType != type) return false;
+        if (type == SDL_CONTROLLER_BINDTYPE_BUTTON) return bind.value.button == number;
+        if (type == SDL_CONTROLLER_BINDTYPE_AXIS) return bind.value.axis == number;
+        return type == SDL_CONTROLLER_BINDTYPE_HAT && bind.value.hat.hat == number;
+    };
+    for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; ++b)
+        if (matches(SDL_GameControllerGetBindForButton(controller, static_cast<SDL_GameControllerButton>(b)))) return true;
+    for (int a = 0; a < SDL_CONTROLLER_AXIS_MAX; ++a)
+        if (matches(SDL_GameControllerGetBindForAxis(controller, static_cast<SDL_GameControllerAxis>(a)))) return true;
+    return false;
+}
 }
 
 InputManager::InputManager(const QString &dataRoot, QObject *parent)
@@ -102,6 +132,16 @@ InputManager::InputManager(const QString &dataRoot, QObject *parent)
     connect(&m_repeatDelayTimer, &QTimer::timeout, this, &InputManager::onRepeatDelayElapsed);
     connect(&m_repeatTimer,      &QTimer::timeout, this, &InputManager::onRepeatTick);
 
+    QFile profiles(QDir(m_dataRoot).filePath("controller-profiles.json"));
+    if (profiles.open(QIODevice::ReadOnly))
+        m_profiles = QJsonDocument::fromJson(profiles.readAll()).object().value("profiles").toObject().toVariantMap();
+    m_allowLegacyMapping = m_profiles.isEmpty();
+    m_previewTimer.setSingleShot(true);
+    m_previewTimer.setInterval(15000);
+    connect(&m_previewTimer, &QTimer::timeout, this, &InputManager::cancelControllerPreview);
+    m_observationTimer.setSingleShot(true);
+    m_observationTimer.setInterval(50);
+    connect(&m_observationTimer, &QTimer::timeout, this, &InputManager::controllerStateChanged);
     rebuildMapping();
     initSdl();
 #ifdef Q_OS_LINUX
@@ -137,6 +177,9 @@ InputManager::~InputManager() {
 
 QVariantMap InputManager::getControllerMapping() const
 {
+    if (m_generatingDefaults) return {};
+    if (!m_previewMapping.isEmpty()) return m_previewMapping;
+    if (!m_profileId.isEmpty()) return m_profiles.value(m_profileId).toMap();
     QFile file(QDir(m_dataRoot).absoluteFilePath(QString::fromUtf8(kControllerMappingFile)));
     if (!file.open(QIODevice::ReadOnly))
         return {};
@@ -151,8 +194,64 @@ QVariantMap InputManager::getControllerMapping() const
 
 bool InputManager::saveControllerMapping(const QVariantMap &mapping)
 {
+    if (m_generatingDefaults) { m_defaultMapping = mapping; return true; }
+    const auto previous = m_profiles;
+    if (!m_profileId.isEmpty()) {
+        auto payload = mapping;
+        payload["profile_id"] = m_profileId;
+        payload["name"] = m_rawJoystickNames.value(m_lastActiveController, "Controller");
+        payload["menu_deadzone"] = qBound(10, mapping.value("menu_deadzone", 50).toInt(), 80);
+        m_profiles[m_profileId] = payload;
+        if (!writeProfiles()) { m_profiles = previous; return false; }
+    }
+    if (exportControllerMapping(mapping)) return true;
+    m_profiles = previous;
+    writeProfiles();
+    return false;
+}
+
+bool InputManager::exportControllerMapping(const QVariantMap &mapping)
+{
+    const QString oldMapPath = QDir(m_dataRoot).filePath("controller-map.json");
+    const QString oldInputPath = QDir(m_dataRoot).filePath("input.cfg");
+    const bool hadMap = QFileInfo::exists(oldMapPath), hadInput = QFileInfo::exists(oldInputPath);
+    QByteArray oldMap, oldInput;
+    const auto readPrevious = [](const QString &path, bool exists, QByteArray *bytes) {
+        if (!exists) return true;
+        QFile file(path);
+        if (!QFileInfo(path).isFile() || !file.open(QIODevice::ReadOnly)) return false;
+        *bytes = file.readAll();
+        return file.error() == QFile::NoError;
+    };
+    if (!readPrevious(oldMapPath, hadMap, &oldMap) || !readPrevious(oldInputPath, hadInput, &oldInput)) return false;
+    bool committed = false;
+    const auto rollback = qScopeGuard([&] {
+        if (committed) return;
+        const auto restore = [](const QString &path, bool existed, const QByteArray &bytes) {
+            if (!existed) { QFile::remove(path); return; }
+            QSaveFile file(path);
+            if (file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size()) file.commit();
+        };
+        restore(oldMapPath, hadMap, oldMap);
+        restore(oldInputPath, hadInput, oldInput);
+    });
     QVariantMap payload = mapping;
-    payload["version"] = 1;
+    payload["version"] = 2;
+    payload["profile_id"] = m_profileId;
+    QVariantList players;
+    QList<SDL_JoystickID> ids{m_lastActiveController};
+    for (auto id : m_rawJoystickNames.keys()) if (id != m_lastActiveController) ids.append(id);
+    for (auto id : ids) {
+        auto player = id == m_lastActiveController ? mapping : m_profiles.value(profileId(id)).toMap();
+        if (player.value("bindings").toMap().isEmpty()) continue;
+        for (int index = 0; index < SDL_NumJoysticks(); ++index) {
+            if (SDL_JoystickGetDeviceInstanceID(index) != id) continue;
+            player["joystick_index"] = index;
+            players.append(player);
+            break;
+        }
+    }
+    payload["players"] = players;
     payload["updated_at"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
     QVariantMap bindings = payload.value(QStringLiteral("bindings")).toMap();
     bindings.remove(QStringLiteral("exit"));
@@ -165,25 +264,13 @@ bool InputManager::saveControllerMapping(const QVariantMap &mapping)
         qWarning("[input] could not write controller map: %s", qPrintable(mappingFile.errorString()));
         return false;
     }
-    mappingFile.write(QJsonDocument(QJsonObject::fromVariantMap(payload)).toJson(QJsonDocument::Indented));
-    if (!mappingFile.commit()) {
+    const auto serialized = QJsonDocument(QJsonObject::fromVariantMap(payload)).toJson(QJsonDocument::Indented);
+    if (mappingFile.write(serialized) != serialized.size() || !mappingFile.commit()) {
         qWarning("[input] could not commit controller map: %s", qPrintable(mappingFile.errorString()));
         return false;
     }
 
-    const QList<QPair<QString, QString>> appBindings{
-        {QStringLiteral("up"), QStringLiteral("up")},
-        {QStringLiteral("down"), QStringLiteral("down")},
-        {QStringLiteral("left"), QStringLiteral("left")},
-        {QStringLiteral("right"), QStringLiteral("right")},
-        {QStringLiteral("l2"), QStringLiteral("page_up")},
-        {QStringLiteral("r2"), QStringLiteral("page_down")},
-        {QStringLiteral("b"), QStringLiteral("select")},
-        {QStringLiteral("a"), QStringLiteral("back")},
-        {QStringLiteral("menu"), QStringLiteral("menu")},
-        {QStringLiteral("start"), QStringLiteral("play_pause")},
-        {QStringLiteral("home"), QStringLiteral("home")}
-    };
+    const auto &appBindings = menuBindings();
 
     QString generated;
     QTextStream generatedStream(&generated);
@@ -224,15 +311,195 @@ bool InputManager::saveControllerMapping(const QVariantMap &mapping)
         qWarning("[input] could not write input.cfg: %s", qPrintable(inputFile.errorString()));
         return false;
     }
-    inputFile.write(next.toUtf8());
-    if (!inputFile.commit()) {
+    const auto inputBytes = next.toUtf8();
+    if (inputFile.write(inputBytes) != inputBytes.size() || !inputFile.commit()) {
         qWarning("[input] could not commit input.cfg: %s", qPrintable(inputFile.errorString()));
         return false;
     }
 
     m_cfgLastModified = QFileInfo(inputPath).lastModified();
     rebuildMapping();
+    committed = true;
     return true;
+}
+
+QString InputManager::profileId(SDL_JoystickID which) const
+{
+    SDL_Joystick *joy = m_joysticks.value(which, nullptr);
+    if (auto *gc = m_controllers.value(which, nullptr)) joy = SDL_GameControllerGetJoystick(gc);
+    if (!joy) return {};
+    char guid[33] = {};
+    SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joy), guid, sizeof(guid));
+    const auto identity = QByteArray(guid) + ':' + m_rawJoystickNames.value(which).toUtf8();
+    return QString::fromLatin1(QCryptographicHash::hash(identity, QCryptographicHash::Sha256).toHex());
+}
+
+bool InputManager::writeProfiles()
+{
+    QDir().mkpath(m_dataRoot);
+    QSaveFile file(QDir(m_dataRoot).filePath("controller-profiles.json"));
+    return file.open(QIODevice::WriteOnly)
+        && file.write(QJsonDocument(QJsonObject{{"version", 1},
+            {"profiles", QJsonObject::fromVariantMap(m_profiles)}}).toJson()) >= 0
+        && file.commit();
+}
+
+void InputManager::resetHeldInputs()
+{
+    m_repeatDelayTimer.stop();
+    m_repeatTimer.stop();
+    m_heldDirection = Action::None;
+    m_axisState.clear(); m_joystickAxisState.clear(); m_joystickHatState.clear();
+    m_pressedInputTokens.clear(); m_gameExitComboLatched = false;
+}
+
+bool InputManager::activateController(SDL_JoystickID which)
+{
+    const QString key = profileId(which);
+    if (key.isEmpty() || !m_rawJoystickNames.contains(which)) return false;
+    if (which == m_lastActiveController && key == m_profileId) return true;
+    QVariantMap legacy;
+    if (m_allowLegacyMapping) legacy = getControllerMapping();
+    m_allowLegacyMapping = false;
+    resetHeldInputs();
+    m_lastActiveController = which;
+    m_profileId = key;
+    m_controllerState.clear();
+    if (!m_profiles.contains(key)) {
+        legacy.remove("players");
+        legacy.remove("joystick_index");
+        legacy["name"] = m_rawJoystickNames.value(which);
+        legacy["profile_id"] = key;
+        m_profiles[key] = legacy;
+        if (auto *gc = m_controllers.value(which, nullptr)) ensureDefaultControllerMapping(which, gc);
+        else ensureDefaultJoystickMapping(which);
+        // A complete legacy layout needs no seeded fields, but its ownership
+        // must still be persisted before another pad is connected next boot.
+        if (!writeProfiles()) { rebuildMapping(); emit controllersChanged(); return false; }
+    }
+    // Existing RetroArch launch code reads this active profile export. The full
+    // collection stays separate, so a Bluetooth pad cannot overwrite built-ins.
+    const bool ok = exportControllerMapping(getControllerMapping());
+    emit controllersChanged();
+    emit controllerStateChanged();
+    return ok;
+}
+
+QVariantList InputManager::controllers() const
+{
+    QVariantList result;
+    auto ids = m_rawJoystickNames.keys();
+    std::sort(ids.begin(), ids.end());
+    for (auto id : ids) result.append(QVariantMap{{"id", QString::number(id)},
+        {"name", m_rawJoystickNames.value(id)}, {"profile_id", profileId(id)},
+        {"active", id == m_lastActiveController}});
+    return result;
+}
+
+bool InputManager::selectController(const QString &instance)
+{
+    if (m_controllerMappingActive || m_testingController || !m_previewMapping.isEmpty()) return false;
+    bool ok = false;
+    const auto id = instance.toInt(&ok);
+    return ok && m_rawJoystickNames.contains(id) && activateController(id);
+}
+
+void InputManager::beginControllerTest()
+{
+    m_testingController = true;
+    m_controllerState.clear();
+    emit controllerStateChanged();
+}
+
+void InputManager::endControllerTest() { m_testingController = false; resetHeldInputs(); }
+
+void InputManager::observeInput(SDL_JoystickID which, const QString &token, int value, bool axis)
+{
+    if (!m_testingController || which != m_lastActiveController) return;
+    auto inputs = m_controllerState.value(axis ? "axes" : "buttons").toMap();
+    const auto previous = inputs.value(token);
+    const QVariant next = axis ? QVariant(double(value) / 32767.0) : QVariant(value);
+    if (previous == next) return;
+    inputs[token] = next;
+    m_controllerState[axis ? "axes" : "buttons"] = inputs;
+    if (!m_observationTimer.isActive()) m_observationTimer.start();
+}
+
+QString InputManager::validateControllerMapping(const QVariantMap &mapping) const
+{
+    const auto bindings = mapping.value("bindings").toMap();
+    QSet<QString> requiredTokens;
+    for (const QString &key : {"up", "down", "left", "right", "b", "a"}) {
+        const QString token = bindings.value(key).toMap().value("inputToken").toString();
+        if (token.isEmpty()) return "Map all D-pad directions, Confirm and Back before testing.";
+        if (requiredTokens.contains(token)) return "D-pad, Confirm and Back must use different inputs.";
+        requiredTokens.insert(token);
+    }
+    QHash<QString, QString> assignedActions;
+    for (const auto &action : menuBindings()) {
+        const QString token = bindings.value(action.first).toMap().value("inputToken").toString();
+        if (token.isEmpty()) continue;
+        if (assignedActions.contains(token) && assignedActions.value(token) != action.second)
+            return "One input has conflicting menu actions. Clear or remap the duplicate before testing.";
+        assignedActions[token] = action.second;
+    }
+    for (auto it = bindings.begin(); it != bindings.end(); ++it) {
+        const QString token = it.value().toMap().value("inputToken").toString();
+        if (token.isEmpty()) continue;
+        int axis, direction, hat; Uint8 mask;
+        QString axisName = token;
+        if (axisName.endsWith('+') || axisName.endsWith('-')) axisName.chop(1);
+        if (buttonFromToken(token) < 0 && joystickButtonFromToken(token) < 0
+            && !joystickAxisFromToken(token, &axis, &direction)
+            && !joystickHatFromToken(token, &hat, &mask)
+            && SDL_GameControllerGetAxisFromString(axisName.toUtf8().constData()) == SDL_CONTROLLER_AXIS_INVALID)
+            return "An input is invalid. Record it again or restore defaults.";
+    }
+    return {};
+}
+
+bool InputManager::previewControllerMapping(const QVariantMap &mapping)
+{
+    if (m_profileId.isEmpty() || !validateControllerMapping(mapping).isEmpty()) return false;
+    endControllerMapping();
+    cancelControllerPreview();
+    resetHeldInputs();
+    m_previewMapping = mapping;
+    rebuildMapping();
+    m_previewTimer.start();
+    return true;
+}
+
+void InputManager::cancelControllerPreview()
+{
+    if (m_previewMapping.isEmpty()) return;
+    m_previewTimer.stop();
+    m_previewMapping.clear();
+    resetHeldInputs();
+    rebuildMapping();
+    emit controllerPreviewEnded(false);
+}
+
+bool InputManager::keepControllerPreview()
+{
+    if (m_previewMapping.isEmpty()) return false;
+    const auto mapping = m_previewMapping;
+    m_previewTimer.stop();
+    m_previewMapping.clear();
+    if (!saveControllerMapping(mapping)) { rebuildMapping(); emit controllerPreviewEnded(false); return false; }
+    emit controllerPreviewEnded(true);
+    return true;
+}
+
+QVariantMap InputManager::defaultControllerMapping()
+{
+    m_defaultMapping.clear();
+    m_generatingDefaults = true;
+    if (auto *gc = m_controllers.value(m_lastActiveController, nullptr))
+        ensureDefaultControllerMapping(m_lastActiveController, gc);
+    else if (m_joysticks.contains(m_lastActiveController)) ensureDefaultJoystickMapping(m_lastActiveController);
+    m_generatingDefaults = false;
+    return m_defaultMapping;
 }
 
 void InputManager::beginControllerMapping()
@@ -359,8 +626,10 @@ void InputManager::openController(int deviceIndex) {
     if (!shouldIgnoreJoystickName(name))
         m_rawJoystickNames.insert(id, name);
     qInfo("[input] controller added: %s", qPrintable(name));
-    ensureDefaultControllerMapping(id, gc);
+    if (!m_controllerMappingActive && !m_testingController && m_previewMapping.isEmpty())
+        activateController(id);
     emit gamepadConnectedChanged();
+    emit controllersChanged();
 }
 
 void InputManager::closeController(SDL_JoystickID instanceId) {
@@ -383,10 +652,17 @@ void InputManager::closeController(SDL_JoystickID instanceId) {
     m_pressedInputTokens.clear();
     m_gameExitComboLatched = false;
     if (m_lastActiveController == instanceId) {
+        cancelControllerPreview();
+        endControllerMapping();
+        endControllerTest();
         m_lastActiveController = -1;
+        m_profileId.clear();
+        if (!m_rawJoystickNames.isEmpty()) activateController(m_rawJoystickNames.constBegin().key());
         updateHints();
+        emit controllersChanged();
     }
     emit gamepadConnectedChanged();
+    emit controllersChanged();
 }
 
 void InputManager::openJoystick(int deviceIndex) {
@@ -402,6 +678,7 @@ void InputManager::openJoystick(int deviceIndex) {
         m_rawJoystickNames.insert(deviceId, name);
         qInfo("[input] raw joystick fallback attached to controller: %s", qPrintable(name));
         emit gamepadConnectedChanged();
+    emit controllersChanged();
         return;
     }
 
@@ -421,8 +698,10 @@ void InputManager::openJoystick(int deviceIndex) {
     m_joysticks.insert(id, joy);
     m_rawJoystickNames.insert(id, name);
     qInfo("[input] raw joystick added: %s", qPrintable(name));
-    ensureDefaultJoystickMapping(id);
+    if (!m_controllerMappingActive && !m_testingController && m_previewMapping.isEmpty())
+        activateController(id);
     emit gamepadConnectedChanged();
+    emit controllersChanged();
 }
 
 void InputManager::closeJoystick(SDL_JoystickID instanceId) {
@@ -444,17 +723,30 @@ void InputManager::closeJoystick(SDL_JoystickID instanceId) {
     m_pressedInputTokens.clear();
     m_gameExitComboLatched = false;
     if (m_lastActiveController == instanceId) {
+        cancelControllerPreview();
+        endControllerMapping();
+        endControllerTest();
         m_lastActiveController = -1;
+        m_profileId.clear();
+        if (!m_rawJoystickNames.isEmpty()) activateController(m_rawJoystickNames.constBegin().key());
         updateHints();
+        emit controllersChanged();
     }
     if (hadRaw || joy)
         emit gamepadConnectedChanged();
+    emit controllersChanged();
 }
 
 // ── Mapping ───────────────────────────────────────────────────────────────────
 
 void InputManager::rebuildMapping() {
     loadDefaultMapping();
+    if (!getControllerMapping().value("bindings").toMap().isEmpty()) {
+        // Saved profiles describe their complete menu map. Keeping the generic
+        // defaults here would leave old Confirm/Home inputs active after remap.
+        m_buttonMap.clear(); m_axisMap.clear();
+        m_joystickButtonMap.clear(); m_joystickAxisMap.clear(); m_joystickHatMap.clear();
+    }
     loadUserMapping();
     loadGameExitCombo(getControllerMapping().value(QStringLiteral("bindings")).toMap());
     updateHints();
@@ -473,6 +765,8 @@ void InputManager::loadDefaultMapping() {
     m_buttonMap[SDL_CONTROLLER_BUTTON_DPAD_RIGHT]    = Action::Right;
     m_buttonMap[SDL_CONTROLLER_BUTTON_A]             = Action::Select;
     m_buttonMap[SDL_CONTROLLER_BUTTON_B]             = Action::Back;
+    m_buttonMap[SDL_CONTROLLER_BUTTON_X]             = Action::FaceX;
+    m_buttonMap[SDL_CONTROLLER_BUTTON_Y]             = Action::FaceY;
     m_buttonMap[SDL_CONTROLLER_BUTTON_BACK]          = Action::Back;
     m_buttonMap[SDL_CONTROLLER_BUTTON_START]         = Action::PlayPause;
     m_buttonMap[SDL_CONTROLLER_BUTTON_GUIDE]         = Action::Home;
@@ -487,6 +781,8 @@ void InputManager::loadDefaultMapping() {
     // Pi, while many generic pads use a hat or left-stick axes 0/1.
     m_joystickButtonMap[0]  = Action::Select;     // south face
     m_joystickButtonMap[1]  = Action::Back;       // east face
+    m_joystickButtonMap[2]  = Action::FaceX;
+    m_joystickButtonMap[3]  = Action::FaceY;
     m_joystickButtonMap[4]  = Action::Left;       // L1
     m_joystickButtonMap[5]  = Action::Right;      // R1
     m_joystickButtonMap[8]  = Action::Back;       // select/share
@@ -515,6 +811,8 @@ InputManager::Action InputManager::actionFromString(const QString &name, bool *o
     if (name == "select")     return Action::Select;
     if (name == "back")       return Action::Back;
     if (name == "menu")       return Action::Menu;
+    if (name == "face_x")     return Action::FaceX;
+    if (name == "face_y")     return Action::FaceY;
     if (name == "play_pause" || name == "playpause") return Action::PlayPause;
     if (name == "home")       return Action::Home;
     if (name == "none")       return Action::None;
@@ -630,17 +928,29 @@ int InputManager::joystickHatConfigKey(int hat, Uint8 hatMask)
 //   label <button> <text>   override the footer label for a button
 void InputManager::loadUserMapping() {
     QFile f(m_dataRoot + "/input.cfg");
-    if (!f.exists())
-        return;
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    if (f.exists() && !f.open(QIODevice::ReadOnly | QIODevice::Text)) {
         qWarning("[input] could not read input.cfg: %s", qPrintable(f.errorString()));
         return;
     }
 
     QStringList rawLines;
     QTextStream in(&f);
-    while (!in.atEnd())
-        rawLines.append(in.readLine());
+    bool generated = false;
+    const bool useProfile = !m_profileId.isEmpty() || !m_previewMapping.isEmpty();
+    while (f.isOpen() && !in.atEnd()) {
+        const QString line = in.readLine();
+        if (useProfile && line == QString::fromUtf8(kGeneratedInputStart)) generated = true;
+        if (!generated) rawLines.append(line);
+        if (line == QString::fromUtf8(kGeneratedInputEnd)) generated = false;
+    }
+    if (useProfile) {
+        const auto bindings = getControllerMapping().value("bindings").toMap();
+        const auto &actions = menuBindings();
+        for (const auto &action : actions) {
+            const QString token = bindings.value(action.first).toMap().value("inputToken").toString();
+            if (!token.isEmpty()) rawLines.append(token + ' ' + action.second);
+        }
+    }
 
     bool hasHomeBinding = false;
     for (QString line : std::as_const(rawLines)) {
@@ -956,8 +1266,8 @@ QString InputManager::mpvKeyForLinuxKey(quint16 code) {
 void InputManager::noteActiveController(SDL_JoystickID which) {
     if (which == m_lastActiveController)
         return;
-    m_lastActiveController = which;
-    updateHints();
+    if (m_controllerMappingActive || m_testingController || !m_previewMapping.isEmpty()) return;
+    activateController(which);
 }
 
 QString InputManager::axisToken(Uint8 axis, int direction)
@@ -1445,10 +1755,11 @@ bool InputManager::checkGameExitCombo()
 }
 
 void InputManager::handleButton(SDL_JoystickID which, Uint8 button, bool pressed) {
+    if ((m_controllerMappingActive || m_testingController || !m_previewMapping.isEmpty()) && which != m_lastActiveController) return;
+    if (pressed) noteActiveController(which);
+    observeInput(which, buttonToken(button), pressed ? 1 : 0, false);
     updatePressedInputToken(buttonToken(button), pressed);
     if (m_controllerMappingActive) {
-        if (m_rawJoystickNames.contains(which))
-            return;
         if (!pressed)
             return;
         SDL_GameController *controller = m_controllers.value(which, nullptr);
@@ -1470,9 +1781,10 @@ void InputManager::handleButton(SDL_JoystickID which, Uint8 button, bool pressed
 }
 
 void InputManager::handleAxis(SDL_JoystickID which, Uint8 axis, Sint16 value) {
+    if ((m_controllerMappingActive || m_testingController || !m_previewMapping.isEmpty()) && which != m_lastActiveController) return;
+    observeInput(which, axisName(axis), value, true);
+    if (!m_controllerMappingActive && qAbs(int(value)) >= 16384) noteActiveController(which);
     if (m_controllerMappingActive) {
-        if (m_rawJoystickNames.contains(which))
-            return;
         const int old = m_mappingAxisState.value(axis, 0);
         int now = old;
         if (old == 0) {
@@ -1498,6 +1810,8 @@ void InputManager::handleAxis(SDL_JoystickID which, Uint8 axis, Sint16 value) {
         return;
     }
 
+    const int kAxisEngage = 32767 * qBound(10, getControllerMapping().value("menu_deadzone", 50).toInt(), 80) / 100;
+    const int kAxisRelease = kAxisEngage * 3 / 4;
     const auto it = m_axisMap.constFind(axis);
     if (it == m_axisMap.constEnd())
         return;
@@ -1531,9 +1845,13 @@ void InputManager::handleAxis(SDL_JoystickID which, Uint8 axis, Sint16 value) {
 }
 
 void InputManager::handleJoystickButton(SDL_JoystickID which, Uint8 button, bool pressed) {
+    if ((m_controllerMappingActive || m_testingController || !m_previewMapping.isEmpty()) && which != m_lastActiveController) return;
+    if (pressed) noteActiveController(which);
+    if (!hasControllerBinding(m_controllers.value(which), SDL_CONTROLLER_BINDTYPE_BUTTON, button)) observeInput(which, QString("button_%1").arg(button), pressed ? 1 : 0, false);
     if (!m_rawJoystickNames.contains(which))
         return;
     updatePressedInputToken(QStringLiteral("joy_button_%1").arg(int(button)), pressed);
+    if (m_controllerMappingActive && hasControllerBinding(m_controllers.value(which), SDL_CONTROLLER_BINDTYPE_BUTTON, button)) return;
     if (m_controllerMappingActive) {
         if (!pressed)
             return;
@@ -1541,9 +1859,6 @@ void InputManager::handleJoystickButton(SDL_JoystickID which, Uint8 button, bool
         captureMappingInput(input, which, false);
         return;
     }
-
-    if (m_controllerInputSeen.contains(which))
-        return;
 
     const Action a = m_joystickButtonMap.value(button, Action::None);
     if (a == Action::None)
@@ -1556,12 +1871,14 @@ void InputManager::handleJoystickButton(SDL_JoystickID which, Uint8 button, bool
 }
 
 void InputManager::handleJoystickAxis(SDL_JoystickID which, Uint8 axis, Sint16 value) {
+    if ((m_controllerMappingActive || m_testingController || !m_previewMapping.isEmpty()) && which != m_lastActiveController) return;
+    if (!hasControllerBinding(m_controllers.value(which), SDL_CONTROLLER_BINDTYPE_AXIS, axis)) observeInput(which, QString("axis_%1").arg(axis), value, true);
+    if (!m_controllerMappingActive && qAbs(int(value)) >= 16384) noteActiveController(which);
     if (!m_rawJoystickNames.contains(which))
-        return;
-    if (!m_controllerMappingActive && m_controllerInputSeen.contains(which))
         return;
 
     const qint64 key = joystickInputKey(which, axis);
+    if (m_controllerMappingActive && hasControllerBinding(m_controllers.value(which), SDL_CONTROLLER_BINDTYPE_AXIS, axis)) return;
     if (m_controllerMappingActive) {
         const int old = m_mappingJoystickAxisState.value(key, 0);
         int now = old;
@@ -1586,6 +1903,8 @@ void InputManager::handleJoystickAxis(SDL_JoystickID which, Uint8 axis, Sint16 v
         return;
     }
 
+    const int kAxisEngage = 32767 * qBound(10, getControllerMapping().value("menu_deadzone", 50).toInt(), 80) / 100;
+    const int kAxisRelease = kAxisEngage * 3 / 4;
     const auto it = m_joystickAxisMap.constFind(axis);
     if (it == m_joystickAxisMap.constEnd())
         return;
@@ -1622,12 +1941,14 @@ void InputManager::handleJoystickAxis(SDL_JoystickID which, Uint8 axis, Sint16 v
 }
 
 void InputManager::handleJoystickHat(SDL_JoystickID which, Uint8 hat, Uint8 value) {
+    if ((m_controllerMappingActive || m_testingController || !m_previewMapping.isEmpty()) && which != m_lastActiveController) return;
+    if (value) noteActiveController(which);
+    if (!hasControllerBinding(m_controllers.value(which), SDL_CONTROLLER_BINDTYPE_HAT, hat)) observeInput(which, QString("hat_%1").arg(hat), value, false);
     if (!m_rawJoystickNames.contains(which))
-        return;
-    if (!m_controllerMappingActive && m_controllerInputSeen.contains(which))
         return;
 
     const qint64 key = joystickInputKey(which, hat);
+    if (m_controllerMappingActive && hasControllerBinding(m_controllers.value(which), SDL_CONTROLLER_BINDTYPE_HAT, hat)) return;
     if (m_controllerMappingActive) {
         const Uint8 old = m_mappingJoystickHatState.value(key, SDL_HAT_CENTERED);
         if (value == old)
@@ -1753,7 +2074,10 @@ void InputManager::onRepeatTick() {
 }
 
 bool InputManager::windowActive() const {
-#ifdef Q_OS_LINUX
+#ifdef TATER_TUBE_STEAM_BUILD
+    // Gamescope may retain Qt focus during fullscreen mpv playback.
+    return !m_fullscreenPlayerActive && m_window && m_window->isVisible();
+#elif defined(Q_OS_LINUX)
     // EGLFS can report the kiosk window as inactive even while it owns the only
     // screen. Keep routing remote/gamepad actions through QML on Pi; Player
     // views forward those same keys to mpv during playback.
@@ -1814,6 +2138,8 @@ int InputManager::qtKeyForAction(Action a) {
     case Action::Select:    return Qt::Key_Return;
     case Action::Back:      return Qt::Key_Escape;
     case Action::Menu:      return Qt::Key_Menu;
+    case Action::FaceX:     return Qt::Key_X;
+    case Action::FaceY:     return Qt::Key_Y;
     case Action::PlayPause: return Qt::Key_Space;
     case Action::Home:      return 0;
     case Action::None:      break;
@@ -1833,6 +2159,8 @@ QString InputManager::mpvKeyForAction(Action a) {
     case Action::Select:    return QStringLiteral("ENTER");
     case Action::Back:      return QStringLiteral("ESC");
     case Action::Menu:      return QStringLiteral("MENU");
+    case Action::FaceX:
+    case Action::FaceY:     return QString();
     case Action::PlayPause: return QStringLiteral("SPACE");
     case Action::Home:      return QString();
     case Action::None:      break;
@@ -2048,6 +2376,8 @@ void InputManager::updateHints() {
     h["browse"]     = QStringLiteral("[►]");
     h["back"]       = QStringLiteral("[ESC]");
     h["select"]     = QStringLiteral("[ENTER]");
+    h["face_x"]     = QStringLiteral("X");
+    h["face_y"]     = QStringLiteral("Y");
     h["play_pause"] = QStringLiteral("[SPACE]");
 
     if (m_lastInputDevice == QStringLiteral("gamepad")) {
@@ -2068,6 +2398,10 @@ void InputManager::updateHints() {
             }
             return QString();  // unbound → keep keyboard label
         };
+        const QString x = buttonLabel(Action::FaceX);
+        const QString y = buttonLabel(Action::FaceY);
+        if (!x.isEmpty()) h["face_x"] = x;
+        if (!y.isEmpty()) h["face_y"] = y;
         const QString back = buttonLabel(Action::Back);
         const QString select = buttonLabel(Action::Select);
         const QString playPause = buttonLabel(Action::PlayPause);

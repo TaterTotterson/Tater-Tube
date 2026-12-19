@@ -1,5 +1,6 @@
 import QtQuick
 import Components
+import "FeatureMenu.js" as Features
 
 FocusScope {
     id: settingsRoot
@@ -12,6 +13,7 @@ FocusScope {
 
     property var appSettings: ({})
     property var installedModules: []
+    property var featureValues: ({})
 
     // Flat model: mix of section headers and rows
     property var settingsItems: []
@@ -65,6 +67,7 @@ FocusScope {
     function refreshSettingsContext() {
         var cfg = appCore.get_settings()
         appSettings = cfg.app || {}
+        featureValues = cfg.modules || {}
         installedModules = appCore.get_installed_modules()
     }
 
@@ -74,6 +77,9 @@ FocusScope {
         refreshSettingsContext()
         var items = []
 
+        var server = featureValues["com.240mp.usenet"] || {}
+        items.push({ type: "action", action: "server", label: "Tater Tube Server",
+                     value: server.tater_server_url && server.tater_server_token ? "PAIRED" : "SET UP" })
         items.push({ type: "settings_category", label: "Appearance", sectionKey: "appearance" })
         items.push({ type: "settings_category", label: "Menu Sounds", sectionKey: "menu_sounds" })
         items.push({ type: "settings_category", label: "Features", sectionKey: "features" })
@@ -101,7 +107,8 @@ FocusScope {
         refreshSettingsContext()
 
         var items = []
-        items.push({ type: "section", label: sectionTitle(sectionKey) + ":" })
+        if (sectionKey !== "features")
+            items.push({ type: "section", label: sectionTitle(sectionKey) + ":" })
 
         if (sectionKey === "appearance") {
             buildAppearanceItems(items)
@@ -131,24 +138,12 @@ FocusScope {
         ]
         var custom = appCore.getCustomColorScheme()
         if (Object.keys(custom).length === 5) colorOpts.push("Custom")
-        var showMascots = appSettings["show_module_mascots"]
-        if (showMascots === undefined || showMascots === null || showMascots === "")
-            showMascots = true
-        showMascots = showMascots === true || showMascots === "ON" || showMascots === "true" || showMascots === "1"
         items.push({
             type: "list_single",
             key: "color_scheme",
             label: "Theme",
             options: colorOpts,
             value: appSettings["color_scheme"] || "Off Air",
-            moduleId: ""
-        })
-        items.push({
-            type: "toggle",
-            key: "show_module_mascots",
-            label: "Menu Mascots",
-            value: showMascots ? "ON" : "OFF",
-            enabled: showMascots,
             moduleId: ""
         })
         if ((appSettings["color_scheme"] || "Off Air") === "Off Air") {
@@ -169,11 +164,17 @@ FocusScope {
                 type: "toggle", key: "theme_lighting_enabled", label: "Theme Lighting",
                 value: lightingEnabled ? "ON" : "OFF", enabled: lightingEnabled, moduleId: ""
             })
+            if (!lightingEnabled) return
             items.push({
                 type: "list_single", key: "theme_lighting_brightness", label: "LED Brightness",
                 options: ["10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"],
                 value: root.clampInt(appSettings["theme_lighting_brightness"], 10, 100, 30) + "%",
                 moduleId: ""
+            })
+            var pulse = Features.isOn(appSettings.music_pulse_enabled, true)
+            items.push({
+                type: "toggle", key: "music_pulse_enabled", label: "Music Pulse",
+                value: pulse ? "ON" : "OFF", enabled: pulse, moduleId: ""
             })
         }
     }
@@ -185,11 +186,6 @@ FocusScope {
             : !(enabledValue === false || enabledValue === 0 || enabledValue === "0"
                 || String(enabledValue).trim().toLowerCase() === "off"
                 || String(enabledValue).trim().toLowerCase() === "false")
-        var packs = ["Soft Touch", "Rental Night", "Haunted Tape"]
-        var selectedPack = appSettings["menu_sound_pack"] || "Soft Touch"
-        if (packs.indexOf(selectedPack) < 0)
-            selectedPack = "Soft Touch"
-
         items.push({
             type: "toggle",
             key: "menu_sounds_enabled",
@@ -202,10 +198,17 @@ FocusScope {
             type: "list_single",
             key: "menu_sound_pack",
             label: "Sound Pack",
-            options: packs,
-            value: selectedPack,
+            options: appCore.menuSoundPacks,
+            value: appCore.menuSoundPack(),
             moduleId: ""
         })
+        if (enabled) {
+            var dialup = Features.isOn(appSettings.rom_dialup_sound, false)
+            items.push({
+                type: "toggle", key: "rom_dialup_sound", label: "ROM Download Dial-Up",
+                value: dialup ? "ON" : "OFF", enabled: dialup, moduleId: ""
+            })
+        }
     }
 
     function buildSystemItems(items) {
@@ -241,7 +244,7 @@ FocusScope {
             value: clockParts.period
         })
 
-        if (!appCore.handheldBuild) {
+        if (!appCore.handheldBuild && !appCore.steamBuild) {
             var ssh = settingsRoot.refreshSshInfo()
             items.push({
                 type: "ssh_toggle",
@@ -263,26 +266,25 @@ FocusScope {
         if (appCore.handheldBuild)
             items.push({ type: "action", action: "device_settings",
                          label: "Device Settings", value: "OPEN" })
+        items.push({ type: "action", action: "connection_checks", label: "Connection Checks", value: "OPEN" })
+        items.push({ type: "action", action: "game_storage", label: "Game Storage", value: "OPEN" })
+        items.push({ type: "action", action: "controls_guide", label: "Quick Controls Guide", value: "OPEN" })
         items.push({ type: "action", action: "check_updates", label: "Check For Updates", value: root.appVersion })
     }
 
     function buildFeatureItems(items) {
-        // MODULES section — only show modules with has_settings
-        var hasModuleSettings = false
-        for (var i = 0; i < installedModules.length; i++) {
-            if (installedModules[i].has_settings) { hasModuleSettings = true; break }
+        for (var i = 0; i < installedModules.length; ++i) {
+            var m = installedModules[i]
+            if (!m.has_settings) continue
+            var toggle = appCore.get_module_settings_schema(m.id).find(function(item) {
+                return item.key === "enabled" && item.type === "toggle"
+            })
+            var value = toggle ? Features.isOn((featureValues[m.id] || {}).enabled, toggle.default) : false
+            items.push({type: "submenu", label: m.name, moduleId: m.id,
+                        canToggle: !!toggle, value: toggle ? (value ? "ON" : "OFF") : ""})
         }
-
-        if (hasModuleSettings) {
-            for (var j = 0; j < installedModules.length; j++) {
-                var m = installedModules[j]
-                if (m.has_settings) {
-                    items.push({ type: "submenu", label: m.name, moduleId: m.id })
-                }
-            }
-        } else {
-            items.push({ type: "status", label: "No Feature Settings", value: "" })
-        }
+        if (items.length === 0)
+            items.push({type: "status", label: "No feature settings", value: ""})
     }
 
     function bumperSettingEnabled(key) {
@@ -308,11 +310,7 @@ FocusScope {
         items.push({ type: "section", label: "Live TV:" })
         addBumperToggle(items, "tater_bumpers_live_tv", "Live TV Breaks")
 
-        items.push({ type: "section", label: "Video On Demand:" })
-        addBumperToggle(items, "tater_bumpers_vod_movies", "Before Movies")
-        addBumperToggle(items, "tater_bumpers_vod_series", "Between Episodes")
-
-        items.push({ type: "section", label: "Server Local:" })
+        items.push({ type: "section", label: "The Tube:" })
         addBumperToggle(items, "tater_bumpers_local_movies", "Before Movies")
         addBumperToggle(items, "tater_bumpers_local_series", "Between Episodes")
 
@@ -326,7 +324,12 @@ FocusScope {
     function buildBluetoothItems(items) {
         if (appCore.handheldBuild) {
             items.push({ type: "action", action: "device_bluetooth", label: "Bluetooth Devices", value: "OPEN" })
-            items.push({ type: "action", action: "map_controller", label: "Map Controller",
+            items.push({ type: "action", action: "map_controller", label: "Controller Setup",
+                         value: inputManager.gamepadConnected ? "READY" : "NO PAD" })
+            return
+        }
+        if (appCore.steamBuild) {
+            items.push({ type: "action", action: "map_controller", label: "Controller Setup",
                          value: inputManager.gamepadConnected ? "READY" : "NO PAD" })
             return
         }
@@ -381,7 +384,7 @@ FocusScope {
         items.push({
             type: "action",
             action: "map_controller",
-            label: "Map Controller",
+            label: "Controller Setup",
             value: inputManager.gamepadConnected ? "READY" : "NO PAD"
         })
     }
@@ -709,6 +712,10 @@ FocusScope {
             enabled: enabled
         })
         appCore.save_setting(row.moduleId || "", row.key, enabled)
+        if (row.key === "theme_lighting_enabled") {
+            buildSectionModel("appearance", rowIndex)
+            selectSettingsIndex(rowIndex)
+        }
     }
 
     function setClockPartValue(rowIndex, row, newVal) {
@@ -767,7 +774,7 @@ FocusScope {
             ]
         } else {
             if (status === "available" && !result.canInstall)
-                updateMessage = updateMessage + (appCore.handheldBuild ? " OTA SETUP IS REQUIRED." : " INSTALL FROM THE PI IMAGE.")
+                updateMessage = updateMessage + (appCore.handheldBuild ? " OTA SETUP IS REQUIRED." : appCore.steamBuild ? " RUN THE DESKTOP INSTALLER." : " INSTALL FROM THE PI IMAGE.")
             updateOptions = [{ label: "OK", action: "cancel" }]
         }
         updateChoiceIndex = 0
@@ -777,7 +784,7 @@ FocusScope {
         if ((result.status || "") === "started") {
             updateBusy = true
             updateMessage = result.message || "INSTALLING UPDATE. TATER TUBE WILL RESTART."
-            updateDetail = appCore.handheldBuild ? "KEEP POWER CONNECTED" : "SWITCHING TO UPDATE PROGRESS"
+            updateDetail = appCore.handheldBuild ? "KEEP POWER CONNECTED" : appCore.steamBuild ? "KEEP TATER TUBE OPEN" : "SWITCHING TO UPDATE PROGRESS"
             updateOptions = []
         } else {
             updateBusy = false
@@ -835,28 +842,21 @@ FocusScope {
     }
 
     // Header
-    AppBar {
-        iconSource: "../../assets/images/settings.svg"
-        iconHeight: root.sh * 0.075
+    RetroFrame {
+        id: chrome
         title: "Settings"
-        subtitle: settingsMode === "bluetooth_scan"
-            ? "Gamepad Scan"
-            : (settingsMode === "section" ? sectionTitle(activeSection) : root.appVersion)
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
+        subtitle: settingsMode === "bluetooth_scan" ? "Gamepad Scan"
+                  : settingsMode === "section" ? sectionTitle(activeSection) : root.appVersion
+        readonly property var choice: settingsItems[settingsList.currentIndex] || ({})
+        action: choice.canToggle ? "Settings" : choice.type === "toggle" ? "Change" : "Select"
+        extraAction: choice.canToggle ? "On/Off" : ["list_single","clock_part","argon_fan"].includes(choice.type) ? "Change" : ""
     }
 
     ListView {
         id: settingsList
         model: settingsItems
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop //120
-        anchors.leftMargin: root.contentLeft //74
-        width: root.contentWidth //492
-        height: root.contentHeight //252
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
         clip: true
         focus: true
 
@@ -871,6 +871,10 @@ FocusScope {
 
         Keys.onLeftPressed: {
             var row = settingsItems[currentIndex]
+            if (row && row.canToggle) {
+                appCore.save_setting(row.moduleId, "enabled", false)
+                return
+            }
             if (row && (row.type === "list_single" || row.type === "clock_part" || row.type === "argon_fan")) {
                 var opts = row.options
                 var idx = opts.indexOf(row.value)
@@ -887,6 +891,10 @@ FocusScope {
 
         Keys.onRightPressed: {
             var row = settingsItems[currentIndex]
+            if (row && row.canToggle) {
+                appCore.save_setting(row.moduleId, "enabled", true)
+                return
+            }
             if (row && (row.type === "list_single" || row.type === "clock_part" || row.type === "argon_fan")) {
                 var opts = row.options
                 var idx = opts.indexOf(row.value)
@@ -905,6 +913,8 @@ FocusScope {
             var row = settingsItems[currentIndex]
             if (row && row.type === "settings_category") {
                 settingsRoot.openSettingsSection(row.sectionKey, currentIndex)
+            } else if (row && row.action === "server") {
+                settingsRoot.navigateTo("views/ModuleSettings.qml", {serverSettings:true}, {currentIndex:currentIndex})
             } else if (row && row.type === "submenu") {
                 settingsRoot.rememberSettingsIndex(currentIndex)
                 settingsRoot.navigateTo("views/ModuleSettings.qml", { moduleId: row.moduleId }, {
@@ -913,6 +923,11 @@ FocusScope {
                 })
             } else if (row && row.type === "action" && (row.action === "device_settings" || row.action === "device_bluetooth")) {
                 settingsRoot.navigateTo("views/DeviceSettings.qml", { section: row.action === "device_bluetooth" ? "bluetooth" : "home" }, {
+                    currentIndex: settingsList.currentIndex, sectionKey: activeSection
+                })
+            } else if (row && row.type === "action" && (row.action === "connection_checks" || row.action === "game_storage" || row.action === "controls_guide")) {
+                settingsRoot.rememberSettingsIndex(currentIndex)
+                settingsRoot.navigateTo("views/SystemTools.qml", { section: row.action === "game_storage" ? "storage" : row.action === "controls_guide" ? "guide" : "diagnostics" }, {
                     currentIndex: settingsList.currentIndex, sectionKey: activeSection
                 })
             } else if (row && row.type === "action" && row.action === "check_updates") {
@@ -958,89 +973,19 @@ FocusScope {
             }
         }
 
-        delegate: Item {
-            width: settingsList.width
-            height: root.menuRowHeight //28
-
-            // --- SECTION LABEL ---
-            Text {
-                visible: modelData.type == "section"
-                text: modelData.label || ""
-                color: root.secondaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                topPadding: root.sh * 0.0020833 //1
-                leftPadding: root.sw * 0.009375 //6
-                rightPadding: root.sw * 0.009375 //6
-                font.pixelSize: root.uiFont(0.0291667) //14
-            }
-
-            // --- SELECTABLE ROW ---
-            Rectangle {
-                visible: modelData.type !== "section"
-                anchors.fill: parent
-                color: settingsList.currentIndex === index ? root.accentColor : "transparent"
-
-                // Label
-                Text {
-                    text: modelData.label || ""
-                    color: settingsList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 0
-                    width: parent.width * 0.62
-                    elide: Text.ElideRight
-                    topPadding: root.sh * 0.0041667 //2
-                    leftPadding: root.sw * 0.009375 //6
-                    rightPadding: root.sw * 0.009375 //6
-                    bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-
-                // Value / arrow indicator
-                Row {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: parent.right
-                    anchors.rightMargin: root.sw * 0.009375 //6
-                    spacing: root.sw * 0.00625 //4
-
-                    Text {
-                        visible: modelData.type === "list_single" || modelData.type === "clock_part" || modelData.type === "toggle" || (modelData.type === "argon_fan" && modelData.available === true) || (modelData.type === "ssh_toggle" && modelData.available === true) || (modelData.type === "bluetooth_toggle" && modelData.available === true)
-                        text: "\u25C4"
-                        color: settingsList.currentIndex === index ? root.surfaceColor : root.tertiaryColor
-                        font.family: root.globalFont
-                        anchors.verticalCenter: parent.verticalCenter
-                        topPadding: root.sh * 0.0041667 //2
-                        bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.uiFont(0.0375) //18
-                    }
-                    Text {
-                        visible: modelData.type === "list_single" || modelData.type === "clock_part" || modelData.type === "toggle" || modelData.type === "argon_fan" || modelData.value !== undefined
-                        text: modelData.value || ""
-                        color: settingsList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                        font.family: root.globalFont
-                        font.capitalization: Font.AllUppercase
-                        anchors.verticalCenter: parent.verticalCenter
-                        topPadding: root.sh * 0.0041667 //2
-                        leftPadding: root.sw * 0.009375 //6
-                        rightPadding: root.sw * 0.009375 //6
-                        bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize:root.uiFont(0.05) //24
-                    }
-                    Text {
-                        visible: modelData.type === "settings_category" || modelData.type === "submenu" || modelData.type === "list_single" || modelData.type === "clock_part" || modelData.type === "toggle" || (modelData.type === "argon_fan" && modelData.available === true) || modelData.type === "action" || modelData.type === "bluetooth_device" || modelData.type === "bluetooth_known" || modelData.type === "bluetooth_forget" || (modelData.type === "ssh_toggle" && modelData.available === true) || (modelData.type === "bluetooth_toggle" && modelData.available === true)
-                        text: "\u25BA"
-                        color: settingsList.currentIndex === index ? root.surfaceColor : root.tertiaryColor
-                        font.family: root.globalFont
-                        anchors.verticalCenter: parent.verticalCenter
-                        topPadding: root.sh * 0.0041667 //2
-                        bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.uiFont(0.0375) //18
-                    }
-                }
-            }
+        delegate: RetroRow {
+            readonly property bool headerRow: modelData.type === "section"
+            readonly property bool cycle: modelData.canToggle === true || ["list_single","clock_part"].includes(modelData.type)
+                || (modelData.available === true && ["argon_fan","ssh_toggle","bluetooth_toggle"].includes(modelData.type))
+            readonly property string value: modelData.value === undefined ? "" : String(modelData.value)
+            unit: chrome.unit; height: chrome.row
+            selected: !headerRow && settingsList.currentIndex === index
+            band: !headerRow && index%2 === 0
+            size: headerRow ? 3.4 : 4.4
+            label: modelData.label || ""
+            detail: cycle ? "◄ " + value + " ►" : value
+            arrow: !cycle && !headerRow
+            symbol: settingsRoot.settingsMode === "main" ? "list" : ""
         }
     }
 

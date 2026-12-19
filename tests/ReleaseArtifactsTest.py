@@ -20,6 +20,53 @@ def load(name):
 
 
 RELEASE, JOIN, PUBLISH = (load(name) for name in ('release-artifacts', 'join-images', 'publish-release'))
+MIGRATION = load('prepare-steam-migration')
+
+
+class SteamMigrationTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.source = Path(temp.name)
+        self.output = self.source / 'legacy'
+        config = {'repository': MIGRATION.REPO, 'tag': MIGRATION.TAG,
+                  'pi_manifest': {'version': MIGRATION.TAG, 'app_version': '2.0.0'}}
+        items = []
+        for _, name in RELEASE.steam_downloads(config):
+            path = self.source / name
+            path.write_bytes(name.encode())
+            items.append({'name': name, 'sha256': RELEASE.digest(path), 'bytes': path.stat().st_size})
+        RELEASE.write_steam_manifest(config, self.source, items)
+        self.checksums()
+
+    def checksums(self):
+        (self.source / 'SHA256SUMS.txt').write_text(''.join(
+            f'{RELEASE.digest(self.source / name)}  {name}\n' for name in MIGRATION.FILES))
+
+    def test_old_installer_names_and_new_feed(self):
+        MIGRATION.prepare(self.source, self.output)
+        manifest = json.loads((self.output / 'update-manifest.json').read_text())
+        self.assertEqual(manifest['target'], 'linux-x86_64')
+        self.assertTrue(manifest['manifest_url'].endswith('/steam-update-manifest.json'))
+        self.assertFalse((self.output / 'steam-update-manifest.json').exists())
+        self.assertEqual(RELEASE.digest(self.output / MIGRATION.ARCHIVE), manifest['binary_sha256'])
+        for line in (self.output / 'SHA256SUMS.txt').read_text().splitlines():
+            sha, name = line.split('  ')
+            self.assertEqual(RELEASE.digest(self.output / name), sha)
+
+    def test_refuses_changed_archive(self):
+        (self.source / MIGRATION.ARCHIVE).write_bytes(b'truncated')
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            MIGRATION.prepare(self.source, self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_refuses_pi_update_even_with_correct_checksums(self):
+        path = self.source / 'steam-update-manifest.json'
+        RELEASE.write_json(path, {**json.loads(path.read_text()), 'target': 'linux-arm64'})
+        self.checksums()
+        with self.assertRaisesRegex(ValueError, 'Steam manifest'):
+            MIGRATION.prepare(self.source, self.output)
+        self.assertFalse(self.output.exists())
 
 
 class ReleaseArtifactsTest(unittest.TestCase):
@@ -34,6 +81,10 @@ class ReleaseArtifactsTest(unittest.TestCase):
     def fixtures(self):
         artifacts = self.root / 'artifacts'
         app = artifacts / 'tarball-linux-arm64' / f'Tater-Tube-{self.tag}-linux-arm64.tar.gz'
+        steam = artifacts / 'steam-linux-x86_64'
+        steam.mkdir(parents=True)
+        for _, name in RELEASE.steam_downloads(self.config):
+            (steam / name).write_bytes(('Fixture ' + name).encode())
         app.parent.mkdir(parents=True)
         app.write_bytes(b'Pi application fixture')
         for profile in self.config['pi_profiles']:

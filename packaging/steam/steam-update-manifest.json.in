@@ -1,0 +1,8 @@
+{
+  "version": "v@PROJECT_VERSION@",
+  "app_version": "@PROJECT_VERSION@",
+  "target": "linux-x86_64",
+  "channel": "stable",
+  "repo": "https://github.com/TaterTotterson/Tater-Tube-Retro",
+  "manifest_url": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/latest/download/steam-update-manifest.json"
+}

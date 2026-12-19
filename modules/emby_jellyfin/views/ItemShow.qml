@@ -135,203 +135,59 @@ FocusScope {
     // UI
     // ---
 
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
-        title: moduleRoot.moduleName
-        subtitle: libraryName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
+    RetroFrame {
+        id: chrome
+        title: "Series"; subtitle: libraryName
+        action: focusRow ? "Open" : item.viewOffset ? "Resume" : "Play"
+        notice: isLoading ? "Loading..." : ""
     }
-
-    Text {
-        visible: isLoading
-        text: "LOADING..."
-        color: root.tertiaryColor
-        font.family: root.globalFont
-        anchors.centerIn: parent
-        font.pixelSize: root.uiFont(0.05) //24
+    MediaBanner {
+        id: banner
+        frame: chrome; section: "vod"
+        heading: "Series"
+        title: item.title || ""
+        summary: [item.year, seasons.length + (seasons.length === 1 ? " season" : " seasons")].filter(Boolean).join(" • ")
+        selected: focusRow === 0; action: item.viewOffset ? "Resume" : "Play"
+        picture: item.backdrop || item.poster || ""; fit: !item.backdrop
+        column: "Seasons"; status: "Progress"
     }
-
+    ListView {
+        id: seasonList
+        model: seasons; clip: true
+        x: chrome.inset; y: banner.y+banner.height
+        width: chrome.span; height: chrome.space-banner.height-summaryContainer.height
+        delegate: RetroRow {
+            unit: chrome.unit; height: chrome.row
+            selected: focusRow === 1 && seasonList.currentIndex === index
+            band: index%2 === 0; symbol: "tube"
+            label: modelData.title || ""
+            detail: modelData.leafCount ? (modelData.viewedLeafCount || 0) + "/" + modelData.leafCount : "Open"
+            progress: modelData.leafCount ? (modelData.viewedLeafCount || 0)/modelData.leafCount : -1
+        }
+    }
     Item {
-        visible: !isLoading
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop //120
-        anchors.leftMargin: root.contentLeft //74
-        width: root.contentWidth //492
-        height: root.contentHeight //252
+        id: summaryContainer
+        x: chrome.inset; y: seasonList.y+seasonList.height
+        width: chrome.span; height: item.summary ? chrome.row : 0
         clip: true
-
-        Row {
-            id: showDetails
-            height: root.sh * 0.2916667 //140
-            spacing: root.sw * 0.0375 //24
-
-            // PLAY / RSUM button
-            Rectangle {
-                id: playButton
-                color: focusRow === 0 ? root.accentColor : root.surfaceColor
-                border.color: focusRow === 0 ? root.accentColor : root.tertiaryColor
-                width: root.sw * 0.1875 //120
-                height: root.sh * 0.1166667 //56
-                border.width: root.sh * 0.003125 //2
-
-                Text {
-                    anchors.centerIn: parent
-                    text: (item.viewOffset && item.viewOffset > 0) ? "RSUM \u25BA" : "PLAY \u25BA"
-                    color: focusRow === 0 ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-            }
-
-            Column {
-                topPadding: root.sh * 0.0083333 //4
-                width: root.sw * 0.54375 //348
-                spacing: root.sh * 0.0166667 //8
-
-                //Name
-                Text {
-                    text: item.title || ""
-                    color: root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    width: parent.width
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-
-                // Seasons & Year
-                Text {
-                    text: {
-                        var parts = []
-                        var sc = seasons.length
-                        if (item.year) parts.push(String(item.year))
-                        if (sc > 0) parts.push(sc + (sc === 1 ? " SEASON" : " SEASONS"))
-                        return parts.join(" - ")
-                    }
-                    color: root.secondaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    width: parent.width
-                    font.pixelSize: root.uiFont(0.0333333) //16
-                }
-
-                Item {
-                    id: summaryContainer
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: root.sh * 0.1375 //66
-                    clip: true
-
-                    Text {
-                        id: summaryText
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        text: item.summary || ""
-                        color: root.primaryColor
-                        font.family: root.globalFont
-                        wrapMode: Text.WordWrap
-                        font.pixelSize: root.uiFont(0.0291667) //14
-                        lineHeight: 1.3
-                    }
-
-                    SequentialAnimation {
-                        running: item.summary !== null && summaryText.implicitHeight > summaryContainer.height
-                        loops: Animation.Infinite
-                        onRunningChanged: if (!running) summaryText.y = 0
-                        PauseAnimation { duration: 3000 }
-                        NumberAnimation {
-                            target: summaryText; property: "y"
-                            to: summaryContainer.height - summaryText.implicitHeight
-                            duration: Math.abs(to) * 120
-                        }
-                        PauseAnimation { duration: 4000 }
-                        PropertyAction { target: summaryText; property: "y"; value: 0 }
-                    }
-                }
-            }
+        RetroText {
+            id: summaryText
+            width: parent.width; text: item.summary || ""
+            wrapMode: Text.WordWrap; font.capitalization: Font.MixedCase
+            font.pixelSize: Math.round(chrome.unit*3.4)
         }
-
-        // Seasons
-        Text {
-            id: seasonListLabel
-            anchors.top: showDetails.bottom
-            text: "Seasons:"
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            anchors.topMargin: root.sh * 0.0145833 //7
-            leftPadding: root.sw * 0.009375 //6;
-            rightPadding: root.sw * 0.009375 //6;
-            font.pixelSize: root.uiFont(0.0291667) //14
-        }
-
-        // Season List
-        ListView {
-            id: seasonList
-            model: seasons
-            anchors.top: seasonListLabel.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.topMargin: root.sh * 0.0145833 //7
-            height: root.sh * 0.175 //84
-            clip: true
-
-            delegate: Item {
-                width: seasonList.width
-                height: root.menuRowHeight //28
-
-                Item {
-                    id: textClip
-                    width: Math.min(rowText.implicitWidth, seasonList.width)
-                    height: parent.height
-                    clip: true
-
-                    Rectangle {
-                        color: root.accentColor
-                        anchors.fill: rowText
-                        visible: seasonList.currentIndex === index && focusRow === 1
-                    }
-
-                    Text {
-                        id: rowText
-                        text: modelData.title || ""
-                        color: (seasonList.currentIndex === index && focusRow === 1)
-                               ? root.surfaceColor : root.primaryColor
-                        font.family: root.globalFont
-                        font.capitalization: Font.AllUppercase
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: 0
-                        topPadding: root.sh * 0.0041667 //2
-                        leftPadding: root.sw * 0.009375 //6
-                        rightPadding: root.sw * 0.009375 //6
-                        bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.uiFont(0.05) //24
-                    }
-
-                    SequentialAnimation {
-                        running: (seasonList.currentIndex === index) &&
-                                 (focusRow === 1) &&
-                                 (rowText.implicitWidth > textClip.width)
-                        loops: Animation.Infinite
-                        onRunningChanged: if (!running) rowText.x = 0
-                        PauseAnimation { duration: 1500 }
-                        NumberAnimation {
-                            target: rowText; property: "x"
-                            to: textClip.width - rowText.implicitWidth
-                            duration: Math.abs(to) * 20
-                        }
-                        PauseAnimation { duration: 2000 }
-                        PropertyAction { target: rowText; property: "x"; value: 0 }
-                    }
-                }
+        SequentialAnimation {
+            running: summaryText.implicitHeight > summaryContainer.height && root.menuAnimationsActive !== false
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) summaryText.y = 0
+            PauseAnimation { duration: 3000 }
+            NumberAnimation {
+                target: summaryText; property: "y"
+                to: summaryContainer.height - summaryText.implicitHeight
+                duration: Math.abs(to) * 120
             }
+            PauseAnimation { duration: 4000 }
+            PropertyAction { target: summaryText; property: "y"; value: 0 }
         }
     }
-
 }

@@ -60,6 +60,42 @@ class ReleaseInventoryTest(unittest.TestCase):
         for name, item in files.items():
             if name != 'SHA256SUMS.txt': self.assertIn(item['sha256'] + '  ' + name, sums)
 
+    def test_steam_and_pi_have_independent_archives(self):
+        output, files = self.collect()
+        steam = json.loads((output / 'assets/steam-update-manifest.json').read_text())
+        pi = json.loads((output / 'assets/update-manifest.json').read_text())
+        archive = 'Tater-Tube-Steam-' + self.config['tag'] + '-linux-x86_64.tar.zst'
+        self.assertEqual(steam['target'], 'linux-x86_64')
+        self.assertEqual(steam['binary_sha256'], files[archive]['sha256'])
+        self.assertEqual(steam['binary_bytes'], files[archive]['bytes'])
+        self.assertTrue(steam['binary_archive'].endswith('/' + archive))
+        self.assertTrue(steam['manifest_url'].endswith('/latest/download/steam-update-manifest.json'))
+        self.assertTrue(pi['binary_archive'].endswith('-linux-arm64.tar.gz'))
+        self.assertNotEqual(pi['binary_sha256'], steam['binary_sha256'])
+        self.assertIn('Install-Tater-Tube.desktop', (output / 'release-notes.md').read_text())
+
+    def test_release_summary_precedes_downloads_and_links_to_tagged_docs(self):
+        output, _ = self.collect()
+        notes = (output / 'release-notes.md').read_text()
+        intro, downloads = notes.split('## Downloads', 1)
+        tag = self.config['tag']
+        self.assertIn(f"What's changed in Tater Tube Retro {tag}", intro)
+        for line in self.config['pi_manifest']['notes']:
+            self.assertIn('- ' + line, intro)
+        self.assertIn(f'/blob/{tag}/CHANGELOG.md', intro)
+        self.assertIn(f'/blob/{tag}/README.md', intro)
+        self.assertIn('Install-Tater-Tube.desktop', downloads)
+
+    def test_missing_steam_or_wrong_architecture_blocks_publication(self):
+        group = self.artifacts / 'steam-linux-x86_64'
+        next(group.glob('*.tar.zst')).rename(group / 'wrong-arm64.tar.zst')
+        self.make_reports()
+        with self.assertRaisesRegex(ValueError, 'Steam assets'):
+            self.collect()
+        shutil.rmtree(self.reports / group.name)
+        with self.assertRaisesRegex(ValueError, 'Incomplete release'):
+            self.collect()
+
     def test_missing_device_build_stops_publication(self):
         shutil.rmtree(self.reports / ('handheld-' + self.config['handhelds'][0]['id']))
         with self.assertRaisesRegex(ValueError, 'Incomplete release'):

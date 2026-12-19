@@ -35,8 +35,7 @@ class MuosImageTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'Missing handheld module runtimes'):
                 IMAGE.validate_module_runtimes(app)
             vendor = app / 'usr/share/240mp/vendor'
-            for name in ('handheld/bin/yt-dlp', 'handheld/bin/qjs', 'handheld/bin/deno', 'handheld/bin/rclone',
-                         'handheld/libexec/retro-mount', 'handheld/libexec/nas_dns.py', 'moonlight-sdl/bin/moonlight',
+            for name in ('moonlight-sdl/bin/moonlight',
                          'moonlight-sdl/bin/moonlight.bin', 'ports/sm64coopdx/sm64coopdx',
                          'ports/shipwright/soh.elf', 'ports/2ship2harkinian/2s2h.elf',
                          'ports/starship/starship', 'ports/spaghettikart/Spaghettify',

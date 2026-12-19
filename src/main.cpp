@@ -20,10 +20,10 @@
 #endif
 
 #include "AppCore.h"
+#include "ui/StaticBackgroundProvider.h"
 #include "platform/RuntimePlatform.h"
 #include "platform/DeviceSettingsBackend.h"
-#include "modules/local_files/LocalFilesBackend.h"
-#include "modules/emby_jellyfin/EmbyJellyfinBackend.h"
+#include "platform/SystemToolsBackend.h"
 #include "modules/retro/RetroBackend.h"
 #include "modules/youtube_playlist/YouTubePlaylistBackend.h"
 #include "modules/moonlight/MoonlightBackend.h"
@@ -115,9 +115,10 @@ int main(int argc, char *argv[]) {
 #endif
 #ifdef Q_OS_MAC
     QGuiApplication::setOverrideCursor(Qt::BlankCursor);
-    hideMacOSMenuBar();
-    int macW = macMainScreenWidth();
-    int macH = macMainScreenHeight();
+    const bool nativeMac = QGuiApplication::platformName() == "cocoa";
+    if (nativeMac) hideMacOSMenuBar();
+    int macW = nativeMac ? macMainScreenWidth() : 640;
+    int macH = nativeMac ? macMainScreenHeight() : 480;
     qDebug("[main] macOS NSScreen main frame: %dx%d", macW, macH);
 #endif
 
@@ -130,8 +131,11 @@ int main(int argc, char *argv[]) {
 
     QQmlApplicationEngine engine;
     DeviceSettingsBackend deviceSettings;
+    SystemToolsBackend systemTools(dataRoot);
+    engine.rootContext()->setContextProperty("systemToolsBackend", &systemTools);
     engine.rootContext()->setContextProperty("deviceSettingsBackend", &deviceSettings);
     engine.addImportPath(appRoot + "/views");
+    engine.addImageProvider(QStringLiteral("staticbackground"), new StaticBackgroundProvider(appRoot));
     if (qEnvironmentVariable("TATER_TUBE_SETUP") == "1") {
         engine.load(QUrl::fromLocalFile(appRoot + "/views/Setup.qml"));
         if (engine.rootObjects().isEmpty()) return 1;
@@ -182,20 +186,26 @@ int main(int argc, char *argv[]) {
     }
 
     AppCore             appCore(appRoot, dataRoot);
-    LocalFilesBackend   localFiles(appRoot, dataRoot);
-    EmbyJellyfinBackend embyBackend(appRoot, dataRoot);
     RetroBackend        retroBackend(appRoot, dataRoot);
+    QObject::connect(&appCore, &AppCore::taterGamePicksReceived,
+                     &retroBackend, &RetroBackend::setCoreGamePicks);
     YouTubePlaylistBackend youtubePlaylistBackend(appRoot, dataRoot);
     MoonlightBackend    moonlightBackend(appRoot, dataRoot);
     UsenetBackend       usenetBackend(appRoot, dataRoot);
     HdHomeRunDiscovery  hdhomerunDiscovery;
     MpvController       mpvController(appRoot, &appCore);
     InputManager        inputManager(dataRoot);
+    systemTools.setGameBusyCheck([&retroBackend] { return retroBackend.isRunning(); });
+    QObject::connect(&systemTools, &SystemToolsBackend::storageChanged, &retroBackend,
+                     [&] { retroBackend.setCacheMaintenance(systemTools.storageBusy()); });
     MenuSoundPlayer     menuSoundPlayer(appRoot, &appCore);
+    QObject::connect(&deviceSettings, &DeviceSettingsBackend::systemSuspendChanged,
+                     &menuSoundPlayer, &MenuSoundPlayer::setSystemSuspended);
+    if (deviceSettings.systemSuspended())
+        menuSoundPlayer.setSystemSuspended(true);
     menuSoundPlayer.setNarrationVolume(mpvController.volume());
     menuSoundPlayer.setNarrationMuted(mpvController.muted());
-    ControlApiServer    controlApi(&mpvController, &appCore, &embyBackend,
-                                    &retroBackend, &moonlightBackend);
+    ControlApiServer    controlApi(&mpvController, &appCore, &retroBackend, &moonlightBackend);
 
     controlApi.startFromEnvironment();
 
@@ -210,6 +220,15 @@ int main(int argc, char *argv[]) {
         if (running)
             appCore.stopTaterNarration();
     });
+#ifdef TATER_TUBE_STEAM_BUILD
+    // Gamescope does not always expose desktop focus changes in the same way as
+    // a conventional X11 window manager. Track fullscreen video explicitly so
+    // Deck controls are sent to mpv even if Qt still reports its window active.
+    QObject::connect(&mpvController, &MpvController::runningChanged,
+                     &inputManager, [&inputManager, &mpvController](bool running) {
+        inputManager.setFullscreenPlayerActive(running && !mpvController.isAudioOnly());
+    });
+#endif
     QObject::connect(&appCore, &AppCore::taterNarrationAudioReady,
                      &menuSoundPlayer, &MenuSoundPlayer::playNarration);
     QObject::connect(&appCore, &AppCore::taterNarrationStopRequested,
@@ -220,6 +239,10 @@ int main(int argc, char *argv[]) {
                      &menuSoundPlayer, &MenuSoundPlayer::setNarrationVolume);
     QObject::connect(&mpvController, &MpvController::mutedChanged,
                      &menuSoundPlayer, &MenuSoundPlayer::setNarrationMuted);
+    QObject::connect(&retroBackend, &RetroBackend::downloadProgress,
+                     &menuSoundPlayer, [&menuSoundPlayer](qint64 received, qint64 total, double) {
+        if (received == 0 && total > 0) menuSoundPlayer.playDownloadCue();
+    });
     QObject::connect(&retroBackend, &RetroBackend::runningChanged,
                      &menuSoundPlayer, [&menuSoundPlayer, &appCore, &inputManager, &moonlightBackend](bool running) {
         menuSoundPlayer.setContextActive(QStringLiteral("retroarch"), running);
@@ -241,8 +264,6 @@ int main(int argc, char *argv[]) {
     // under its context-property name, and its optional signals/slots connected by
     // introspection. The module ID lives in exactly one place per module.
     QQmlContext *ctx = engine.rootContext();
-    appCore.registerModule("com.240mp.local_files",  "localFilesBackend",  &localFiles,  ctx);
-    appCore.registerModule("com.240mp.emby_jellyfin","embyBackend",        &embyBackend, ctx);
     appCore.registerModule("com.240mp.retro",        "retroBackend",       &retroBackend, ctx);
     appCore.registerModule("com.240mp.youtube_playlist",
                            "youtubePlaylistBackend", &youtubePlaylistBackend, ctx);
@@ -315,19 +336,19 @@ int main(int argc, char *argv[]) {
             if (!watcher.startDetached())
                 qWarning("[main] Could not start muOS playback sleep guard");
         }
-        markRendered(app, rootObject);
     }
+    if (RuntimePlatform::handheldBuild() || RuntimePlatform::steamBuild())
+        markRendered(app, rootObject);
 
 #ifdef Q_OS_MAC
-    if (QWindow *win = qobject_cast<QWindow *>(rootObject)) {
+    if (QWindow *win = qobject_cast<QWindow *>(rootObject); nativeMac && win) {
         win->winId(); // ensure native NSWindow is created
         forceWindowFullScreen(reinterpret_cast<void *>(win->winId()));
     }
 #endif
 
-#ifdef TATER_TUBE_HANDHELD
-    // Bounded device probes should release native graphics through normal Qt
-    // teardown before the stock launcher resumes. Unset in regular launches.
+#if defined(TATER_TUBE_HANDHELD) || defined(TATER_TUBE_STEAM_BUILD)
+    // Automated startup probes exit through Qt. Unset in regular launches.
     bool probeTimeoutOk = false;
     const int probeQuitMs = qEnvironmentVariableIntValue("MP240_PROBE_QUIT_AFTER_MS", &probeTimeoutOk);
     if (probeTimeoutOk && probeQuitMs > 0 && probeQuitMs <= 60000) {

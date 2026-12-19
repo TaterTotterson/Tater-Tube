@@ -23,6 +23,8 @@ FocusScope {
     property var subcategories: []
     property var categoryStack: []
     property var itemStack: []
+    property var libraryRequest: null
+    property int restoreItem: 0
     property var shortcutRows: []
     property var categoryRows: mode === "subcategories" ? subcategories : shortcutRows.concat(categories)
     property var items: []
@@ -30,12 +32,20 @@ FocusScope {
     readonly property bool browsingSeries: mode === "items"
                                                    && items.length > 0
                                                    && String((items[0] || {}).mediaType || "").toLowerCase() === "show"
+    readonly property bool browsingMovies: mode === "items" && items.length > 0
+        && items[0].mediaType === "movie" && (items[0].type === "localFile" || items[0].type === "discovery")
+    readonly property bool useMovieShelf: browsingMovies && items.some(row => row.pixelPoster || row.poster || row.seriesPoster)
+    property bool movieDetails: false
+    onBrowsingMoviesChanged: if (!browsingMovies) movieDetails = false
+    readonly property bool localMovie: browsingMovies && preview.entry.type === "localFile"
+    readonly property bool resumable: itemViewOffsetMs(preview.entry) > 0
+    readonly property var resumeEpisode: browsingSeries && preview.entry.resumeItem
+                                           && preview.entry.resumeItem.streamUrl ? preview.entry.resumeItem : null
+    property bool showShortcut: navParams.openShows === true && !navParams.navListState
     property int currentCategoryIndex: 0
     property int currentSubcategoryIndex: 0
     property int currentItemIndex: 0
     property int currentStreamIndex: 0
-    property int setupRow: 0
-    readonly property int setupConnectRow: 2
     property string currentGroupTitle: ""
     property string currentCategoryTitle: ""
     property string searchQuery: ""
@@ -78,77 +88,59 @@ FocusScope {
 
     function pageList(list, direction) {
         if (!list || list.count <= 0) return
-        var rowHeight = list === seriesList ? root.sh * 0.0525 : root.sh * 0.0583333
+        if (list === shelf.list) {
+            setListIndex(list, list.currentIndex + direction*4)
+            return
+        }
+        var rowHeight = list === archive.list ? list.height/7 : chrome.row
         var rows = Math.max(1, Math.floor(list.height / rowHeight) - 1)
         setListIndex(list, list.currentIndex + direction * rows)
     }
 
     function activeItemList() {
-        return browsingSeries ? seriesList : itemList
+        return browsingSeries ? archive.list : useMovieShelf ? shelf.list : itemList
     }
 
-    function seriesTapeNumber(index) {
-        var value = String(Math.max(0, index) + 1)
-        while (value.length < 3)
-            value = "0" + value
-        return value
-    }
-
-    function focusSetupRow() {
-        if (setupRow === 0) serverUrlField.forceInputFocus()
-        else if (setupRow === 1) pairingPinField.forceInputFocus()
-        else connectButton.forceActiveFocus()
-    }
-
-    function setupPrevious() {
-        if (setupRow > 0) {
-            setupRow--
-            focusSetupRow()
+    // Resolve the real server category, including nested Local groups. Custom
+    // names without a recognizable TV category fall back to the regular menu.
+    function tvPath(rows) {
+        for (let i = 0; i < rows.length; ++i) {
+            const row = rows[i]
+            if (row.type === "local" && [row.category, row.title, row.mediaType,
+                    String(row.id || "").replace(/^local:/,"")].some(function(value) {
+                return /^(tv|tvshows?|tvseries|television|series|shows?)$/i.test(String(value || "").replace(/[ ._-]/g,""))
+            })) return [i]
+            if (row.children && row.children.length) {
+                const path = tvPath(row.children)
+                if (path.length) return [i].concat(path)
+            }
         }
+        return []
     }
 
-    function setupNext() {
-        if (setupRow < setupConnectRow) {
-            setupRow++
-            focusSetupRow()
-        }
+    function listState() {
+        return {categories, subcategories, categoryStack, currentGroupTitle, currentCategoryIndex,
+                currentSubcategoryIndex, itemStack, libraryRequest, items: libraryRequest ? [] : items,
+                currentCategoryTitle, currentItemIndex}
     }
 
-    function showSetup(message) {
-        var status = usenetBackend.get_setup_status()
-        serverUrlField.text = status.serverUrl || ""
-        pairingPinField.text = ""
-        statusText = message || "ENTER SERVER SETTINGS"
-        mode = "setup"
-        setupFocusTimer.restart()
+    function loadLibrary(request) {
+        libraryRequest = request
+        if (request.type === "continue") usenetBackend.load_continue_watching()
+        else if (request.type === "localDiscover") usenetBackend.load_items(request.id, currentCategoryTitle)
+        else usenetBackend.load_local_items(request.id, request.path || "",
+                                           request.sourceIndex ?? -1, currentCategoryTitle)
     }
 
-    function saveSetup() {
-        var serverUrl = (serverUrlField.text || "").trim()
-        var pairingPin = (pairingPinField.text || "").trim()
-
-        if (serverUrl === "") {
-            statusText = "ENTER SERVER URL"
-            setupRow = 0
-            focusSetupRow()
-            return
-        }
-        if (pairingPin === "") {
-            statusText = "ENTER PAIRING PIN"
-            setupRow = 1
-            focusSetupRow()
-            return
-        }
-
-        mode = "loading"
-        statusText = "PAIRING PLAYER..."
-        usenetBackend.pair_server(serverUrl, pairingPin)
+    function openLocal(row) {
+        navigateTo("LocalPlayer.qml", {item: row, title: row.title || "Local"}, listState())
     }
 
     function refresh() {
         var status = usenetBackend.get_setup_status()
         if (!status.configured) {
-            showSetup("ENTER SERVER SETTINGS")
+            mode = "message"
+            statusText = "PAIR IN SETTINGS > TATER TUBE SERVER"
             return
         }
         loadCategories()
@@ -176,6 +168,7 @@ FocusScope {
     }
 
     function searchForTitle(query, mediaTypeHint) {
+        libraryRequest = null
         query = (query || "").trim()
         searchQuery = query
         if (query.length < 3) {
@@ -370,12 +363,14 @@ FocusScope {
     function browseCategory(row) {
         if (!row) return
         if (row.type === "tubeTv" || row.type === "localTvMenu") {
-            navigateTo("TubeTvMenu.qml", { categories: categories }, { currentIndex: categoryList.currentIndex })
+            navigateTo("TubeTvMenu.qml", {}, { currentIndex: categoryList.currentIndex })
             return
         }
+        libraryRequest = null
         messageReturnMode = mode
         currentCategoryTitle = row.fullTitle || row.title || "CATEGORY"
         mode = "loading"
+        restoreItem = 0
         if (row.type === "trending") {
             statusText = "LOADING " + currentCategoryTitle
             usenetBackend.load_trending(row.category || "", row.time || "", currentCategoryTitle)
@@ -384,15 +379,15 @@ FocusScope {
             usenetBackend.load_discover(row.id || "", currentCategoryTitle)
         } else if (row.type === "continue") {
             statusText = "LOADING CONTINUE WATCHING"
-            usenetBackend.load_continue_watching()
+            loadLibrary({type: row.type})
         } else if (row.type === "local") {
             statusText = "LOADING " + currentCategoryTitle
             itemStack = []
-            usenetBackend.load_local_items(row.id || "", "", -1, currentCategoryTitle)
+            loadLibrary({type: row.type, id: row.id || ""})
         } else if (row.type === "localDiscover") {
             statusText = "LOADING " + currentCategoryTitle
             itemStack = []
-            usenetBackend.load_items(row.id || "", currentCategoryTitle)
+            loadLibrary({type: row.type, id: row.id || ""})
         } else {
             statusText = "BROWSING " + currentCategoryTitle
             usenetBackend.load_items(row.id || "", currentCategoryTitle)
@@ -519,7 +514,7 @@ FocusScope {
                 navigateTo("LocalShow.qml", {
                     item: row,
                     libraryName: currentCategoryTitle
-                }, { currentIndex: currentItemIndex })
+                }, listState())
                 return
             }
             if ((row.mediaType || "") === "season") {
@@ -527,28 +522,24 @@ FocusScope {
                     item: row,
                     showTitle: currentCategoryTitle,
                     libraryName: currentCategoryTitle
-                }, { currentIndex: currentItemIndex })
+                }, listState())
                 return
             }
             itemStack = itemStack.concat([{
                 title: currentCategoryTitle,
                 rows: items,
+                request: libraryRequest,
                 index: index
             }])
             currentCategoryTitle = row.title || "Local"
             messageReturnMode = "items"
             mode = "loading"
             statusText = "LOADING " + currentCategoryTitle
-            usenetBackend.load_local_items(row.categoryId || "", row.path || "", row.sourceIndex || 0, currentCategoryTitle)
+            loadLibrary({type:"local", id:row.categoryId || "", path:row.path || "", sourceIndex:row.sourceIndex || 0})
             return
         }
         if (row.type === "localFile") {
-            navigateTo("LocalPlayer.qml", {
-                item: row,
-                title: row.title || "LOCAL"
-            }, {
-                currentIndex: currentItemIndex
-            })
+            openLocal(row)
             return
         }
         pendingPlaybackItem = row
@@ -687,6 +678,7 @@ FocusScope {
             var previous = itemStack[itemStack.length - 1]
             itemStack = itemStack.slice(0, itemStack.length - 1)
             currentCategoryTitle = previous.title || currentCategoryTitle
+            libraryRequest = previous.request
             items = previous.rows || []
             mode = "items"
             setListIndex(activeItemList(), previous.index || 0)
@@ -772,7 +764,20 @@ FocusScope {
 
         if (mode === "items") {
             var activeList = activeItemList()
-            if (event.key === Qt.Key_Up) {
+            if (movieDetails) {
+                event.accepted = true
+                if (root.isBackKey(event.key)) movieDetails = false
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                    openLocal(preview.entry)
+                else if (event.key === Qt.Key_X && resumable)
+                    openLocal(Object.assign({},preview.entry,{viewOffset:0,viewOffsetSeconds:0}))
+            } else if (event.key === Qt.Key_X && (localMovie || resumeEpisode)) {
+                event.accepted = true
+                openLocal(resumeEpisode || preview.entry)
+            } else if (useMovieShelf && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+                setListIndex(activeList, activeList.currentIndex + (event.key === Qt.Key_Left ? -1 : 1))
+                event.accepted = true
+            } else if (event.key === Qt.Key_Up) {
                 setListIndex(activeList, activeList.currentIndex - 1)
                 event.accepted = true
             } else if (event.key === Qt.Key_Down) {
@@ -785,7 +790,8 @@ FocusScope {
                 pageList(activeList, 1)
                 event.accepted = true
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                selectItem(activeList.currentIndex)
+                if (localMovie) movieDetails = true
+                else selectItem(activeList.currentIndex)
                 event.accepted = true
             } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
                 returnFromItems()
@@ -860,7 +866,29 @@ FocusScope {
 
     Component.onCompleted: {
         usenetBackend.load_tater_bumper_settings()
-        refresh()
+        const previous = navParams.navListState
+        if (previous && previous.items && usenetBackend.get_setup_status().configured) {
+            showShortcut = false
+            categories = previous.categories
+            subcategories = previous.subcategories
+            categoryStack = previous.categoryStack
+            currentGroupTitle = previous.currentGroupTitle
+            currentCategoryIndex = previous.currentCategoryIndex
+            currentSubcategoryIndex = previous.currentSubcategoryIndex
+            itemStack = previous.itemStack
+            currentCategoryTitle = previous.currentCategoryTitle
+            if (previous.libraryRequest) {
+                // Refresh playback positions and expiring media links on Back.
+                restoreItem = previous.currentItemIndex
+                messageReturnMode = subcategories.length ? "subcategories" : "categories"
+                loadLibrary(previous.libraryRequest)
+            } else {
+                items = previous.items
+                mode = "items"
+                currentItemIndex = previous.currentItemIndex
+                setListIndex(activeItemList(), previous.currentItemIndex)
+            }
+        } else refresh()
     }
 
     Component.onDestruction: {
@@ -873,18 +901,11 @@ FocusScope {
     }
 
     Timer {
-        id: setupFocusTimer
-        interval: 1
-        repeat: false
-        onTriggered: focusSetupRow()
-    }
-
-    Timer {
         id: searchFocusTimer
         interval: 1
         repeat: false
         onTriggered: {
-            searchField.forceActiveFocus()
+            if (mode === "search") searchField.forceActiveFocus()
         }
     }
 
@@ -920,6 +941,11 @@ FocusScope {
             }
             mode = "categories"
             setListIndex(categoryList, currentCategoryIndex)
+            if (showShortcut) {
+                showShortcut = false
+                const path = tvPath(categoryRows)
+                for (const index of path) selectCategory(index)
+            }
         }
 
         function onItemsLoaded(categoryTitle, rows) {
@@ -943,7 +969,9 @@ FocusScope {
                 return
             }
             mode = "items"
-            setListIndex(activeItemList(), 0)
+            currentItemIndex = Math.min(restoreItem, items.length-1)
+            setListIndex(activeItemList(), currentItemIndex)
+            restoreItem = 0
         }
 
         function onStreamsReady(requestId, title, rows) {
@@ -965,13 +993,6 @@ FocusScope {
             if (rows.length === 0)
                 return
             usenetRoot.updateStreamOverlayInfo(usenetRoot.streamInfoFromActiveStream(rows[0]))
-        }
-
-        function onPairingSucceeded(serverUrl, token, playerName) {
-            appCore.save_setting(moduleId, "tater_server_url", serverUrl)
-            appCore.save_setting(moduleId, "tater_server_token", token)
-            statusText = "PAIRED " + (playerName || "PLAYER")
-            loadCategories()
         }
 
         function onErrorOccurred(message) {
@@ -998,7 +1019,7 @@ FocusScope {
                 return
             if (key !== "tater_server_url" && key !== "tater_server_token")
                 return
-            if (mode === "setup" || mode === "message")
+            if (mode === "message")
                 refresh()
         }
     }
@@ -1083,7 +1104,7 @@ FocusScope {
     }
 
     AppBar {
-        visible: mode !== "playing"
+        visible: mode !== "playing" && !chrome.visible
         iconSource: moduleIcon
         iconHeight: root.sh * 0.075
         title: moduleName
@@ -1105,60 +1126,6 @@ FocusScope {
         width: root.sw * 0.78
         wrapMode: Text.WordWrap
         font.pixelSize: root.uiFont(0.045)
-    }
-
-    Column {
-        id: setupForm
-        visible: mode === "setup"
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.2
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        spacing: root.sh * 0.016
-
-        Text {
-            text: statusText
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            font.pixelSize: root.uiFont(0.031)
-            width: setupForm.width
-            elide: Text.ElideRight
-        }
-
-        SetupField { id: serverUrlField; label: "TATER SERVER URL"; selected: setupRow === 0 }
-        SetupField { id: pairingPinField; label: "PAIRING PIN"; selected: setupRow === 1 }
-
-        Rectangle {
-            id: connectButton
-            width: setupForm.width
-            height: root.menuRowHeight
-            color: setupRow === setupConnectRow ? root.accentColor : "transparent"
-            focus: setupRow === setupConnectRow
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: root.sw * 0.009375
-                text: "CONNECT"
-                color: setupRow === setupConnectRow ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                font.pixelSize: root.uiFont(0.05)
-            }
-
-            Keys.onUpPressed: setupPrevious()
-            Keys.onDownPressed: setupNext()
-            Keys.onReturnPressed: saveSetup()
-            Keys.onEnterPressed: saveSetup()
-            Keys.onPressed: function(event) {
-                if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back) {
-                    goBack()
-                    event.accepted = true
-                }
-            }
-        }
     }
 
     Column {
@@ -1236,401 +1203,119 @@ FocusScope {
         }
     }
 
+    RetroFrame {
+        id: chrome
+        focus: visible
+        visible: ["categories","subcategories","items","streams"].includes(mode)
+        title: browsingSeries ? "TV Shows" : moduleName
+        subtitle: mode === "streams" ? pendingTitle : mode === "items" ? (browsingSeries || useMovieShelf ? "" : currentCategoryTitle)
+                  : mode === "subcategories" ? currentGroupTitle : ""
+        action: localMovie && !movieDetails ? "Details" : mode === "streams" ? "Play"
+                : mode === "items" && preview.entry.type === "localFile" ? (resumable ? "Resume" : "Play") : "Open"
+        xAction: resumeEpisode ? "Resume" : !localMovie ? "" : movieDetails ? (resumable ? "Restart" : "")
+                 : resumable ? "Resume" : "Play"
+    }
+    SectionPanel {
+        id: preview
+        frame: chrome
+        active: itemList.visible && !movieDetails
+        fraction: .43
+        readonly property var entry: items[currentItemIndex] || ({})
+        heading: entry.mediaType || moduleName
+        title: entry.title || ""
+        summary: entry.overview || entry.description || itemDetail(entry)
+        picture: entry.pixelPoster || entry.poster || entry.episodeStill || entry.seriesPoster || ""
+        delayed: true
+        progress: itemDurationMs(entry) ? itemViewOffsetMs(entry)/itemDurationMs(entry) : -1
+    }
     ListView {
         id: categoryList
+        objectName: "tubeCategories"
         visible: mode === "categories" || mode === "subcategories"
         model: categoryRows
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
         clip: true
-        focus: visible
         onCurrentIndexChanged: {
-            if (mode === "subcategories")
-                currentSubcategoryIndex = currentIndex
-            else
-                currentCategoryIndex = currentIndex
+            if (mode === "subcategories") currentSubcategoryIndex = currentIndex
+            else if (mode === "categories") currentCategoryIndex = currentIndex
         }
-
-        delegate: MenuRow {
+        delegate: RetroRow {
             required property var modelData
             required property int index
-
-            list: categoryList
-            rowIndex: index
-            text: modelData.title || "CATEGORY"
-            detail: modelData.detail || (mode === "categories" && modelData.count ? (modelData.count + " CAT") : (modelData.id || ""))
+            unit: chrome.unit; height: chrome.row
+            label: modelData.title || "Category"
+            symbol: modelData.type === "continue" ? "play" : modelData.type === "localRoot" ? "local"
+                    : modelData.children ? "list" : "tube"
+            band: index%2 === 0
+            detail: modelData.count ? modelData.count + (modelData.count === 1 ? " category" : " categories") : modelData.detail || ""
+            selected: categoryList.currentIndex === index
+            arrow: true
         }
     }
-
-    Item {
-        id: seriesArchive
+    SeriesArchive {
+        id: archive
         visible: browsingSeries
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.235
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.sh * 0.555
-
-        Rectangle {
-            id: seriesArchiveHeader
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: root.sh * 0.062
-            color: root.surfaceColor
-            border.color: root.accentColor
-            border.width: Math.max(1, root.sh * 0.0025)
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: root.sw * 0.012
-                color: root.accentColor
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: root.sw * 0.028
-                text: "SERIES ARCHIVE"
-                color: root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                font.pixelSize: root.uiFont(0.04)
-            }
-
-            Text {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.rightMargin: root.sw * 0.014
-                text: items.length + (items.length === 1 ? " TAPE" : " TAPES")
-                color: root.secondaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                font.pixelSize: root.uiFont(0.027)
-            }
-        }
-
-        Item {
-            id: seriesColumnHeader
-            anchors.top: seriesArchiveHeader.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: root.sh * 0.036
-
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: root.sw * 0.014
-                text: "TAPE"
-                color: root.tertiaryColor
-                font.family: root.globalFont
-                font.pixelSize: root.uiFont(0.022)
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: root.sw * 0.13
-                text: "PROGRAM TITLE"
-                color: root.tertiaryColor
-                font.family: root.globalFont
-                font.pixelSize: root.uiFont(0.022)
-            }
-
-            Text {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.rightMargin: root.sw * 0.014
-                text: "MODE"
-                color: root.tertiaryColor
-                font.family: root.globalFont
-                font.pixelSize: root.uiFont(0.022)
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: Math.max(1, root.sh * 0.0015)
-                color: root.tertiaryColor
-                opacity: 0.65
-            }
-        }
-
-        ListView {
-            id: seriesList
-            anchors.top: seriesColumnHeader.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            model: items
-            clip: true
-            focus: visible
-            currentIndex: currentItemIndex
-            onCurrentIndexChanged: currentItemIndex = currentIndex
-
-            delegate: Item {
-                id: seriesRow
-                required property var modelData
-                required property int index
-                readonly property bool selected: seriesList.currentIndex === index
-
-                width: seriesList.width
-                height: root.sh * 0.0525
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: root.accentColor
-                    opacity: seriesRow.selected ? 0.88 : (seriesRow.index % 2 === 0 ? 0.07 : 0)
-                }
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: root.sw * 0.007
-                    color: seriesRow.selected ? root.secondaryColor : "transparent"
-                }
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: root.sw * 0.014
-                    width: root.sw * 0.1
-                    text: "T-" + usenetRoot.seriesTapeNumber(seriesRow.index)
-                    color: seriesRow.selected ? root.surfaceColor : root.secondaryColor
-                    font.family: root.globalFont
-                    font.pixelSize: root.uiFont(0.028)
-                }
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.right: modeText.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: root.sw * 0.13
-                    anchors.rightMargin: root.sw * 0.016
-                    text: seriesRow.modelData.title || "UNTITLED SERIES"
-                    color: seriesRow.selected ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    font.pixelSize: root.uiFont(0.038)
-                }
-
-                Text {
-                    id: modeText
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.rightMargin: root.sw * 0.014
-                    width: root.sw * 0.105
-                    text: seriesRow.selected ? "OPEN \u25BA" : "SERIES"
-                    color: seriesRow.selected ? root.surfaceColor : root.tertiaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    horizontalAlignment: Text.AlignRight
-                    font.pixelSize: root.uiFont(0.026)
-                }
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: Math.max(1, root.sh * 0.001)
-                    color: root.tertiaryColor
-                    opacity: seriesRow.selected ? 0 : 0.24
-                }
-            }
+        frame: chrome; rows: usenetRoot.items
+    }
+    MovieShelf {
+        id: shelf
+        visible: useMovieShelf
+        opacity: movieDetails ? 0 : 1
+        frame: chrome; rows: usenetRoot.items
+        heading: currentCategoryTitle || "Movies"
+        title: preview.entry.title || ""
+        metadata: [preview.entry.year, preview.entry.durationDisplay, preview.entry.genre,
+                   preview.entry.sizeText || preview.entry.date, itemViewOffsetMs(preview.entry) > 0 ? "Resume" : ""]
+                    .filter(Boolean).join(" • ")
+        progress: preview.progress
+    }
+    MovieDetails {
+        visible: localMovie && movieDetails
+        frame: chrome; entry: preview.entry
+        metadata: shelf.metadata; progress: preview.progress
+    }
+    Connections {
+        target: usenetRoot.activeItemList()
+        function onCurrentIndexChanged() {
+            const index = usenetRoot.activeItemList().currentIndex
+            if (mode === "items" && index >= 0) currentItemIndex = index
         }
     }
-
     ListView {
         id: itemList
-        visible: mode === "items" && !browsingSeries
-        model: items
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
+        objectName: "tubeItems"
+        visible: mode === "items" && !browsingSeries && !useMovieShelf
+        opacity: movieDetails ? 0 : 1
+        model: visible ? items : []
+        x: chrome.inset; y: chrome.bodyTop
+        width: preview.listWidth; height: chrome.space
         clip: true
-        focus: visible
-        onCurrentIndexChanged: currentItemIndex = currentIndex
-
-        delegate: MenuRow {
+        delegate: RetroRow {
             required property var modelData
             required property int index
-
-            list: itemList
-            rowIndex: index
-            text: modelData.title || "ITEM"
-            detail: itemDetail(modelData)
+            unit: chrome.unit; height: chrome.row
+            label: modelData.title || "Item"
+            detail: usenetRoot.itemDetail(modelData) || modelData.durationDisplay || ""
+            progress: itemDurationMs(modelData) && itemViewOffsetMs(modelData) ? itemViewOffsetMs(modelData)/itemDurationMs(modelData) : -1
+            selected: itemList.currentIndex === index
+            band: index%2 === 0
         }
     }
-
     ListView {
         id: streamList
         visible: mode === "streams"
         model: streams
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
+        x: chrome.inset; y: chrome.bodyTop; width: chrome.span; height: chrome.space
         clip: true
-        focus: visible
         onCurrentIndexChanged: currentStreamIndex = currentIndex
-
-        delegate: MenuRow {
+        delegate: RetroRow {
             required property var modelData
             required property int index
-
-            list: streamList
-            rowIndex: index
-            text: modelData.title || modelData.name || "STREAM"
-            detail: "PLAY"
-        }
-    }
-
-    component MenuRow: Item {
-        property var list
-        property int rowIndex: -1
-        property string text: ""
-        property string detail: ""
-        readonly property bool selected: list.currentIndex === rowIndex
-
-        width: list.width
-        height: root.menuRowHeight
-
-        Rectangle {
-            anchors.fill: parent
-            color: root.accentColor
-            opacity: selected ? 0.32 : 0.0
-            visible: selected
-        }
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: root.sw * 0.00625
-            height: parent.height * 0.82
-            color: root.accentColor
-            visible: selected
-        }
-
-        Text {
-            id: rowText
-            text: parent.text
-            color: root.primaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - root.sw * 0.17
-            elide: Text.ElideRight
-            leftPadding: root.sw * 0.009375
-            rightPadding: root.sw * 0.009375
-            font.pixelSize: root.uiFont(0.05)
-        }
-
-        Text {
-            visible: detail !== ""
-            text: detail
-            color: selected ? root.secondaryColor : root.tertiaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            anchors.rightMargin: root.sw * 0.009375
-            horizontalAlignment: Text.AlignRight
-            width: root.sw * 0.16
-            elide: Text.ElideRight
-            font.pixelSize: root.uiFont(0.032)
-        }
-    }
-
-    component SetupField: Item {
-        id: setupFieldControl
-        property alias text: fieldInput.text
-        property string label: ""
-        property bool selected: false
-        property bool password: false
-
-        function forceInputFocus() {
-            fieldInput.forceActiveFocus()
-        }
-
-        function finishInput() {
-            if (setupRow === setupConnectRow - 1)
-                saveSetup()
-            else
-                setupNext()
-        }
-
-        function openInputKeyboard() {
-            root.openTaterKeyboard(
-                        fieldInput, label, password,
-                        function() { setupFieldControl.finishInput() },
-                        function() { setupFieldControl.forceInputFocus() })
-        }
-
-        width: setupForm.width
-        height: root.sh * 0.076
-
-        Rectangle {
-            anchors.fill: parent
-            color: selected ? root.accentColor : "transparent"
-        }
-
-        Text {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.leftMargin: root.sw * 0.009375
-            text: label
-            color: selected ? root.surfaceColor : root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            font.pixelSize: root.uiFont(0.026)
-        }
-
-        TextInput {
-            id: fieldInput
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: root.sw * 0.009375
-            anchors.rightMargin: root.sw * 0.009375
-            height: root.sh * 0.047
-            color: selected ? root.surfaceColor : root.primaryColor
-            selectedTextColor: root.surfaceColor
-            selectionColor: root.tertiaryColor
-            font.family: root.globalFont
-            font.pixelSize: root.uiFont(0.04)
-            echoMode: password ? TextInput.Password : TextInput.Normal
-            clip: true
-
-            Keys.onUpPressed: setupPrevious()
-            Keys.onDownPressed: setupNext()
-            Keys.onReturnPressed: setupFieldControl.openInputKeyboard()
-            Keys.onEnterPressed: setupFieldControl.openInputKeyboard()
-            Keys.onPressed: function(event) {
-                if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back) {
-                    goBack()
-                    event.accepted = true
-                }
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: setupFieldControl.openInputKeyboard()
+            unit: chrome.unit; height: chrome.row
+            label: modelData.title || modelData.name || "Stream"
+            symbol: "play"; selected: streamList.currentIndex === index
+            band: index%2 === 0
         }
     }
 }

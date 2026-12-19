@@ -12,8 +12,8 @@ body:
     attributes:
       label: Area
       options:
-        - Local Files module
-        - Video on Demand module (Emby/Jellyfin)
+        - The Tube / Tater Tube Server pairing
+        - Over The Air module
         - Tape Deck module
         - Public Access module
         - Game Center module

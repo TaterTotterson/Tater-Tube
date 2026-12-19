@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package YouTube, SMB/FUSE and private SDL Moonlight for the muOS ABI."""
+"""Package private SDL Moonlight for the muOS ABI."""
 
 import argparse
 import hashlib
@@ -9,7 +9,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import zipfile
 
 
 def sha256(path):
@@ -39,35 +38,6 @@ def build(source, cache, work, output):
 
     if output.exists():
         shutil.rmtree(output)
-    handheld = output / 'handheld'
-    binary = handheld / 'bin'
-    libexec = handheld / 'libexec'
-    binary.mkdir(parents=True)
-    libexec.mkdir()
-    shutil.copyfile(cache / lock['assets']['yt-dlp']['filename'], libexec / 'yt-dlp.bin')
-    shutil.copyfile(cache / lock['assets']['quickjs']['filename'], binary / 'qjs')
-    with zipfile.ZipFile(cache / lock['assets']['rclone']['filename']) as archive:
-        for name in ('rclone', 'README.txt'):
-            entry = next(item for item in archive.namelist() if item.endswith('/' + name))
-            target = binary / name if name == 'rclone' else handheld / name
-            target.write_bytes(archive.read(entry))
-    with zipfile.ZipFile(cache / lock['assets']['deno']['filename']) as archive:
-        (binary / 'deno').write_bytes(archive.read('deno'))
-    notices = handheld / 'licenses'
-    notices.mkdir()
-    for name in ('rclone-license', 'quickjs-license', 'yt-dlp-license', 'deno-license'):
-        shutil.copyfile(cache / lock['assets'][name]['filename'], notices / (name + '.txt'))
-    (binary / 'yt-dlp').write_text('''#!/bin/sh
-HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
-unset LD_PRELOAD LD_LIBRARY_PATH
-exec "$HERE/../libexec/yt-dlp.bin" --js-runtimes "deno:$HERE/deno" --js-runtimes "quickjs:$HERE/qjs" "$@"
-''')
-    shutil.copyfile(source / 'packaging/muos/retro-mount.py', libexec / 'retro-mount')
-    shutil.copyfile(source / 'packaging/muos/nas_dns.py', libexec / 'nas_dns.py')
-    for path in [*binary.iterdir(), *libexec.iterdir()]:
-        path.chmod(0o755)
-    (handheld / 'sources.json').write_text(json.dumps(lock, indent=2) + '\n')
-
     moonlight = output / 'moonlight-sdl'
     shutil.copytree(moonlight_install, moonlight, symlinks=False)
     (moonlight / 'bin/moonlight').rename(moonlight / 'bin/moonlight.bin')

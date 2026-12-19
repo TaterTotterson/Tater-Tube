@@ -1,7 +1,7 @@
 import QtQuick
 import Components
 
-FocusScope { 
+FocusScope {
     id: appRoot
 
     signal navigateTo(string path, var params, var listState)
@@ -10,23 +10,45 @@ FocusScope {
     property var navParams: ({})
     property var navListState: ({})
     property var installedModuleRows: []
-    property bool showModuleMascots: true
-    property var mascotByModuleId: ({
-        "com.240mp.ota": "../assets/images/mascots/over-the-air.png",
-        "com.240mp.emby_jellyfin": "../assets/images/mascots/video-on-demand.png",
-        "com.240mp.youtube_playlist": "../assets/images/mascots/public-access.png",
-        "com.240mp.usenet": "../assets/images/mascots/usenet.png",
-        "com.240mp.audio_tapes": "../assets/images/mascots/tape-deck.png",
-        "com.240mp.retro": "../assets/images/mascots/game-center.png",
-        "com.240mp.local_files": "../assets/images/mascots/local-files.png",
-        "com.240mp.moonlight": "../assets/images/mascots/pc-link.png",
-        "com.tater.picks": "../assets/images/mascots/tater-picks.png"
+    readonly property var sections: ({
+        "com.240mp.ota": ["air","Broadcast TV","Watch local stations from your HDHomeRun.","Channels"],
+        "com.240mp.youtube_playlist": ["public","Public Access","Server playlists and YouTube TV Mode.","TV Mode"],
+        "com.240mp.usenet": ["tube","Movies & TV","Browse your library or tune in to Tube TV.","TV Shows"],
+        "com.240mp.audio_tapes": ["tape","Tape Deck","Browse your music and play an album."],
+        "com.240mp.retro": ["games","Game Center","Browse by system, revisit favorites or play a port.","Systems"],
+        "com.240mp.moonlight": ["pc","PC Link","Stream games from your PC with Moonlight."],
+        "com.tater.picks": ["picks","Watch or play","Today’s movie and game recommendations."]
     })
+    readonly property var sectionInfo: sections[selectedModule().id] || []
+    function openSelected(shortcut) {
+        const current = selectedModule()
+        if (!current || !current.entry_point) return
+        if (["com.240mp.usenet", "com.240mp.audio_tapes", "com.240mp.retro", "com.240mp.youtube_playlist"].indexOf(current.id) >= 0
+                && appCore.get_module_auth_state("com.240mp.usenet") !== "authed") {
+            appRoot.navigateTo("views/ModuleSettings.qml", {serverSettings:true, fromHome:true},
+                               {currentIndex:menuList.currentIndex})
+            return
+        }
+        appCore.recordTaterModuleOpened(current.id || "", current.name || "MODULE")
+        const params = shortcut ? {
+            openShows: current.id === "com.240mp.usenet",
+            openTvMenu: current.id === "com.240mp.youtube_playlist",
+            openChannels: current.id === "com.240mp.ota"
+        } : {}
+        if (current.id === "com.240mp.retro") {
+            // Navigation unloads this view. Keep only the visible row data for
+            // the dimmed background while Game Center fetches its catalog.
+            params.homeRows = menuList.model.map(function(row) {
+                return {label: row.name, symbol: (appRoot.sections[row.id] || ["list"])[0]}
+            })
+        }
+        appRoot.navigateTo(current.entry_point, params, {currentIndex:menuList.currentIndex})
+    }
 
     function rebuildMenu() {
         var rows = (installedModuleRows || []).slice()
         var picks = appCore.taterRecommendations || []
-        if (picks.length > 0) {
+        if (picks.length > 0 || (typeof retroBackend !== "undefined" && retroBackend && (retroBackend.gamePicks || []).length > 0)) {
             rows.unshift({
                 id: "com.tater.picks",
                 name: appCore.taterPicksTitle,
@@ -36,6 +58,30 @@ FocusScope {
         menuList.model = rows
         if (rows.length > 0 && menuList.currentIndex < 0)
             menuList.currentIndex = 0
+        warmArt.restart()
+    }
+
+    // Only pre-render the first pair when the user lingers on Picks.
+    Timer {
+        id: warmArt
+        interval: 1600
+        onTriggered: {
+            if (appRoot.selectedModule().id !== "com.tater.picks") return
+            var watch = (appCore.taterRecommendations || [])[0]
+            var play = typeof retroBackend !== "undefined" && retroBackend ? (retroBackend.gamePicks || [])[0] : null
+            appCore.requestRetroPickArt((appCore.taterRecommendationBatch || {}).id || "",
+                                        watch ? [watch.id] : [], play ? [play.id] : [], true)
+        }
+    }
+
+    Connections {
+        target: typeof retroBackend !== "undefined" ? retroBackend : null
+        function onGamePicksChanged() {
+            var id = selectedModule().id
+            rebuildMenu()
+            for (var i = 0; i < menuList.count; ++i)
+                if (menuList.model[i].id === id) menuList.currentIndex = i
+        }
     }
 
     function selectedModule() {
@@ -44,30 +90,8 @@ FocusScope {
         return menuList.model[menuList.currentIndex] || ({})
     }
 
-    function selectedMascotSource() {
-        if (!showModuleMascots)
-            return ""
-        var moduleId = selectedModule().id || ""
-        return mascotByModuleId[moduleId] || ""
-    }
-
-    function loadMascotSetting() {
-        var value = appCore.get_setting("", "show_module_mascots")
-        if (value === undefined || value === null || value === "") {
-            showModuleMascots = true
-            return
-        }
-        if (value === true || value === false) {
-            showModuleMascots = value
-            return
-        }
-        var normalized = ("" + value).toUpperCase()
-        showModuleMascots = !(normalized === "OFF" || normalized === "FALSE" || normalized === "0" || normalized === "NO")
-    }
-
     Component.onCompleted: {
         appCore.setHomeScreenActive(true)
-        loadMascotSetting()
         appCore.refreshTaterRecommendations()
         appCore.scan_for_modules()
     }
@@ -79,10 +103,6 @@ FocusScope {
 
     Connections {
         target: appCore;
-        function onAppSettingChanged(key, value) {
-            if (key === "show_module_mascots")
-                appRoot.loadMascotSetting()
-        }
         function onModuleSettingChanged(mid, key, value) {
             if (key === "enabled")
                 appCore.scan_for_modules()
@@ -110,22 +130,12 @@ FocusScope {
         }
     }
 
-    // Header
-    AppBar {
-        title: root.vcrClockText
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
-    }
-
-    BatteryInfo {
-        anchors.top: parent.top; anchors.topMargin: root.headerTop
-        anchors.right: parent.right; anchors.rightMargin: root.contentLeft
-        percent: root.handheldUi ? deviceSettingsBackend.batteryPercent : -1
-        charging: deviceSettingsBackend.charging
-        foreground: root.primaryColor; accent: root.accentColor
-        fontFamily: root.globalFont; fontSize: root.uiFont(0.04)
+    RetroFrame {
+        id: chrome
+        home: true
+        action: menuList.count ? "Open" : ""
+        back: "Settings"
+        xAction: appRoot.sectionInfo[3] || ""
     }
 
     // Empty state
@@ -153,112 +163,47 @@ FocusScope {
         }
     }
 
-    Image {
-        id: moduleMascot
-        source: appRoot.selectedMascotSource()
-        visible: source !== ""
-        anchors.verticalCenter: menuList.verticalCenter
-        anchors.right: parent.right
-        anchors.rightMargin: root.handheldUi ? root.contentLeft : root.sw * 0.0625
-        width: root.sw * 0.32 * root.uiScale
-        height: root.sh * 0.55 * root.uiScale
-        fillMode: Image.PreserveAspectFit
-        smooth: true
-        mipmap: true
-        opacity: 0.96
+    SectionPanel {
+        id: artPanel
+        frame: chrome
+        active: appRoot.sectionInfo.length > 0
+        section: appRoot.sectionInfo[0] || "tube"
+        heading: appRoot.sectionInfo[1] || ""
+        summary: appRoot.sectionInfo[2] || ""
     }
 
     ListView {
-        id: menuList;
-        model: [];
-        anchors.left: parent.left
-        y: root.handheldUi ? root.contentTop : (parent.height - height) / 2
-        anchors.leftMargin: root.contentLeft //74
-        width: root.handheldUi && moduleMascot.visible
-               ? Math.min(root.contentWidth, moduleMascot.x - x - root.sw * 0.025)
-               : root.contentWidth
-        height: root.contentHeight //252
-        clip: true;
-        focus: true;
+        id: menuList
+        objectName: "homeSections"
+        onCurrentIndexChanged: warmArt.restart()
+        model: []
+        x: chrome.inset
+        y: chrome.bodyTop
+        width: artPanel.listWidth
+        height: chrome.space
+        clip: true
+        focus: true
 
-        delegate: Item {
-            width: menuList.width;
-            height: root.menuRowHeight //28
-
-            Item {
-                id: textClipContainer;
-                width: Math.min(rowText.implicitWidth, menuList.width);
-                height: parent.height;
-                clip: true;
-
-                Rectangle {
-                    color: root.accentColor;
-                    anchors.fill: rowText;
-                    visible: menuList.currentIndex === index;
-                }
-
-                Text {
-                    id: rowText;
-                    text: modelData.name;
-                    color: menuList.currentIndex === index ? root.surfaceColor : root.primaryColor;
-                    font.family: root.globalFont;
-                    font.capitalization: Font.AllUppercase;
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 0
-                    topPadding: root.sh * 0.0041667 //2
-                    leftPadding: root.sw * 0.009375 //6
-                    rightPadding: root.sw * 0.009375 //6
-                    bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-
-                SequentialAnimation {
-                    id: marqueeAnim;
-                    running: (menuList.currentIndex === index) && (rowText.implicitWidth > textClipContainer.width);
-                    loops: Animation.Infinite;
-
-                    onRunningChanged: {
-                        if (!running) rowText.x = 0;
-                    }
-
-                    PauseAnimation { 
-                        duration: 1500;
-                    }
-                    
-                    NumberAnimation {
-                        target: rowText;
-                        property: "x";
-                        to: textClipContainer.width - rowText.implicitWidth;
-                        duration: Math.abs(to) * 20;
-                    }
-
-                    PauseAnimation { 
-                        duration: 2000;
-                    }
-
-                    PropertyAction { 
-                        target: rowText; 
-                        property: "x"; 
-                        value: 0;
-                    }
-                }
-            }
+        delegate: RetroRow {
+            selected: menuList.currentIndex === index
+            arrow: true
+            label: modelData.name
+            symbol: (appRoot.sections[modelData.id] || ["list"])[0]
+            height: chrome.row
+            unit: chrome.unit
+            size: 4.66
         }
 
-        Keys.onReturnPressed: {
-            var selected = menuList.model[menuList.currentIndex] || ({})
-            var selectedModulePath = selected.entry_point
-            appCore.recordTaterModuleOpened(selected.id || "", selected.name || "MODULE")
-            console.log("Routing to: " + selectedModulePath)
-            appRoot.navigateTo(selectedModulePath, {}, { currentIndex: menuList.currentIndex })
-        }
-
+        Keys.onReturnPressed: appRoot.openSelected(false)
+        Keys.onEnterPressed: appRoot.openSelected(false)
         Keys.onPressed: function(event) {
-            if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
-                appRoot.navigateTo("views/Settings.qml", {}, { currentIndex: menuList.currentIndex })
+            if (event.key === Qt.Key_X && chrome.xAction) {
                 event.accepted = true
+                if (!event.isAutoRepeat) appRoot.openSelected(true)
+            } else if (root.isBackKey(event.key)) {
+                event.accepted = true
+                appRoot.navigateTo("views/Settings.qml", {}, { currentIndex: menuList.currentIndex })
             }
         }
     }
-
 }

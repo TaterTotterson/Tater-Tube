@@ -32,14 +32,7 @@ FocusScope {
     }
 
     function activeList() {
-        return rowsAreSeries ? seriesList : childList;
-    }
-
-    function seriesTapeNumber(index) {
-        var value = String(Math.max(0, index) + 1);
-        while (value.length < 3)
-            value = "0" + value;
-        return value;
+        return rowsAreSeries ? archive.list : childList;
     }
 
     function numericValue(value, fallback) {
@@ -49,6 +42,12 @@ FocusScope {
 
     function hasResume(row) {
         return numericValue(row && row.viewOffset, 0) > 0 || numericValue(row && row.viewOffsetSeconds, 0) > 0;
+    }
+
+    readonly property var quickEpisode: {
+        if (rowsAreSeries) return (rows[archive.list.currentIndex] || {}).resumeItem || null
+        if (rowsAreEpisodes) return rows.find(hasResume) || rows[0]
+        return item.resumeItem || null
     }
 
     function playEpisode(row) {
@@ -165,7 +164,7 @@ FocusScope {
     Keys.onLeftPressed: {
         var list = activeList();
         if (list.count > 0) {
-            var rowHeight = rowsAreSeries ? root.sh * 0.0525 : root.sh * 0.0583333;
+            var rowHeight = rowsAreSeries ? list.height/7 : chrome.row;
             var pageRows = Math.max(1, Math.floor(list.height / rowHeight) - 1);
             list.currentIndex = Math.max(0, list.currentIndex - pageRows);
             list.positionViewAtIndex(list.currentIndex, ListView.Contain);
@@ -174,17 +173,21 @@ FocusScope {
     Keys.onRightPressed: {
         var list = activeList();
         if (list.count > 0) {
-            var rowHeight = rowsAreSeries ? root.sh * 0.0525 : root.sh * 0.0583333;
+            var rowHeight = rowsAreSeries ? list.height/7 : chrome.row;
             var pageRows = Math.max(1, Math.floor(list.height / rowHeight) - 1);
             list.currentIndex = Math.min(list.count - 1, list.currentIndex + pageRows);
             list.positionViewAtIndex(list.currentIndex, ListView.Contain);
         }
     }
+    Keys.onEnterPressed: openRow(rows[activeList().currentIndex])
     Keys.onReturnPressed: {
         openRow(rows[activeList().currentIndex]);
     }
     Keys.onPressed: function (event) {
-        if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
+        if (event.key === Qt.Key_X && quickEpisode && quickEpisode.streamUrl) {
+            event.accepted = true
+            playEpisode(quickEpisode)
+        } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
             goBack();
             event.accepted = true;
         }
@@ -202,412 +205,43 @@ FocusScope {
         color: root.staticBackgroundEnabled ? "transparent" : root.surfaceColor
     }
 
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
-        title: moduleRoot.moduleName
+    RetroFrame {
+        id: chrome
+        title: rowsAreSeries ? item.title || "TV Shows" : "Series"
         subtitle: libraryName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop
-        anchors.leftMargin: root.headerLeft
+        action: rowsAreEpisodes ? (hasResume(rows[childList.currentIndex]) ? "Resume" : "Play") : "Open"
+        xAction: quickEpisode && quickEpisode.streamUrl ? (hasResume(quickEpisode) ? "Resume" : "Play first") : ""
+        notice: isLoading ? "Loading..." : errorText
     }
-
-    Text {
-        visible: isLoading
-        text: "LOADING..."
-        color: root.tertiaryColor
-        font.family: root.globalFont
-        anchors.centerIn: parent
-        font.pixelSize: root.uiFont(0.05)
+    SeriesArchive {
+        id: archive
+        visible: rowsAreSeries
+        frame: chrome; rows: showRoot.rows
     }
-
-    Item {
-        visible: !isLoading && !rowsAreSeries
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
+    MediaBanner {
+        id: banner
+        visible: !rowsAreSeries
+        frame: chrome
+        heading: "Series"
+        title: item.title || ""
+        summary: showSubtitle()
+        action: chrome.xAction ? chrome.xAction + " " + (quickEpisode.title || "") : ""
+        picture: item.pixelPoster || item.backdrop || item.seriesPoster || item.poster || ""
+        fit: !!item.pixelPoster || !item.backdrop
+        column: rowsAreEpisodes ? "Episode title" : "Seasons"
+        status: "Status"
+    }
+    ListView {
+        id: childList
+        visible: !rowsAreSeries
+        x: chrome.inset; y: banner.y+banner.height
+        width: chrome.span; height: chrome.space-banner.height
+        model: visible ? rows : []
         clip: true
-
-        Row {
-            id: showDetails
-            height: root.sh * 0.2416667
-            spacing: root.sw * 0.0375
-
-            Rectangle {
-                color: root.surfaceColor
-                border.color: root.accentColor
-                width: root.sw * 0.1875
-                height: root.sh * 0.1166667
-                border.width: root.sh * 0.003125
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "SERIES"
-                    color: root.primaryColor
-                    font.family: root.globalFont
-                    font.pixelSize: root.uiFont(0.05)
-                }
-            }
-
-            Column {
-                topPadding: root.sh * 0.0083333
-                width: root.sw * 0.54375
-                spacing: root.sh * 0.0166667
-
-                Text {
-                    text: item.title || ""
-                    color: root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    width: parent.width
-                    font.pixelSize: root.uiFont(0.05)
-                }
-
-                Text {
-                    text: showSubtitle()
-                    color: root.secondaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    width: parent.width
-                    font.pixelSize: root.uiFont(0.0333333)
-                }
-
-                Item {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: root.sh * 0.1375
-                    clip: true
-
-                    Text {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        text: rowsAreEpisodes ? "SERVER LOCAL EPISODE INDEX" : "SERVER LOCAL SEASON INDEX"
-                        color: root.primaryColor
-                        font.family: root.globalFont
-                        wrapMode: Text.WordWrap
-                        font.pixelSize: root.uiFont(0.0291667)
-                        lineHeight: 1.3
-                    }
-                }
-            }
-        }
-
-        Text {
-            id: showError
-            visible: errorText !== ""
-            anchors.top: showDetails.bottom
-            text: errorText
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            leftPadding: root.sw * 0.009375
-            font.pixelSize: root.uiFont(0.0291667)
-        }
-
-        Text {
-            id: childListLabel
-            visible: rows.length > 0
-            anchors.top: showError.visible ? showError.bottom : showDetails.bottom
-            text: rowsAreEpisodes ? "Episodes:" : "Seasons:"
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            anchors.topMargin: root.sh * 0.0145833
-            leftPadding: root.sw * 0.009375
-            rightPadding: root.sw * 0.009375
-            font.pixelSize: root.uiFont(0.0291667)
-        }
-
-        ListView {
-            id: childList
-            visible: rows.length > 0
-            model: rows
-            anchors.top: childListLabel.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.topMargin: root.sh * 0.0145833
-            height: root.sh * 0.175
-            clip: true
-
-            delegate: ScrollingRow {
-                required property var modelData
-                required property int index
-
-                list: childList
-                rowIndex: index
-                focused: true
-                text: showRoot.childLabel(modelData)
-                detail: (modelData.type || "") === "localFolder" ? "OPEN" : (showRoot.hasResume(modelData) ? "RSUM" : (modelData.durationDisplay || modelData.sizeText || ""))
-            }
-        }
-    }
-
-    Item {
-        id: seriesArchive
-        visible: !isLoading && rowsAreSeries
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.sh * 0.235
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.sh * 0.555
-
-        Rectangle {
-            id: seriesArchiveHeader
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: root.sh * 0.062
-            color: root.surfaceColor
-            border.color: root.accentColor
-            border.width: Math.max(1, root.sh * 0.0025)
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: root.sw * 0.012
-                color: root.accentColor
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: root.sw * 0.028
-                text: "SERIES ARCHIVE"
-                color: root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                font.pixelSize: root.uiFont(0.04)
-            }
-
-            Text {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.rightMargin: root.sw * 0.014
-                text: rows.length + (rows.length === 1 ? " TAPE" : " TAPES")
-                color: root.secondaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                font.pixelSize: root.uiFont(0.027)
-            }
-        }
-
-        Item {
-            id: seriesColumnHeader
-            anchors.top: seriesArchiveHeader.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: root.sh * 0.036
-
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: root.sw * 0.014
-                text: "TAPE"
-                color: root.tertiaryColor
-                font.family: root.globalFont
-                font.pixelSize: root.uiFont(0.022)
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: root.sw * 0.13
-                text: "PROGRAM TITLE"
-                color: root.tertiaryColor
-                font.family: root.globalFont
-                font.pixelSize: root.uiFont(0.022)
-            }
-
-            Text {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.rightMargin: root.sw * 0.014
-                text: "MODE"
-                color: root.tertiaryColor
-                font.family: root.globalFont
-                font.pixelSize: root.uiFont(0.022)
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: Math.max(1, root.sh * 0.0015)
-                color: root.tertiaryColor
-                opacity: 0.65
-            }
-        }
-
-        ListView {
-            id: seriesList
-            anchors.top: seriesColumnHeader.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            model: rows
-            clip: true
-
-            delegate: Item {
-                id: seriesRow
-                required property var modelData
-                required property int index
-                readonly property bool selected: seriesList.currentIndex === index
-
-                width: seriesList.width
-                height: root.sh * 0.0525
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: root.accentColor
-                    opacity: seriesRow.selected ? 0.88 : (seriesRow.index % 2 === 0 ? 0.07 : 0)
-                }
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: root.sw * 0.007
-                    color: seriesRow.selected ? root.secondaryColor : "transparent"
-                }
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: root.sw * 0.014
-                    width: root.sw * 0.1
-                    text: "T-" + showRoot.seriesTapeNumber(seriesRow.index)
-                    color: seriesRow.selected ? root.surfaceColor : root.secondaryColor
-                    font.family: root.globalFont
-                    font.pixelSize: root.uiFont(0.028)
-                }
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.right: modeText.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: root.sw * 0.13
-                    anchors.rightMargin: root.sw * 0.016
-                    text: seriesRow.modelData.title || "UNTITLED SERIES"
-                    color: seriesRow.selected ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    font.pixelSize: root.uiFont(0.038)
-                }
-
-                Text {
-                    id: modeText
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.rightMargin: root.sw * 0.014
-                    width: root.sw * 0.105
-                    text: seriesRow.selected ? "OPEN \u25BA" : "SERIES"
-                    color: seriesRow.selected ? root.surfaceColor : root.tertiaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    horizontalAlignment: Text.AlignRight
-                    font.pixelSize: root.uiFont(0.026)
-                }
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: Math.max(1, root.sh * 0.001)
-                    color: root.tertiaryColor
-                    opacity: seriesRow.selected ? 0 : 0.24
-                }
-            }
-        }
-    }
-
-    component ScrollingRow: Item {
-        id: rowRoot
-
-        property var list
-        property int rowIndex: -1
-        property bool focused: true
-        property string text: ""
-        property string detail: ""
-        readonly property bool selected: list.currentIndex === rowIndex && focused
-
-        width: list.width
-        height: root.menuRowHeight
-
-        Item {
-            id: textClip
-            width: Math.min(rowText.implicitWidth + detailText.width + root.sw * 0.035, parent.width)
-            height: parent.height
-            clip: true
-
-            Rectangle {
-                color: root.accentColor
-                anchors.fill: rowText
-                visible: selected
-            }
-
-            Text {
-                id: rowText
-                text: rowRoot.text
-                color: rowRoot.selected ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                x: 0
-                topPadding: root.sh * 0.0041667
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                bottomPadding: root.sh * 0.00625
-                font.pixelSize: root.uiFont(0.05)
-            }
-
-            SequentialAnimation {
-                running: rowRoot.selected && rowText.implicitWidth > textClip.width
-                loops: Animation.Infinite
-                onRunningChanged: if (!running)
-                    rowText.x = 0
-                PauseAnimation {
-                    duration: 1500
-                }
-                NumberAnimation {
-                    target: rowText
-                    property: "x"
-                    to: textClip.width - rowText.implicitWidth
-                    duration: Math.abs(to) * 20
-                }
-                PauseAnimation {
-                    duration: 2000
-                }
-                PropertyAction {
-                    target: rowText
-                    property: "x"
-                    value: 0
-                }
-            }
-        }
-
-        Text {
-            id: detailText
-            visible: rowRoot.detail !== ""
-            text: rowRoot.detail
-            color: rowRoot.selected ? root.secondaryColor : root.tertiaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            anchors.rightMargin: root.sw * 0.009375
-            horizontalAlignment: Text.AlignRight
-            width: root.sw * 0.16
-            elide: Text.ElideRight
-            font.pixelSize: root.uiFont(0.032)
+        delegate: ProgramRow {
+            unit: chrome.unit; height: chrome.row
+            selected: childList.currentIndex === index
+            label: showRoot.childLabel(modelData)
         }
     }
 }

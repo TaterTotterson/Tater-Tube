@@ -50,7 +50,7 @@ def draft(config):
         raise ValueError('This version is already published; use a new version tag. To resume OTA publication, rerun only the failed publishing job.')
     if not existing:
         publisher.gh('release', 'create', tag, '--repo', repository, '--verify-tag', '--draft',
-                     '--latest=false', '--title', 'Tater Tube ' + tag,
+                     '--latest=false', '--title', 'Tater Tube Retro ' + tag,
                      '--notes', 'Images and OTA packages are being built. This release remains a draft until every configured target succeeds.')
 
 
@@ -100,7 +100,7 @@ def stage(config, directory, group, output):
 
 
 def collect(config, reports, output, root=release.ROOT):
-    expected_groups = {'tarball-linux-arm64', *('pi-image-' + p for p in config['pi_profiles']),
+    expected_groups = {'tarball-linux-arm64', 'steam-linux-x86_64', *('pi-image-' + p for p in config['pi_profiles']),
                        *('handheld-' + p['id'] for p in config['handhelds'])}
     groups, files, documents = {}, {}, {}
     for path in reports.rglob('inventory.json'):
@@ -128,7 +128,10 @@ def collect(config, reports, output, root=release.ROOT):
     app = files[app_name]
     manifest = {**config['pi_manifest'], 'binary_sha256': app['sha256'], 'binary_bytes': app['bytes']}
     release.write_json(assets / 'update-manifest.json', manifest)
-    downloads = [('Raspberry Pi app / OTA', app_name)]
+    if 'steam-update-manifest.json' in files or 'update-manifest.json' in files:
+        raise ValueError('Only the publisher may generate the Steam and Pi manifests')
+    release.write_steam_manifest(config, assets, groups['steam-linux-x86_64']['assets'])
+    downloads = [('Raspberry Pi app / OTA', app_name), *release.steam_downloads(config)]
     for profile in config['pi_profiles']:
         images = [p['name'] for p in groups['pi-image-' + profile]['assets']
                   if p['name'].endswith(('.img.xz', '.parts.json'))]
@@ -180,11 +183,10 @@ def collect(config, reports, output, root=release.ROOT):
     (assets / 'SHA256SUMS.txt').write_text(''.join(f'{item["sha256"]}  {name}\n' for name, item in sorted(files.items())))
     files['SHA256SUMS.txt'] = asset(assets / 'SHA256SUMS.txt')
     release.write_json(output / 'publication-index.json', {'schema_version': 1, 'tag': config['tag'], 'assets': list(files.values())})
-    notes = '# Tater Tube ' + config['tag'] + '\n\n'
-    notes += '\n'.join('- ' + note for note in manifest['notes']) + '\n\n'
+    notes = release.release_intro(config)
     notes += '| Device / package | Download |\n|---|---|\n'
     notes += ''.join(f'| {label} | [{name}]({base}{name}) |\n' for label, name in downloads)
-    notes += '\nFlash the image for your device using Etcher or Raspberry Pi Imager.\n\n'
+    notes += release.installation_notes(config)
     split = {name: value for name, value in documents.items() if name.endswith('.parts.json')}
     if split:
         example = next(iter(split))

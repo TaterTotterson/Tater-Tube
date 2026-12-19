@@ -3,11 +3,13 @@
   "target": "rg40xxh-muos2606-aarch64",
   "firmware": "2606.0_ANDROMEDA",
   "firmware_build": "db2a3bd0",
-  "revision": 22,
+  "revision": 23,
   "notes": [
-    "On supported models, LEDs follow the menu highlight. Adjust Theme Lighting and LED Brightness under Settings → Appearance.",
-    "Restores menu speed and lighting after dimming or sleep. Fixes RetroNAS game launch errors after wake.",
-    "On battery, the screen dims after 2 minutes idle, the handheld sleeps after 5 minutes total idle and powers off after 10 minutes asleep by default.",
-    "Only the previous default timer combination changes. To disable automatic sleep again, choose Device Settings → Power → Sleep After → Off."
+    "Before upgrading, add your libraries and YouTube playlists to Tater Tube Server. One pairing replaces direct Plex, Emby, Jellyfin, RetroNAS and local folder access. Older saves stay in place and do not transfer automatically. PC Link and Over The Air still work independently.",
+    "Explore the new split home screen, movie shelves and Series Archive. Tube TV follows the server schedule. Tater’s Picks recommends games alongside movies and shows, with optional pixel art.",
+    "Game Center adds more systems and ports, shared favorites and playtime, and syncing for compatible saves. Cartridge Link shows loading activity and the dial-up screen tracks download speed and time left.",
+    "Tape Deck’s Mixtape player adds a live visualizer, queue controls, shuffle and repeat. Supported handhelds can pulse their LEDs to the beat.",
+    "Try the new boot artwork and three menu sound packs. Handhelds show Wi-Fi status and a pixel volume meter, with smoother menu sounds after sleep.",
+    "Set up controller profiles, test buttons and sticks, check connections and manage downloaded games from Settings."
   ]
 }

@@ -7,8 +7,10 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLockFile>
+#include <QMap>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QStorageInfo>
 #include <algorithm>
 
@@ -84,6 +86,57 @@ QString RomCache::safeRelative(const QString &path) const
     return relative;
 }
 
+QVariantMap RomCache::summary(QString *error) const
+{
+    QLockFile lock(indexPath(m_root) + ".lock");
+    if (!lock.tryLock(2000)) {
+        if (error) *error = QStringLiteral("ROM CACHE IS BUSY. TRY AGAIN AFTER THE DOWNLOAD FINISHES");
+        return {};
+    }
+    QJsonObject index;
+    if (!readIndex(m_root, &index, error)) return {};
+    const auto files = index.value("files").toObject();
+    qint64 bytes = 0;
+    int count = 0;
+    for (auto it = files.begin(); it != files.end(); ++it) {
+        const QString path = QDir(m_root).filePath(it.key());
+        if (safeRelative(path) == it.key() && QFileInfo(path).isFile()) {
+            bytes += QFileInfo(path).size();
+            ++count;
+        }
+    }
+    const QStorageInfo disk(m_root);
+    return {{"used", bytes}, {"count", count}, {"limit", limitBytes()},
+            {"free", disk.bytesAvailable()}, {"total", disk.bytesTotal()},
+            {"reserve", reserveBytes()}};
+}
+
+bool RomCache::clear(QString *error)
+{
+    QLockFile lock(indexPath(m_root) + ".lock");
+    if (!lock.tryLock(2000)) {
+        if (error) *error = QStringLiteral("ROM CACHE IS BUSY. TRY AGAIN AFTER THE DOWNLOAD FINISHES");
+        return false;
+    }
+    QJsonObject index;
+    if (!readIndex(m_root, &index, error)) return false;
+    auto files = index.value("files").toObject();
+    bool removed = true;
+    for (auto it = files.begin(); it != files.end();) {
+        const QString path = QDir(m_root).filePath(it.key());
+        // Only the same registered disposable files used by automatic eviction.
+        // Never walk directories or remove untracked game assets or saves.
+        if (safeRelative(path) != it.key()) { it = files.erase(it); continue; }
+        if (!QFileInfo::exists(path) || (QFileInfo(path).isFile() && QFile::remove(path)))
+            it = files.erase(it);
+        else { removed = false; ++it; }
+    }
+    index["files"] = files;
+    if (!writeIndex(m_root, index, error)) return false;
+    if (!removed && error) *error = QStringLiteral("SOME DOWNLOADS COULD NOT BE REMOVED. CHECK STORAGE AND TRY AGAIN");
+    return removed;
+}
+
 bool RomCache::touch(const QString &path, QString *error, bool onlyIfUntracked)
 {
     const QString relative = safeRelative(path);
@@ -119,8 +172,8 @@ bool RomCache::makeRoom(qint64 incoming, const QStringList &protectedFiles, QStr
     QJsonObject files = index.value("files").toObject();
     QList<QPair<QString, double>> oldest;
     qint64 used = 0;
-    QStringList pinned;
-    for (const QString &path : protectedFiles) pinned.append(QDir::cleanPath(QFileInfo(path).absoluteFilePath()));
+    QSet<QString> pinned;
+    for (const QString &path : protectedFiles) pinned.insert(QDir::cleanPath(QFileInfo(path).absoluteFilePath()));
     for (auto it = files.begin(); it != files.end();) {
         const QString path = QDir(m_root).filePath(it.key());
         if (safeRelative(path) != it.key() || !QFileInfo(path).isFile()) {
@@ -219,14 +272,111 @@ bool RomCache::copy(const QString &source, const QString &destination,
     return true;
 }
 
+bool RomCache::discCompanions(const QString &path, QStringList *companions, QString *error)
+{
+    const QFileInfo info(path);
+    const QString suffix = info.suffix().toLower();
+    if (suffix != "cue" && suffix != "m3u" && suffix != "gdi") return true;
+    QFile descriptor(path);
+    if (info.size() > 1024 * 1024 || !descriptor.open(QIODevice::ReadOnly)) {
+        if (error) *error = QStringLiteral("COULD NOT READ DISC PLAYLIST");
+        return false;
+    }
+    static const QRegularExpression cue(QStringLiteral("^\\s*FILE\\s+(?:\"([^\"]+)\"|(\\S+))"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression gdi(QStringLiteral("^\\d+\\s+\\d+\\s+\\d+\\s+\\d+\\s+(?:\"([^\"]+)\"|(\\S+))\\s+\\d+$"));
+    auto invalidGdi = [error] {
+        if (error) *error = QStringLiteral("INVALID DREAMCAST TRACK LIST");
+        return false;
+    };
+    int remaining = -1;
+    for (QString line : QString::fromUtf8(descriptor.readAll()).split('\n')) {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith('#')) continue;
+        if (suffix == "gdi" && remaining == -1) {
+            remaining = line.toInt();
+            if (remaining < 1 || remaining > 99) return invalidGdi();
+            continue;
+        }
+        if (suffix != "m3u") {
+            const auto match = (suffix == "cue" ? cue : gdi).match(line);
+            if (!match.hasMatch() && suffix == "cue") continue;
+            line = match.captured(1).isEmpty() ? match.captured(2) : match.captured(1);
+            if (suffix == "gdi") {
+                const auto ext = QFileInfo(line).suffix().toLower();
+                if (remaining-- <= 0 || (ext != "raw" && ext != "bin")) return invalidGdi();
+            }
+        }
+        line.replace('\\', '/');
+        if (QDir::isAbsolutePath(line) || QRegularExpression(QStringLiteral("^[A-Za-z]:")).match(line).hasMatch()
+            || (suffix == "gdi" && line.split('/').contains(".."))) {
+            if (error) *error = QStringLiteral("DISC PLAYLISTS MUST USE RELATIVE FILENAMES");
+            return false;
+        }
+        companions->append(QDir::cleanPath(info.dir().filePath(line)));
+        if (companions->size() > 512) {
+            if (error) *error = QStringLiteral("TOO MANY DISC TRACKS");
+            return false;
+        }
+    }
+    return suffix != "gdi" || remaining == 0 || invalidGdi();
+}
+
+namespace {
+// Snes9x expects Game.msu (which may be empty) and Game-N.pcm next to
+// Game.sfc. Use the ROM's capitalization even on a case-sensitive cache.
+QMap<QString, QString> msuFiles(const QFileInfo &rom)
+{
+    const auto stem = rom.completeBaseName();
+    const auto marker = stem + ".msu";
+    QMap<QString, QString> files;
+    const auto siblings = rom.dir().entryInfoList({"*.msu", "*.pcm"}, QDir::Files | QDir::NoSymLinks);
+    for (const auto &sibling : siblings) {
+        const auto name = sibling.fileName();
+        QString target;
+        if (name.compare(marker, Qt::CaseInsensitive) == 0) {
+            target = marker;
+        } else if (name.startsWith(stem + "-", Qt::CaseInsensitive)
+                   && name.endsWith(".pcm", Qt::CaseInsensitive) && sibling.size() > 0) {
+            const auto number = sibling.completeBaseName().mid(stem.size() + 1);
+            static const QRegularExpression digits(QStringLiteral("^[0-9]+$"));
+            bool valid = false;
+            const auto track = number.toUShort(&valid);
+            if (!valid || !digits.match(number).hasMatch()) continue;
+            target = stem + "-" + QString::number(track) + ".pcm";
+        } else continue;
+        if (!files.contains(target) || name == target) files.insert(target, sibling.absoluteFilePath());
+    }
+    if (!files.contains(marker)) files.clear();
+    return files;
+}
+}
+
 bool RomCache::stageLibraryGame(const QString &sourceRoot, const QString &source,
                                 QString *destination, QString *error,
                                 const Cancelled &cancelled, const Progress &progress, const QString &sourceIdentity)
 {
     const QString root = QFileInfo(sourceRoot).canonicalFilePath();
-    const QString key = QString::fromLatin1(QCryptographicHash::hash((root + sourceIdentity).toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
-    const QString cacheRoot = m_root + "/rom-cache/files/" + key;
     QStringList sources{QDir::cleanPath(QFileInfo(source).absoluteFilePath())}, targets;
+    QByteArray identity = (root + sourceIdentity).toUtf8();
+    QHash<QString, QString> msuTargets;
+    const QFileInfo main(sources.front());
+    const auto ext = main.suffix().toLower();
+    if ((ext == "sfc" || ext == "smc" || ext == "fig") && !root.isEmpty()
+        && !main.isSymLink() && main.canonicalFilePath().startsWith(root + '/')) {
+        const auto files = msuFiles(main);
+        if (files.size() >= 512) {
+            if (error) *error = QStringLiteral("TOO MANY MSU-1 FILES");
+            return false;
+        }
+        // Isolate different track sets so removed tracks never reappear from cache.
+        for (auto it = files.cbegin(); it != files.cend(); ++it) {
+            identity += '\0' + it.key().toUtf8();
+            sources.append(it.value());
+            msuTargets.insert(it.value(), it.key());
+        }
+    }
+    const QString key = QString::fromLatin1(QCryptographicHash::hash(identity, QCryptographicHash::Sha256).toHex().left(16));
+    const QString cacheRoot = m_root + "/rom-cache/files/" + key;
     qint64 total = 0, remaining = 0;
     for (int i = 0; i < sources.size(); ++i) {
         if (cancelled && cancelled()) return false;
@@ -235,31 +385,15 @@ bool RomCache::stageLibraryGame(const QString &sourceRoot, const QString &source
             if (error) *error = QStringLiteral("ROM OR DISC COMPANION IS MISSING OR OUTSIDE THE LIBRARY");
             return false;
         }
-        const QString target = QDir(cacheRoot).filePath(QDir(root).relativeFilePath(info.canonicalFilePath()));
+        const QString target = msuTargets.contains(sources[i])
+            ? QFileInfo(targets.first()).dir().filePath(msuTargets.value(sources[i]))
+            : QDir(cacheRoot).filePath(QDir(root).relativeFilePath(info.canonicalFilePath()));
         targets.append(target);
         total += info.size();
         if (!QFileInfo(target).isFile() || QFileInfo(target).size() != info.size()) remaining += info.size();
-        const QString suffix = info.suffix().toLower();
-        if (suffix != "cue" && suffix != "m3u") continue;
-        QFile descriptor(info.absoluteFilePath());
-        if (info.size() > 1024 * 1024 || !descriptor.open(QIODevice::ReadOnly)) {
-            if (error) *error = QStringLiteral("COULD NOT READ DISC PLAYLIST");
-            return false;
-        }
-        const QRegularExpression cue(QStringLiteral("^\\s*FILE\\s+(?:\"([^\"]+)\"|(\\S+))"), QRegularExpression::CaseInsensitiveOption);
-        for (QString line : QString::fromUtf8(descriptor.readAll()).split('\n')) {
-            line = line.trimmed();
-            if (suffix == "cue") {
-                const auto match = cue.match(line);
-                if (!match.hasMatch()) continue;
-                line = match.captured(1).isEmpty() ? match.captured(2) : match.captured(1);
-            } else if (line.isEmpty() || line.startsWith('#')) continue;
-            line.replace('\\', '/');
-            if (QDir::isAbsolutePath(line) || QRegularExpression(QStringLiteral("^[A-Za-z]:")).match(line).hasMatch()) {
-                if (error) *error = QStringLiteral("DISC PLAYLISTS MUST USE RELATIVE FILENAMES");
-                return false;
-            }
-            const QString companion = QDir::cleanPath(info.dir().filePath(line));
+        QStringList companions;
+        if (!discCompanions(info.absoluteFilePath(), &companions, error)) return false;
+        for (const auto &companion : companions) {
             if (!sources.contains(companion)) sources.append(companion);
         }
     }

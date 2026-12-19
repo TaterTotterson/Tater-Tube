@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "lighthouse",
+  "title": "Banjo-Kazooie (Lighthouse)",
+  "sourceUrl": "https://github.com/HarbourMasters/Lighthouse",
+  "distribution": "arm64-on-demand",
+  "engineEnvironment": "TATER_TUBE_LIGHTHOUSE",
+  "romFolders": [
+    "nintendo/nintendo64",
+    "N64",
+    "Nintendo64",
+    "Nintendo 64"
+  ],
+  "romExtensions": [
+    "z64"
+  ],
+  "romRequirements": [
+    {
+      "label": "Banjo-Kazooie (US 1.0 or 1.1, PAL or JP)",
+      "fileName": "Banjo-Kazooie.z64"
+    }
+  ],
+  "romValidation": "name",
+  "romNameHints": [
+    "banjo kazooie",
+    "banjokazui",
+    "banjo to kazooie"
+  ],
+  "executables": {
+    "linux-arm64": [
+      "tater-lighthouse"
+    ]
+  },
+  "launchArguments": []
+}

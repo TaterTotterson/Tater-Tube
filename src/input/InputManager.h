@@ -30,6 +30,9 @@ class InputManager : public QObject {
     Q_PROPERTY(bool gamepadConnected READ gamepadConnected NOTIFY gamepadConnectedChanged)
     Q_PROPERTY(QString lastInputDevice READ lastInputDevice NOTIFY lastInputDeviceChanged)
     Q_PROPERTY(QVariantMap hints READ hints NOTIFY hintsChanged)
+    Q_PROPERTY(QVariantList controllers READ controllers NOTIFY controllersChanged)
+    Q_PROPERTY(QString activeController READ activeController NOTIFY controllersChanged)
+    Q_PROPERTY(QVariantMap controllerState READ controllerState NOTIFY controllerStateChanged)
 
 public:
     explicit InputManager(const QString &dataRoot, QObject *parent = nullptr);
@@ -37,12 +40,24 @@ public:
 
     void setTargetWindow(QQuickWindow *window);
     void setExternalGameActive(bool active);
+    void setFullscreenPlayerActive(bool active) { m_fullscreenPlayerActive = active; }
 
     bool gamepadConnected() const { return !m_controllers.isEmpty() || !m_rawJoystickNames.isEmpty(); }
     Q_INVOKABLE QVariantMap getControllerMapping() const;
     Q_INVOKABLE bool saveControllerMapping(const QVariantMap &mapping);
     Q_INVOKABLE void beginControllerMapping();
     Q_INVOKABLE void endControllerMapping();
+    QVariantList controllers() const;
+    QString activeController() const { return QString::number(m_lastActiveController); }
+    QVariantMap controllerState() const { return m_controllerState; }
+    Q_INVOKABLE bool selectController(const QString &instance);
+    Q_INVOKABLE void beginControllerTest();
+    Q_INVOKABLE void endControllerTest();
+    Q_INVOKABLE QString validateControllerMapping(const QVariantMap &mapping) const;
+    Q_INVOKABLE bool previewControllerMapping(const QVariantMap &mapping);
+    Q_INVOKABLE void cancelControllerPreview();
+    Q_INVOKABLE bool keepControllerPreview();
+    Q_INVOKABLE QVariantMap defaultControllerMapping();
     QString lastInputDevice() const { return m_lastInputDevice; }
     QVariantMap hints() const { return m_hints; }
 
@@ -54,6 +69,9 @@ signals:
     void homeRequested();
     void powerRequested();
     void controllerMappingInput(const QVariantMap &input);
+    void controllersChanged();
+    void controllerStateChanged();
+    void controllerPreviewEnded(bool kept);
     // Emitted instead of posting a key event when the Qt window is inactive
     // (fullscreen mpv holds OS focus on macOS, which clears QML active focus).
     // main.cpp connects this to MpvController::sendKey.
@@ -69,7 +87,7 @@ private slots:
     void onDataDirChanged(const QString &path);
 
 private:
-    enum class Action { None, Up, Down, Left, Right, PageUp, PageDown, Select, Back, Menu, PlayPause, Home };
+    enum class Action { None, Up, Down, Left, Right, PageUp, PageDown, Select, Back, Menu, PlayPause, Home, FaceX, FaceY };
 
     void initSdl();
     void openController(int deviceIndex);
@@ -80,6 +98,12 @@ private:
     void loadDefaultMapping();
     void loadUserMapping();
     void noteActiveController(SDL_JoystickID which);
+    bool activateController(SDL_JoystickID which);
+    QString profileId(SDL_JoystickID which) const;
+    bool writeProfiles();
+    void observeInput(SDL_JoystickID which, const QString &token, int value, bool axis);
+    void resetHeldInputs();
+    bool exportControllerMapping(const QVariantMap &mapping);
     bool controllerMappingNeedsDefault() const;
     void ensureDefaultControllerMapping(SDL_JoystickID which, SDL_GameController *controller);
     void ensureDefaultJoystickMapping(SDL_JoystickID which);
@@ -142,9 +166,20 @@ private:
     QMetaObject::Connection m_keyFocusConnection;
     bool m_framebufferKeys = false;
     QString m_dataRoot;
+    QVariantMap m_profiles;
+    QString m_profileId;
+    bool m_allowLegacyMapping = true;
+    bool m_generatingDefaults = false;
+    QVariantMap m_defaultMapping;
+    QVariantMap m_previewMapping;
+    QTimer m_previewTimer;
+    bool m_testingController = false;
+    QVariantMap m_controllerState;
+    QTimer m_observationTimer;
     bool m_sdlReady = false;
     bool m_controllerMappingActive = false;
     bool m_externalGameActive = false;
+    bool m_fullscreenPlayerActive = false;
 
     QTimer m_pollTimer;
     QTimer m_repeatDelayTimer;

@@ -88,7 +88,6 @@ if [[ "${REPLY}" =~ ^[Yy]$ ]]; then
     pi240_install_autostart "${SERVICE_USER}" "${LAUNCHER}" "${SYSTEMD_SERVICE}"
     pi240_install_ssh_control "${SERVICE_USER}" /usr/local/sbin/240mp-ssh-control
     pi240_install_bluetooth_control "${SERVICE_USER}" /usr/local/sbin/240mp-bluetooth-control
-    pi240_install_retro_mount_helper "${SERVICE_USER}" /usr/local/sbin/240mp-retro-mount
     pi240_install_retro_core_control "${SERVICE_USER}" /usr/local/sbin/240mp-retro-core-control
     pi240_install_argon_fan_control "${SERVICE_USER}" /usr/local/sbin/240mp-argon-fan-control
     pi240_install_moonlight_sdl_bundle "${INSTALL_DIR}"

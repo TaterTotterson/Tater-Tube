@@ -110,180 +110,40 @@ FocusScope {
     // UI
     // ---
 
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
-        title: moduleRoot.moduleName
-        subtitle: libraryName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
+    readonly property bool inProgress: episodes.some(function(ep) { return ep.viewOffset > 0 })
+    RetroFrame {
+        id: chrome
+        title: "Episodes"; subtitle: libraryName
+        action: focusRow ? "Open" : inProgress ? "Resume" : "Play"
+        notice: isLoading ? "Loading..." : ""
     }
-
-    Text {
-        visible: isLoading
-        text: "LOADING..."
-        color: root.tertiaryColor
-        font.family: root.globalFont
-        anchors.centerIn: parent
-        font.pixelSize: root.uiFont(0.05) //24
+    MediaBanner {
+        id: banner
+        frame: chrome; section: "vod"
+        heading: item.index === 0 ? "Specials" : item.index ? "Season " + item.index : item.title || "Season"
+        title: showTitle
+        summary: [item.originallyAvailableAt ? item.originallyAvailableAt.substring(0,4) : item.year,
+                  episodes.length + (episodes.length === 1 ? " episode" : " episodes")].filter(Boolean).join(" • ")
+        selected: focusRow === 0; action: inProgress ? "Resume" : "Play"
+        picture: item.backdrop || item.poster || ""; fit: !item.backdrop
+        column: "Episode title"; status: "Status"
     }
-
-    Item {
-        visible: !isLoading
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop //120
-        anchors.leftMargin: root.contentLeft //74
-        width: root.contentWidth //492
-        height: root.contentHeight //252
-        clip: true
-
-        Row {
-            id: seasonDetails
-            height: root.sh * 0.175 //84
-            spacing: root.sw * 0.0375 //24
-
-            // PLAY / RSUM button
-            Rectangle {
-                id: playButton
-                color: focusRow === 0 ? root.accentColor : root.surfaceColor
-                border.color: focusRow === 0 ? root.accentColor : root.tertiaryColor
-                width: root.sw * 0.1875 //120
-                height: root.sh * 0.1166667 //56
-                border.width: root.sh * 0.003125 //2
-
-                Text {
-                    anchors.centerIn: parent
-                    text: {
-                        // Show RSUM if any in-progress episode exists
-                        for (var i = 0; i < seasonRoot.episodes.length; i++) {
-                            if (seasonRoot.episodes[i].viewOffset > 0) return "RSUM \u25BA"
-                        }
-                        return "PLAY \u25BA"
-                    }
-                    color: focusRow === 0 ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
+    ListView {
+        id: episodeList
+        model: episodes; clip: true
+        x: chrome.inset; y: banner.y+banner.height
+        width: chrome.span; height: chrome.space-banner.height
+        delegate: RetroRow {
+            unit: chrome.unit; height: chrome.row
+            selected: focusRow === 1 && episodeList.currentIndex === index
+            band: index%2 === 0
+            label: {
+                const season = modelData.parentIndex != null ? "S"+modelData.parentIndex : ""
+                const ep = modelData.index ? "E"+modelData.index : ""
+                return (season || ep ? season+ep+": " : "") + (modelData.title || "")
             }
-
-            Column {
-                topPadding: root.sh * 0.0083333 //4
-                width: root.sw * 0.54375 //348
-                spacing: root.sh * 0.0166667 //8
-
-                Text {
-                    text: showTitle
-                    color: root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    width: parent.width
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-
-                Text {
-                    text: {
-                        var parts = []
-                        if (item.index === 0) parts.push("Specials")
-                        else if (item.index) parts.push("SEASON " + item.index)
-                        var yr = item.originallyAvailableAt
-                                 ? item.originallyAvailableAt.substring(0, 4)
-                                 : (item.year ? String(item.year) : "")
-                        if (yr) parts.push(yr)
-                        return parts.join(" - ")
-                    }
-                    color: root.secondaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    width: parent.width
-                    font.pixelSize: root.uiFont(0.0333333) //16
-                }
-            }
-        }
-
-        // Seasons
-        Text {
-            id: episodeListLabel
-            anchors.top: seasonDetails.bottom
-            text: "Episodes:"
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            anchors.topMargin: root.sh * 0.0145833 //7
-            leftPadding: root.sw * 0.009375 //6;
-            rightPadding: root.sw * 0.009375 //6;
-            font.pixelSize: root.uiFont(0.0291667) //14
-        }
-
-        ListView {
-            id: episodeList
-            model: episodes
-            anchors.top: episodeListLabel.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.topMargin: root.sh * 0.0145833 //7
-            height: root.sh * 0.2916667 //140
-            clip: true
-
-            delegate: Item {
-                width: episodeList.width
-                height: root.menuRowHeight //28
-
-                Item {
-                    id: textClip
-                    width: Math.min(rowText.implicitWidth, episodeList.width)
-                    height: parent.height
-                    clip: true
-
-                    Rectangle {
-                        color: root.accentColor
-                        anchors.fill: rowText
-                        visible: episodeList.currentIndex === index && focusRow === 1
-                    }
-
-                    Text {
-                        id: rowText
-                        text: {
-                            var s = (modelData.parentIndex != null) ? ("S" + modelData.parentIndex) : ""
-                            var e = modelData.index ? ("E" + modelData.index) : ""
-                            var prefix = (s || e) ? (s + e + ": ") : ""
-                            return prefix + (modelData.title || "")
-                        }
-                        color: (episodeList.currentIndex === index && focusRow === 1)
-                               ? root.surfaceColor : root.primaryColor
-                        font.family: root.globalFont
-                        font.capitalization: Font.AllUppercase
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: 0
-                        topPadding: root.sh * 0.0041667 //2
-                        leftPadding: root.sw * 0.009375 //6
-                        rightPadding: root.sw * 0.009375 //6
-                        bottomPadding: root.sh * 0.00625 //3
-                        font.pixelSize: root.uiFont(0.05) //24
-                    }
-
-                    SequentialAnimation {
-                        running: (episodeList.currentIndex === index) &&
-                                 (focusRow === 1) &&
-                                 (rowText.implicitWidth > textClip.width)
-                        loops: Animation.Infinite
-                        onRunningChanged: if (!running) rowText.x = 0
-                        PauseAnimation { duration: 1500 }
-                        NumberAnimation {
-                            target: rowText; property: "x"
-                            to: textClip.width - rowText.implicitWidth
-                            duration: Math.abs(to) * 20
-                        }
-                        PauseAnimation { duration: 2000 }
-                        PropertyAction { target: rowText; property: "x"; value: 0 }
-                    }
-                }
-            }
+            detail: modelData.viewOffset > 0 ? "Resume" : modelData.viewCount ? "Watched" : modelData.durationDisplay || ""
+            progress: modelData.viewOffset && modelData.duration ? modelData.viewOffset/modelData.duration : -1
         }
     }
-
 }

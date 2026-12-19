@@ -150,6 +150,44 @@ end
 
 mp.register_script_message("240mp-osd-volume-show", show_volume_bar)
 
+-- The handheld mixer is independent of mpv's own volume. Qt is hidden
+-- during video, so draw its pixel grid here at the video output resolution.
+mp.register_script_message("240mp-device-volume", function(payload)
+    if not payload or #payload > 8192 then return end
+    local frame = require("mp.utils").parse_json(payload)
+    if type(frame) ~= "table" or type(frame.layers) ~= "table"
+        or type(frame.width) ~= "number" or type(frame.height) ~= "number" then return end
+    local ww, wh = mp.get_osd_size()
+    if ww <= 0 or wh <= 0 then return end
+    local unit = math.max(1, math.floor(math.min(ww / 320, wh / 240) + 0.5))
+    local x = math.floor((ww - frame.width * unit) / 2 + 0.5)
+    local ass = assdraw.ass_new()
+    for _, layer in ipairs(frame.layers) do
+        if type(layer) ~= "table" or type(layer[1]) ~= "string" or type(layer[2]) ~= "table" then return end
+        local r, g, b = layer[1]:match("^#(%x%x)(%x%x)(%x%x)$")
+        local boxes = layer[2]
+        if not r or #boxes % 4 ~= 0 then return end
+        if #boxes > 0 then
+            ass:new_event()
+            ass:pos(x, 7 * unit)
+            ass:append("{\\an7\\bord0\\shad0\\1c&H" .. b .. g .. r .. "&}")
+            ass:draw_start()
+            for i = 1, #boxes, 4 do
+                local left, top, w, h = boxes[i], boxes[i+1], boxes[i+2], boxes[i+3]
+                if type(left) ~= "number" or type(top) ~= "number"
+                    or type(w) ~= "number" or type(h) ~= "number" then return end
+                ass:rect_cw(left*unit, top*unit, (left+w)*unit, (top+h)*unit)
+            end
+            ass:draw_stop()
+        end
+    end
+    bar_overlay.res_x, bar_overlay.res_y = ww, wh
+    bar_overlay.data = ass.text
+    bar_overlay:update()
+    if bar_timer then bar_timer:kill() end
+    bar_timer = mp.add_timeout(BAR_TIMEOUT, hide_bar)
+end)
+
 local function change_volume(delta)
     mp.command("no-osd add volume " .. delta)
     save_volume_state()

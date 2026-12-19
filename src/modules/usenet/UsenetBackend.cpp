@@ -1,6 +1,5 @@
 #include "UsenetBackend.h"
 #include "TubeTvLineup.h"
-#include "platform/RuntimePlatform.h"
 
 #include "../../media/CommercialLibrary.h"
 
@@ -256,6 +255,7 @@ QUrl UsenetBackend::taterApiUrl(const QString &path, const QVariantMap &params) 
 
 void UsenetBackend::addTaterAuthHeader(QNetworkRequest &request) const
 {
+    request.setRawHeader("X-Tater-Retro", "1");
     const QString token = serverPlayerToken();
     if (!token.isEmpty())
         request.setRawHeader("Authorization", QStringLiteral("Bearer %1").arg(token).toUtf8());
@@ -427,20 +427,36 @@ QVariantMap UsenetBackend::get_setup_status()
     return status;
 }
 
+void UsenetBackend::cancel_pairing()
+{
+    if (!m_pairingReply) return;
+    auto *reply = m_pairingReply;
+    m_pairingReply = nullptr;
+    reply->abort();
+}
+
 void UsenetBackend::pair_server(const QString &serverUrl, const QString &pin)
 {
-    const QString base = trimmedBaseUrl(serverUrl);
-    const QString cleanPin = pin.trimmed();
-    if (base.isEmpty()) {
-        emit errorOccurred(QStringLiteral("ENTER SERVER URL"));
+    cancel_pairing();
+    QString base = trimmedBaseUrl(serverUrl);
+    if (!base.contains("://")) base.prepend("http://");
+    const QUrl url(base, QUrl::StrictMode);
+    if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty()
+        || (url.scheme() != "http" && url.scheme() != "https")
+        || url.hasQuery() || url.hasFragment()) {
+        emit errorOccurred(QStringLiteral("CHECK THE SERVER ADDRESS AND PORT"));
         return;
     }
-    if (cleanPin.isEmpty()) {
-        emit errorOccurred(QStringLiteral("ENTER PAIRING PIN"));
+    const QString cleanPin = pin.trimmed();
+    static const QRegularExpression code(QStringLiteral("^[0-9]{6}$"));
+    if (!code.match(cleanPin).hasMatch()) {
+        emit errorOccurred(QStringLiteral("ENTER THE SIX-DIGIT CODE"));
         return;
     }
 
     QNetworkRequest request(taterApiUrlFromBase(base, QStringLiteral("/api/tater/players/pair")));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setTransferTimeout(15000);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
 
     QJsonObject payload;
@@ -448,7 +464,13 @@ void UsenetBackend::pair_server(const QString &serverUrl, const QString &pin)
     payload[QStringLiteral("name")] = QStringLiteral("Tater Tube Player");
 
     QNetworkReply *reply = m_network.post(request, QJsonDocument(payload).toJson(QJsonDocument::Compact));
+    m_pairingReply = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply, base]() {
+        if (reply != m_pairingReply) {
+            reply->deleteLater();
+            return;
+        }
+        m_pairingReply = nullptr;
         handlePairingReply(reply, base);
     });
 }
@@ -722,15 +744,28 @@ void UsenetBackend::load_active_streams()
 
 void UsenetBackend::load_tube_tv_lineup()
 {
+    // A new TV session can open while the previous one's refresh is in flight.
+    if (m_lineupReply) {
+        auto *previous = m_lineupReply;
+        m_lineupReply = nullptr;
+        previous->abort();
+    }
     if (get_auth_state() != QStringLiteral("authed")) {
-        emit errorOccurred(QStringLiteral("PAIR TATER TUBE SERVER"));
+        emit tubeTvLineupFailed(QStringLiteral("PAIR TATER TUBE SERVER"));
         return;
     }
 
-    QNetworkRequest request(taterApiUrl(QStringLiteral("/api/tater/tv/lineup")));
+    QNetworkRequest request(taterApiUrl(QStringLiteral("/api/tater/tv/lineup"),
+        {{QStringLiteral("window"), QStringLiteral("player")}}));
+    request.setTransferTimeout(20000);
     addTaterAuthHeader(request);
-    QNetworkReply *reply = m_network.get(request);
+    QNetworkReply *reply = m_lineupReply = m_network.get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        if (reply != m_lineupReply) {
+            reply->deleteLater();
+            return;
+        }
+        m_lineupReply = nullptr;
         handleTubeTvLineupReply(reply);
     });
 }
@@ -839,6 +874,10 @@ void UsenetBackend::handlePairingReply(QNetworkReply *reply, const QString &serv
     if (reply->error() != QNetworkReply::NoError || status >= 400) {
         QString error;
         parseJsonRows(body, QStringLiteral("players"), &error);
+        if (status == 401 || status == 403)
+            error = QStringLiteral("CODE INVALID OR EXPIRED. GET A NEW CODE.");
+        else if (!status)
+            error = QStringLiteral("CANNOT REACH SERVER. CHECK WI-FI AND ADDRESS.");
         emit errorOccurred(error.isEmpty() ? QStringLiteral("PAIRING FAILED") : error);
         return;
     }
@@ -1013,20 +1052,20 @@ void UsenetBackend::handleTubeTvLineupReply(QNetworkReply *reply)
     QByteArray body = reply->readAll();
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (isRedirectStatus(status)) {
-        emit errorOccurred(QStringLiteral("SERVER URL NEEDS HTTPS"));
+        emit tubeTvLineupFailed(QStringLiteral("SERVER URL NEEDS HTTPS"));
         return;
     }
     if (reply->error() != QNetworkReply::NoError || status >= 400) {
         QString error;
         parseJsonRows(body, QStringLiteral("channels"), &error);
-        emit errorOccurred(error.isEmpty() ? QStringLiteral("TV LINEUP FAILED") : error);
+        emit tubeTvLineupFailed(error.isEmpty() ? QStringLiteral("TV LINEUP FAILED") : error);
         return;
     }
 
     QJsonParseError parseError;
     QJsonDocument doc = QJsonDocument::fromJson(body, &parseError);
     if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        emit errorOccurred(QStringLiteral("SERVER RESPONSE INVALID"));
+        emit tubeTvLineupFailed(QStringLiteral("SERVER RESPONSE INVALID"));
         return;
     }
 
@@ -1036,23 +1075,30 @@ void UsenetBackend::handleTubeTvLineupReply(QNetworkReply *reply)
         QString message = err.value(QStringLiteral("message")).toString();
         if (message.isEmpty())
             message = obj.value(QStringLiteral("message")).toString();
-        emit errorOccurred(message.isEmpty() ? QStringLiteral("TV LINEUP FAILED") : message.toUpper());
+        emit tubeTvLineupFailed(message.isEmpty() ? QStringLiteral("TV LINEUP FAILED") : message.toUpper());
         return;
     }
 
     if (obj.value(QStringLiteral("data")).isObject())
         obj = obj.value(QStringLiteral("data")).toObject();
 
-    const auto serverNow = TubeTvLineup::timestamp(obj.value("serverNow").toString());
+    auto serverNow = TubeTvLineup::timestamp(obj.value("serverNow").toString());
+    if (!serverNow.isValid())
+        serverNow = QDateTime::fromString(QString::fromLatin1(reply->rawHeader("Date")).trimmed(), Qt::RFC2822Date);
     const auto startedAt = TubeTvLineup::timestamp(obj.value("startedAt").toString());
-    const double elapsed = startedAt.isValid()
-        ? startedAt.msecsTo(serverNow.isValid() ? serverNow : QDateTime::currentDateTimeUtc()) / 1000.0 : 0;
+    if (!obj.value("channels").isArray() || !startedAt.isValid()) {
+        emit tubeTvLineupFailed(QStringLiteral("INVALID TV SCHEDULE"));
+        return;
+    }
+    const auto receivedAt = QDateTime::currentDateTimeUtc();
+    const double elapsed = startedAt.msecsTo(serverNow.isValid() ? serverNow : receivedAt) / 1000.0;
     QVariantList channels;
     QJsonArray values = obj.value(QStringLiteral("channels")).toArray();
     for (const QJsonValue &value : values) {
         if (value.isObject()) {
-            const auto channel = RuntimePlatform::handheldBuild()
-                ? TubeTvLineup::windowedChannel(value.toObject(), elapsed) : value.toObject();
+            // Older servers can ignore window=player. Bound that response before
+            // handing it to QML on every platform, keeping original offsets.
+            const auto channel = TubeTvLineup::windowedChannel(value.toObject(), elapsed);
             channels.append(channel.toVariantMap());
         }
     }
@@ -1060,17 +1106,9 @@ void UsenetBackend::handleTubeTvLineupReply(QNetworkReply *reply)
     // Do not make a second QVariant tree of the full schedule for metadata.
     obj.remove(QStringLiteral("channels"));
     QVariantMap metadata = obj.toVariantMap();
-    metadata.insert(QStringLiteral("windowedSchedules"), RuntimePlatform::handheldBuild());
-    if (!metadata.contains(QStringLiteral("serverNow"))) {
-        const QString dateHeader = QString::fromLatin1(reply->rawHeader("Date")).trimmed();
-        const QDateTime serverNow = QDateTime::fromString(dateHeader, Qt::RFC2822Date);
-        if (serverNow.isValid())
-            metadata.insert(QStringLiteral("serverNow"), serverNow.toUTC().toString(Qt::ISODateWithMs));
-    }
-    if (serverNow.isValid())
-        metadata.insert(QStringLiteral("serverNow"), serverNow.toUTC().toString(Qt::ISODateWithMs));
-    if (startedAt.isValid())
-        metadata.insert(QStringLiteral("startedAt"), startedAt.toUTC().toString(Qt::ISODateWithMs));
+    metadata.insert(QStringLiteral("serverClockOffsetMs"), serverNow.isValid() ? receivedAt.msecsTo(serverNow) : 0);
+    metadata.insert(QStringLiteral("startedAtMs"), startedAt.toMSecsSinceEpoch());
+    metadata.insert(QStringLiteral("startedAt"), startedAt.toUTC().toString(Qt::ISODateWithMs));
     // Release the large wire JSON before QML constructs its view objects.
     values = QJsonArray();
     obj = QJsonObject();

@@ -17,6 +17,7 @@ public:
 
     Q_INVOKABLE QString get_auth_state();
     Q_INVOKABLE QVariantMap get_setup_status();
+    Q_INVOKABLE void cancel_pairing();
     Q_INVOKABLE void pair_server(const QString &serverUrl, const QString &pin);
     Q_INVOKABLE void load_categories();
     Q_INVOKABLE void load_tater_bumper_settings();
@@ -53,6 +54,7 @@ signals:
     void musicTracksLoaded(const QVariant &tracks);
     void activeStreamsLoaded(const QVariantList &streams);
     void tubeTvLineupLoaded(const QVariantList &channels, const QVariantMap &metadata);
+    void tubeTvLineupFailed(const QString &message);
     void streamsReady(const QString &requestId, const QString &title, const QVariantList &streams);
     void nextLocalEpisodeReady(const QVariantMap &item);
     void pairingSucceeded(const QString &serverUrl, const QString &token, const QString &playerName);
@@ -102,5 +104,7 @@ private:
     QString m_appRoot;
     QString m_dataRoot;
     QNetworkAccessManager m_network;
+    QNetworkReply *m_pairingReply = nullptr;
+    QNetworkReply *m_lineupReply = nullptr;
     QVariantMap m_taterBumperSettings;
 };

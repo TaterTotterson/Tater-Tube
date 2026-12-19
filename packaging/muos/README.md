@@ -27,8 +27,9 @@ or enter a replacement to correct a saved password.
 
 Continue verifies a connected, saved network, enables Connect at Boot and
 atomically saves `MUOS/tater-tube/data/wifi-setup-complete`. Tater then restarts
-into its main menu. Later boots skip this screen even when Wi-Fi is unavailable;
-local playback/games and Device Settings remain accessible. An updated existing
+into [server pairing](../../README.md#connect-your-media). Pair once or choose
+**Set up later**. Paired players go straight to the menu. Later boots can
+access cached games and Device Settings even when Wi-Fi is unavailable. An updated existing
 card with working Wi-Fi only needs Continue once. The setup display uses the
 existing PID-based idle guard so it cannot dim or sleep while configuring Wi-Fi.
 No public Internet check is required; a working local Wi-Fi address is enough.
@@ -46,7 +47,10 @@ launched before the factory wrapper. Boot and reboot use matching Tater artwork
 with a small **Powered by muOS** footer. The native splash renderer selects
 Tater's bundled assets before the active SD theme, without theme recolouring.
 The original hardware initialization and shutdown/reboot sequence remain.
-Artwork prompts and references are in `branding/prompts.json` (built-in imagegen).
+The image builder fits the Sunset Arcade boot bitmap and restart screen to
+each device's display. The boot source is in `packaging/muos/branding/` and
+the restart source is in `assets/images/startup/`. The app opens the menu
+or first-time setup directly. App updates leave the native boot files intact.
 
 The setup display can be previewed independently of storage preparation.
 Previewing its storage/runtime/complete states never invokes the reset script.
@@ -186,15 +190,13 @@ and returned to Tater.
 
 ## Handheld layout
 
-The handheld layout uses 30 px menu text and 38 px rows at 640×480, with
-24 px side margins instead of the TV layout's wide overscan area. Captions,
-settings, list views and the keyboard are enlarged too. Home-screen mascots
-scale by the same 25% as the type, while their own column keeps them clear of
-menu labels. The Pi/desktop layout retains its original sizing.
+The handheld layout uses narrow margins to give the menu more room.
+The home screen shows pixel art beside each section. Submenus use
+full-width rows until a poster or cover is ready. The Pi and desktop
+layouts keep their wider margins for TVs.
 
-The current card was updated in place, with its previous QML files backed up
-under `MUOS/tater-tube/backups/ui-layout-v1-before`. The user confirmed that the
-larger text was better, then requested matching mascot sizing. Screenshots and
+The original layout test backed up the previous QML files under
+`MUOS/tater-tube/backups/ui-layout-v1-before`. Screenshots and
 layout checks are saved under `out/muos/validation-ui`. The app package for
 the UI-only revision is `out/muos/app-ui`; subsequent module fixes are in
 `out/muos/app-modules`, playback fixes in `out/muos/app-playback`, and the
@@ -205,19 +207,15 @@ Tube TV memory revision in `out/muos/app-tubetv`.
 - **PC Link:** privately packaged Moonlight Embedded SDL client, controller
   database and required libraries. Enter the Sunshine PC's IP in PC Link
   settings and pair when ready. Actual PC pairing/streaming is deferred.
-- **Public Access / YouTube:** pinned yt-dlp, Deno and QuickJS-NG. Deno handles
-  current JavaScript challenges. Cold lookups can take over a minute on this
-  handheld. Playlist metadata and stream lookup run asynchronously, with a
-  visible elapsed-time indicator and Back cancellation. TV Mode skips up to
-  three unavailable entries instead of retrying a black-screen fallback.
-  The handheld's BEST quality is capped at 480p.
+- **Public Access** loads YouTube playlists and video streams from the paired
+  Tater Tube Server. The handheld uses mpv for playback and keeps its TV Mode
+  controls. Best quality is capped at 480p on handhelds.
 - **Game Center:** the installed muOS RetroArch and ARM64 cores, native BIOS
   location and device controls. Tater restores its framebuffer after a game.
   Cores being present does not establish that every system runs well.
-- **RetroNAS:** bundled rclone SMB/FUSE adapter with `.local` name resolution.
-  NAS content is mounted read-only; saves and states stay in Tater's local data
-  folder. The kernel has FUSE but no CIFS driver, so the Pi mount helper cannot
-  be reused. No additional NAS server software is installed on the handheld.
+- **Game Center** downloads games and BIOS files from the paired Tater Tube
+  Server. Saves and states use the player's local data folder and can sync
+  with the server.
 - **Video player:** private Lua-enabled mpv with the OS's SDL/Mali and ALSA
   libraries. Pi-specific updates and services remain disabled on this target.
 
@@ -230,6 +228,13 @@ original/30 fps targets; saved preferences are preserved. SM64 requests a
 320×240 window and a 30 fps limit, though the native driver can expose the full
 physical display size. Dusklight requests a 320×240 surface and half internal
 resolution. These settings do not guarantee playable speed on the H700.
+
+Game Center can also install Lighthouse, PaperBoat, Perfect Dark, Zelda3
+and Sonic 3 A.I.R. on first play. The dual-stick RG35XX H, RG40XX H,
+RG34XX SP and RGCUBEXX profiles also offer Halo from an original Xbox disc
+image. See the [game-port guide](../../modules/retro/ports/README.md) for
+server folders and game versions. The app and OTA include the installer and
+its pinned engine list. The downloads stay in each port's writable directory.
 
 Original supported ROMs must come from the user's library; no ROM or generated
 game archive is in the image. First launches may spend several minutes making
@@ -305,8 +310,8 @@ No network credentials are bundled.
 ## Downloaded ROM storage
 
 Downloaded ROMs use a shared least-recently-played cache. The default budget is
-50% of the filesystem containing Tater's data, capped at 128 GiB. Game Center →
-ROM Download Cache Limit also offers fixed limits up to 256 GiB. Every download
+50% of the filesystem containing Tater's data, capped at 128 GiB. **Game Center →
+More options → Download limit** also offers fixed limits up to 256 GiB. Every download
 leaves 5% of the filesystem free (at least 512 MiB, at most 2 GiB), even when the
 selected cache limit is larger. If a game cannot fit, Tater explains the problem
 before launching; existing saves are preserved.
@@ -316,10 +321,10 @@ speed; Home cancels. Network games are prepared locally before the emulator
 starts, including CUE/BIN and M3U companions. Missing cache files are downloaded
 again on the next selection. Only registered ROM copies are evicted, in order
 of recent use; source libraries, saves, states, settings and generated port
-assets are retained. Local ROM libraries are played in place. Port ROM copies
+assets are retained. Port ROM copies
 share the same budget. No ROM checksums are calculated for these downloads.
 
-The SMB mount is read-only and uses no second on-disk VFS cache. Preparation
+Preparation
 holds the native display and sleep leases until the game starts or is cancelled.
 
 ## Recovery files and backups
@@ -409,7 +414,7 @@ regions and gzip integrity must pass before an image is delivered.
 Build records:
 
 - `base.lock.json`: official release, source revision and partition offsets.
-- `runtime.lock.json`: yt-dlp, Deno, QuickJS-NG, rclone and Moonlight pins/hashes.
+- `runtime.lock.json`: Moonlight source and build information.
 - `player.lock.json` / `native-media-abi.json`: player sources and native ABI.
 - `out/muos/features/runtime`: private module tools and notices.
 - `out/muos/app-ui`: current app package, source archive, metadata and checksums.
@@ -420,3 +425,14 @@ Earlier v1/v2 images failed their boot tests; native v3 subsequently booted and
 installed. Its launcher needed the native helper EOF/`set -e` correction. Those
 artifacts and the separate ROCKNIX experiments remain historical diagnostics.
 See [RG40XXH.md](../../RG40XXH.md) for the hardware investigation.
+
+### Controller and connection tools
+
+The shared settings screens include **Gamepad → Controller Setup** and
+**System → Connection Checks / Game Storage / Quick Controls Guide**. Controller
+profiles preserve the built-in layout when an external pad is configured. A
+15-second preview restores the saved map if the user cannot confirm it. The
+stick threshold affects menu navigation only; native engines retain their own
+input settings. The main menu shows wireless connection status beside battery
+information. Storage clearing removes only tracked disposable ROM copies and
+is unavailable during game preparation or gameplay.

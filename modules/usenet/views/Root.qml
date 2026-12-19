@@ -91,7 +91,7 @@ FocusScope {
                 libraryName: appCore.taterPicksTitle
             })
         } else {
-            navigateTo("Browse.qml", {})
+            navigateTo("Browse.qml", {openShows: navParams.openShows === true})
         }
     }
 }

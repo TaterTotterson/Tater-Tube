@@ -44,66 +44,12 @@ Item {
     Component {
         id: offAirBackground
 
-        Item {
-            Rectangle {
-                anchors.fill: parent
-                color: "#030303"
-            }
-
-            Item {
-                anchors.fill: parent
-                clip: true
-
-                Image {
-                    id: coarseNoise
-                    anchors.fill: parent
-                    source: Qt.resolvedUrl("../../assets/images/static-noise-strip.png")
-                    sourceClipRect: Qt.rect(staticRoot.frameIndex * staticRoot.frameWidth,
-                                            0,
-                                            staticRoot.frameWidth,
-                                            staticRoot.frameHeight)
-                    fillMode: Image.Tile
-                    smooth: false
-                    mipmap: false
-                    cache: true
-                    opacity: 0.82
-                }
-
-                Image {
-                    x: -staticRoot.frameWidth / 2
-                    y: -staticRoot.frameHeight / 3
-                    width: parent.width + staticRoot.frameWidth
-                    height: parent.height + staticRoot.frameHeight
-                    source: coarseNoise.source
-                    sourceClipRect: Qt.rect(
-                        ((staticRoot.frameIndex + 5) % staticRoot.frameCount)
-                            * staticRoot.frameWidth,
-                        0,
-                        staticRoot.frameWidth,
-                        staticRoot.frameHeight)
-                    fillMode: Image.Tile
-                    smooth: false
-                    mipmap: false
-                    cache: true
-                    opacity: 0.20
-                }
-            }
-
-            Image {
-                anchors.fill: parent
-                source: Qt.resolvedUrl("../../assets/images/static-scanlines.png")
-                fillMode: Image.Tile
-                smooth: false
-                mipmap: false
-                cache: true
-                opacity: 0.68
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                color: "#000000"
-                opacity: 0.16
-            }
+        Image {
+            source: "image://staticbackground/off-air/" + staticRoot.frameIndex
+            fillMode: Image.Tile
+            smooth: false
+            mipmap: false
+            cache: true
         }
     }
 

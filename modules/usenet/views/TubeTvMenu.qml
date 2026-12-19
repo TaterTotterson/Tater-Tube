@@ -29,11 +29,13 @@ FocusScope {
     }
 
     function rebuildRows() {
+        const selected = menuList.currentIndex
         rows = [
             { key: "start", title: "START TV MODE" },
-            { key: "guide", title: "TATER GUIDE " + (guideChannelEnabled() ? "ON" : "OFF") },
-            { key: "teletext", title: "TATERTEXT " + (teletextEnabled() ? "ON" : "OFF") }
+            { key: "guide", title: "TATER GUIDE", detail: guideChannelEnabled() ? "ON" : "OFF" },
+            { key: "teletext", title: "TATERTEXT", detail: teletextEnabled() ? "ON" : "OFF" }
         ]
+        if (selected >= 0) menuList.currentIndex = selected
     }
 
     function selectRow(index) {
@@ -41,9 +43,7 @@ FocusScope {
             return
         var row = rows[index] || ({})
         if (row.key === "start") {
-            navigateTo("TubeTvMode.qml", {
-                categories: navParams.categories || []
-            }, { currentIndex: menuList.currentIndex })
+            navigateTo("TubeTvMode.qml", {}, { currentIndex: menuList.currentIndex })
         } else if (row.key === "guide") {
             appCore.save_setting(tubeModuleId, "tube_tv_guide_channel",
                                  guideChannelEnabled() ? "OFF" : "ON")
@@ -75,26 +75,17 @@ FocusScope {
         color: root.staticBackgroundEnabled ? "transparent" : root.surfaceColor
     }
 
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
+    RetroFrame {
+        id: chrome
+        action: (rows[menuList.currentIndex] || {}).detail ? "Change" : "Open"
         title: moduleRoot.moduleName
         subtitle: "TUBE TV"
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop
-        anchors.leftMargin: root.headerLeft
     }
-
     ListView {
         id: menuList
         model: rows
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
         clip: true
         focus: true
 
@@ -110,29 +101,14 @@ FocusScope {
             }
         }
 
-        delegate: Item {
-            width: menuList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: rowText
-                color: root.accentColor
-                visible: menuList.currentIndex === index
-            }
-
-            Text {
-                id: rowText
-                text: modelData.title || ""
-                color: menuList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
-            }
+        delegate: RetroRow {
+            band: index%2 === 0
+            unit: chrome.unit; height: chrome.row
+            selected: menuList.currentIndex === index
+            symbol: "tube"
+            label: modelData.title || ""
+            detail: modelData.detail || ""
+            arrow: !detail
         }
     }
 }

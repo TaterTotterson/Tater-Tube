@@ -205,6 +205,7 @@ QString MoonlightBackend::moonlightLaunchHelperPath() const
 
 bool MoonlightBackend::canUseMoonlightLaunchHelper() const
 {
+    if (RuntimePlatform::steamBuild()) return false;
 #ifdef Q_OS_LINUX
     return detectHeadlessMode()
         && !moonlightLaunchHelperPath().isEmpty()

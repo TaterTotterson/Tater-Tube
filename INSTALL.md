@@ -1,15 +1,15 @@
-# Install Tater Tube
+# Install Tater Tube on Raspberry Pi
 
-Tater Tube is meant to be used as a ready-to-flash Raspberry Pi appliance image.
+For other devices, see [muOS handheld setup](HANDHELDS.md#install-and-update)
+or [Steam Deck and Linux setup](docs/STEAM-DECK-INSTALL.md).
 
 The release images are built for:
 
 - Raspberry Pi 4 composite output to a CRT, with separate NTSC and PAL image assets
 - Raspberry Pi 5 HDMI output using the display's preferred EDID mode, with a separate HDMI auto image asset
-- Emby/Jellyfin or Plex media libraries
+- Tater Tube Server libraries for movies, shows, music and games
 - HDHomeRun OTA tuners
 - YouTube playlists
-- RetroNAS ROM shares
 - Sunshine/Moonlight PC Link hosts
 - Bluetooth controllers
 - Argon IR remote support
@@ -30,7 +30,7 @@ The image boots directly into Tater Tube. The default login is `tater` / `pi` fo
 
 If this image will leave your own network, build a custom image with a stronger password first.
 
-Video on Demand defaults to Auto Display quality. Composite images cap Emby/Jellyfin and Plex transcodes at 480p, while HDMI displays choose higher caps from the detected screen resolution, up to 4K.
+On first launch, [pair your server](#pair-tater-tube-server) or choose **Set up later**.
 
 ## Default Hardware Setup
 
@@ -92,7 +92,11 @@ The Pi image includes BlueZ and a Settings screen helper for Bluetooth controlle
 
 After pairing, the controller appears as a normal Linux input device. Tater Tube uses SDL for menu navigation, and Game Center launches RetroArch so the same controller can be mapped or auto-detected there.
 
-Tater Tube seeds a default controller layout from the first connected gamepad. Use Settings, then Map Controller, only when you want to override the default buttons. The mapper writes Tater Tube navigation bindings and RetroArch player-one RetroPad bindings. RetroArch cores share that global layout.
+Tater Tube creates a default layout for each controller model. Open **Settings → Gamepad → Controller Setup** to select a connected controller, test its buttons and sticks, remap individual inputs or restore defaults. Built-in controls and external pads keep separate profiles. Controllers of the same model share a layout.
+
+Remapping stays in a draft. Use **Test and Save Changes**, try navigating with the new controls, then confirm **Keep This Mapping** within 15 seconds. Cancelling or waiting restores the saved controls. Left clears an optional binding in the remapping list; required navigation controls must be assigned before saving. **Menu Stick Threshold** adjusts how far a stick moves before navigating Tater, independently of game sensitivity.
+
+RetroArch uses the controller that launched the game as player one and the other connected profiles for additional players. Native ports and PC Link may have their own game controls. **Settings → System → Quick Controls Guide** shows the current mapped shortcuts.
 
 Paired and trusted Bluetooth controllers are retried automatically after boot and while the system is running. If a controller powers off, turn it back on normally; it should reconnect without forgetting and pairing again.
 
@@ -114,29 +118,15 @@ To return to the app:
 sudo systemctl start 240mp
 ```
 
-## Video On Demand Setup
+## Pair Tater Tube Server
 
-### Emby/Jellyfin
+1. On your computer or NAS, open [Tater Tube Server](https://github.com/TaterTotterson/tater-tube-server).
+2. Under **Players → Pair player**, choose **Create code**.
+3. In Retro's first-run setup or **Settings → Tater Tube Server**, enter the
+   server address with its port, then the six-digit code. Choose **Pair now**.
 
-1. Boot into Tater Tube.
-2. Open Settings, then Video on Demand.
-3. Set Provider to `EMBY/JELLYFIN`.
-4. Open the Video on Demand module.
-5. Enter your local Emby or Jellyfin server URL.
-6. Sign in.
-7. Choose the libraries you want shown on the CRT UI.
-
-### Plex
-
-1. Boot into Tater Tube.
-2. Open Settings, then Video on Demand.
-3. Set Provider to `PLEX`.
-4. Open the Video on Demand module.
-5. On another device, open `https://plex.tv/link`.
-6. Enter the code shown on the CRT.
-7. Select your Plex server if more than one is available.
-
-The Tape Deck module uses the same selected media provider as Video on Demand.
+The Tube, Tape Deck, Game Center, Public Access and Tater's Picks share this pairing.
+If you choose **Set up later**, you can still use Over The Air and PC Link.
 
 ## Over The Air Setup
 
@@ -149,30 +139,75 @@ The OTA module connects directly to the HDHomeRun and opens into TV playback wit
 
 ## Public Access Setup
 
-1. Open the Public Access module.
-2. Add a public YouTube playlist URL or just the playlist `list` code.
-3. Pick a saved playlist.
-4. Pick a video from the VHS-style list.
+1. In Tater Tube Server, open **Library → YouTube**.
+2. In **Playlist Shop**, choose **Add to playlists** for **Public Access Starter**.
+   To use your own playlist, open **My playlists**, paste a public or unlisted
+   YouTube playlist link or ID, enter a name and choose **Add playlist**.
+3. On your paired player, open **Public Access**.
+4. Choose a video or start **TV Mode**. The server must stay online.
 
-Saved playlists load automatically on later launches. The Pi image installs `yt-dlp` so mpv can stream YouTube videos directly. Public Access defaults to 360p for reliable CRT/Pi playback; change Quality in Settings if needed.
+**Settings → Features → Public Access** controls playback quality, autoplay,
+automatic channels and commercials. Quality defaults to 360p.
 
 ## Game Center Setup
 
-1. Set up the main RetroNAS share.
-2. Put ROMs in the RetroNAS manufacturer/system layout, for example `roms/nintendo/nes`, `roms/sega/genesis`, or `roms/sony/playstation1`.
-3. Open the Game Center module.
-4. Enter the RetroNAS host, share, and path. Defaults are `retronas.local`, `retronas`, and `roms`. Game Center indexes the manufacturer-grouped folders below that root, such as `nintendo/gamecube/iso`.
-5. Enter a username and password if the share is not guest-accessible.
+Add your ROM folder to **Game library** on Tater Tube Server. For a NAS,
+make the folder accessible to the server. Choose **Save and scan**, review
+the detected systems, then open Game Center on your paired player. See
+[Games and storage](README.md#games-and-storage) for offline play, saves and
+controller backups.
 
 The Pi image installs RetroArch and tries to install the supported libretro cores automatically. The module only shows systems that have both a ROM folder and an installed core. Games launch directly into RetroArch; press Home on the remote to stop the game and return to the Tater Tube menu.
 
-Bluetooth pairing only connects the controller. Button layout is handled by the global controller mapper/RetroArch input mapping layer.
+Bluetooth pairing only connects the controller. Button layout is handled separately in **Settings → Gamepad → Controller Setup**.
+
+### System folders and firmware
+
+Keep one folder per system. For example, `3DO/Game A/Game A.chd` and
+`3DO/Game B/Game B.cue` can sit in the same library. Keep every CUE or
+GDI track with its disc, including subfolders and filename capitalization.
+An M3U playlist can group multiple Dreamcast or PC Engine CD discs.
+
+In **Tater Tube Server → Game library → ROM & BIOS folders**, select your
+own BIOS folder separately from the ROM folder. The last column below
+shows paths inside that BIOS folder. Choose **Save and scan**, then
+**Refresh games** in Game Center. The server can index a system even if
+one of your players lacks its emulator.
+
+**Super Famicom MSU-1** appears separately from **SNES** in Game Center.
+Keep regular games in `nintendo/superfamicom` and enhanced games in
+`nintendo/superfamicom/msu1`. Each enhanced game can have its own folder.
+For [Snes9x playback](https://docs.libretro.com/library/snes9x/#msu-1-support),
+keep the uncompressed, MSU-1-ready ROM together with its matching files,
+for example `Adventure.sfc`, `Adventure.msu`, `Adventure-1.pcm` and
+`Adventure-2.pcm`. Keep the `.msu` file even when it is empty. Update
+both Server and Retro before rescanning a shared library.
+
+| Example ROM folder | Common formats | Firmware or controls |
+| --- | --- | --- |
+| `3DO` | CHD, CUE/BIN, ISO, BIN | `3DO/panafz1.bin` or another compatible Opera BIOS such as `3DO/panafz10.bin` |
+| `PC Engine CD` or `TurboGrafx-CD` | CHD, CUE, M3U | `PC Engine CD/syscard3.pce` |
+| `PC-FX` | CHD, CUE | `PC-FX/pcfx.rom` |
+| `Neo Geo CD` | CHD, CUE | Put matching BIOS files in `neocd/`, for example `neocd/neocd.bin` and `neocd/000-lo.lo` |
+| `Dreamcast` or `DC` | CHD, CDI, GDI, CUE, M3U | Optional `dc/dc_boot.bin` |
+| `Saturn` | CHD, CUE, ISO | `Saturn/saturn_bios.bin` |
+| `PSP` | ISO, CSO, PBP, CHD | Retro uses the player's [PPSSPP support files](https://docs.libretro.com/library/ppsspp/#bios) |
+| `Nintendo DS` or `NDS` | NDS | Games that rely on the stylus may be difficult with a gamepad |
+| `Atari Jaguar` | JAG, J64 | Cartridge games |
+| `Atari 800` | ATR, XEX, CAR | Some titles need Atari system ROMs in `Atari 800/` |
+| `Atari ST` | ST, MSA, STX | `Atari ST/tos.img` |
+| `Amiga` | ADF, ADZ, LHA | Some games need Kickstart files such as `Amiga/kick34005.A500` |
+| `Amstrad CPC` | DSK, CDT, CPR | Some titles need a keyboard |
+| `Commodore 64` or `C64` | D64, T64, PRG, CRT | Some titles need a keyboard |
+| `ZX Spectrum` | TAP, TZX, Z80, SNA | Some titles need a keyboard |
+
+Performance depends on the device and game, especially for 3D systems.
 
 ## PC Link Setup
 
 1. Install and configure Sunshine on the PC or Mac you want to stream from.
 2. Add Steam, games, or desktop apps in the Sunshine web UI.
-3. In Tater Tube, open Settings, then PC Link.
+3. Open **Settings → Features → PC Link**.
 4. Enter the Sunshine host IP address or hostname.
 5. Pick a stream resolution. The default is `640x480`.
 6. Open PC Link and choose Enter PIN if the host is not paired yet.
@@ -273,7 +308,7 @@ The same service also hosts the mobile setup page:
 http://240mp.local:24024/setup
 ```
 
-Use the setup page from a phone or computer on the same network to update module settings, logins, API keys, RetroNAS settings, and Sunshine pairing. If `MP240_API_TOKEN` is set, the setup page prompts for the token before loading or saving settings.
+Use the setup page from a phone or computer on the same network to update Tater Tube Server pairing, feature settings, API keys and Sunshine pairing. If `MP240_API_TOKEN` is set, the setup page prompts for the token before loading or saving settings.
 
 Useful endpoints:
 
@@ -291,17 +326,17 @@ POST /api/v1/player/volume-down
 POST /api/v1/player/mute
 POST /api/v1/player/key           {"key": "LEFT", "repeat": 1}
 POST /api/v1/library/search       {"query": "mario", "types": ["game"], "limit": 5}
-POST /api/v1/library/launch       {"id": "game:nes:ROM_PATH"}
+POST /api/v1/library/launch       {"id": "game:nes:server%3AGAME_ID"}
 ```
 
-`/api/v1/library/search` can search Video on Demand and Game Center. `types` may include `movie`, `show`, `episode`, `video`, and `game`. Each result includes an `id`; pass that exact `id` to `/api/v1/library/launch`.
+`/api/v1/library/search` searches Game Center. Pass the exact `id` from a result to `/api/v1/library/launch`.
 
 Example:
 
 ```bash
 curl -sS http://240mp.local:24024/api/v1/library/search \
   -H 'Content-Type: application/json' \
-  -d '{"query":"star wars","types":["movie","show"],"limit":5}'
+  -d '{"query":"star wars","types":["game"],"limit":5}'
 ```
 
 Optional runtime environment variables:

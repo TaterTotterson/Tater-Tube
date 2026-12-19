@@ -1,9 +1,101 @@
 # Changes
 
-## Unreleased
+## 2.0.0 — December 19, 2026
 
-- Renames the repository to **Tater Tube Retro** and updates OTA, installer and
-  release links. Existing update targets and package filenames stay compatible.
+Tater Tube Retro now brings the same menus, libraries and controls to
+Raspberry Pi, 14 Wi-Fi handhelds, Steam Deck and Linux PCs.
+
+### Before you update
+
+- **Set up your libraries and YouTube playlists on [Tater Tube Server](https://github.com/TaterTotterson/tater-tube-server#quick-start).**
+  One pairing now covers movies, TV, music, games and Public Access. Existing
+  pairings carry over. Add any playlists you saved on a player to the server.
+- Retro replaces Video on Demand, Local Files and direct connections to Plex,
+  Emby, Jellyfin and RetroNAS. **Over The Air and PC Link still work independently.**
+- **Older local and RetroNAS saves stay in their original folders.** They
+  won't transfer automatically to server games. See the
+  [upgrade guide](README.md#upgrading-to-20) before switching.
+- Use **Settings → System → Check For Updates** on an existing installation.
+  If the original Steam app doesn't find 2.0, run the
+  [Retro installer](docs/STEAM-DECK-INSTALL.md#upgrading-from-the-original-steam-edition)
+  under the same Linux account. Future Steam and Linux updates come from Retro.
+
+### Home screen and setup
+
+- The new split home screen pairs each section with pixel art and shortcuts.
+  Submenus use the full width when there's no artwork to show.
+- Handhelds offer server pairing after Wi-Fi setup. You can skip it and
+  return to **Settings → Tater Tube Server** to pair or check the connection.
+  **Settings → Features** keeps the on/off switches and playback options together.
+- Tater leans on a CRT in the new boot artwork, with a wider skyline on
+  widescreen displays. Only the handheld images include the muOS credit.
+- Choose **Sunset Arcade** (the new default), **Channel 03** or **Star Cadet**
+  under **Settings → Menu Sounds → Sound Pack**. Your existing choice carries
+  over and the startup chime stays the same.
+
+### Movies, TV and Tater's Picks
+
+- The Tube adds a movie shelf, a numbered Series Archive and episode progress.
+  Jump straight to a channel from the Over The Air home screen shortcut.
+- Tube TV follows the server's schedule and clock. The guide refreshes
+  without restarting the current show. TaterText and Tater Guide stay on
+  channels 100 and 999.
+- Manage YouTube playlists on the server and watch them in **Public Access**.
+  The server needs to stay online while you watch.
+- Tater's Picks shows movies and TV alongside up to three compatible games
+  based on playtime, recent games and favorites. Browse each list separately
+  and press **X** to hear the suggestions. The welcome now waits for the
+  library to load.
+- Retro shows pixel art from Tater Tube Core and the server when available.
+  Original artwork remains available while new images are being generated.
+
+### Game Center
+
+- Browse systems with game counts and see playtime beside the cover.
+  The game list keeps its full height while you scroll.
+- **Cartridge Link** shows when a library or system is loading. The dial-up
+  download screen shows the title, progress, speed and time left. Turn on
+  **Settings → Menu Sounds → ROM Download Dial-Up** for the modem sound.
+- Get games, BIOS files, artwork and details from your server. Share favorites,
+  recent games and playtime across players. Sync in-game saves and compatible
+  save states. **Game Storage** lets you clear cached downloads.
+- Adds 3DO, PC Engine CD, PC-FX, Neo Geo CD, Dreamcast, Sega Saturn,
+  Nintendo DS, PSP, Atari Jaguar and six classic computers. Dreamcast GDI
+  downloads include their tracks. **Super Famicom MSU-1** gets its own list
+  with matching `.msu` and `.pcm` files. See
+  [system folders and firmware](INSTALL.md#system-folders-and-firmware).
+- New ports on Pi and muOS include Banjo-Kazooie, Paper Mario, Perfect Dark,
+  A Link to the Past and Sonic 3 & Knuckles. Halo: Combat Evolved is available
+  on RG35XX H, RG40XX H, RG34XX SP and RGCUBEXX. Supply your own game files.
+  First launch shows engine download and extraction progress, then reuses
+  the installed files. Port availability varies by device.
+
+### Tape Deck
+
+- The Mixtape player shows album art, a spinning cassette, a seek bar and a
+  live visualizer with bass on the left and treble on the right.
+- Browse the queue while listening, shuffle an album or repeat a track.
+  Tap left or right to skip and hold to seek.
+- On supported handhelds, **Settings → Appearance → Music Pulse** lets
+  the LEDs follow the beat. It respects Theme Lighting and LED Brightness.
+
+### Controls, handhelds and performance
+
+- Save a profile for each controller. Test buttons, sticks and remaps before
+  saving, with automatic recovery after 15 seconds. The controller that
+  launches a game becomes player one in RetroArch. Back up and restore
+  profiles separately for each paired player.
+- Connection Checks and the Quick Controls Guide help with setup.
+  Handhelds show Wi-Fi status beside the battery. Press a volume button
+  for a pixel speaker, theme-colored bar and exact percentage in menus,
+  music and video.
+- Theme lighting responds faster on wake and when changing colors. Off Air's
+  orange highlight is brighter on the TrimUI Brick Pro screen, with separate
+  LED tuning to match.
+- Menu sounds blend during fast scrolling and reconnect after sleep to
+  reduce crackle. Off Air uses less CPU and pauses when dimmed or hidden.
+  Retro sizes artwork for the screen and reuses the Game Center catalog
+  for faster browsing.
 
 ## 1.9.11 — December 14, 2026
 

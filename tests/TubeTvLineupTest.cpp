@@ -21,11 +21,11 @@ private slots:
         QCOMPARE(rows.at(2).toObject().value("title").toString(), "21001");
         QCOMPARE(result.value("totalDuration"), source.value("totalDuration"));
     }
-    void preservesWrapAndSmallSchedules() {
+    void endOfGuideNeverWrapsIntoHistory() {
         const auto source = channel(1000);
         const auto rows = TubeTvLineup::windowedChannel(source, 9995).value("schedule").toArray();
-        QCOMPARE(rows.size(), 128);
-        QCOMPARE(rows.first().toObject().value("start").toInt(), 0);
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows.first().toObject().value("start").toInt(), 9980);
         QCOMPARE(rows.last().toObject().value("title").toString(), "999");
         QCOMPARE(TubeTvLineup::windowedChannel(channel(4), 15), channel(4));
     }

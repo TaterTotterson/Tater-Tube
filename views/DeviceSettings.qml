@@ -8,10 +8,12 @@ FocusScope {
     signal setupFinished()
     signal navigateTo(string path, var params, var listState)
     property var navParams: ({})
+    property var navListState: ({})
+    property bool restoreListSelection: true
     readonly property bool networkSetup: navParams.networkSetup === true
     property var backend: deviceSettingsBackend
-    property string section: navParams.section || "home"
-    property var history: []
+    property string section: navListState.section || navParams.section || "home"
+    property var history: navListState.history || []
     property var rows: []
     property string message: ""
     property var networks: []
@@ -35,7 +37,7 @@ FocusScope {
         return seconds === 0 ? "OFF" : (seconds < 60 ? seconds + " SEC" : seconds / 60 + " MIN")
     }
     function rebuild() {
-        var keep = list.currentIndex
+        var keep = restoreListSelection ? (navListState.currentIndex || 0) : list.currentIndex
         var data = state || ({})
         var wifi = data.wifi || ({})
         var bt = data.bluetooth || ({})
@@ -102,6 +104,7 @@ FocusScope {
                               drive.mounted ? size(drive.free) + " FREE" : "NOT MOUNTED", "info"))
                 if (drive.mounted) out.push(item("storage_total_" + s, "Total Space", size(drive.total), "info"))
             }
+            if (typeof appCore !== "undefined" && appCore) out.push(item("game_storage", "Downloaded Games", "OPEN"))
             out.push(item("refresh", "Refresh"))
         } else if (section === "ssh") {
             out = [item("ssh_enabled", "SSH Access", onOff(data.ssh_enabled), "toggle"),
@@ -110,6 +113,7 @@ FocusScope {
         }
         rows = out
         list.currentIndex = Math.max(0, Math.min(keep, rows.length - 1))
+        restoreListSelection = false
     }
     function open(next) {
         history.push({ section: section, index: list.currentIndex, zonePrefix: zonePrefix })
@@ -127,7 +131,7 @@ FocusScope {
         }
         var previous = history.pop()
         section = previous.section
-        zonePrefix = previous.zonePrefix
+        zonePrefix = previous.zonePrefix || ""
         list.currentIndex = previous.index
         message = ""
         rebuild()
@@ -174,6 +178,10 @@ FocusScope {
     }
     function activate(row) {
         if (!row || busy || row.kind === "info") return
+        if (row.key === "game_storage") {
+            navigateTo("views/SystemTools.qml", { section: "storage" }, { section: section, currentIndex: list.currentIndex, history: history.slice(0) })
+            return
+        }
         if (row.kind === "section") { open(row.key); return }
         if (row.kind === "toggle") {
             var current = row.key === "wifi_boot" ? (state.wifi || {}).boot
@@ -213,7 +221,18 @@ FocusScope {
         confirmation = ""
         if (action === "wifi_disconnect" || action === "suspend") request(action)
         else if (action === "bt_remove") request("bluetooth_action", { action: "remove", address: selectedDevice.address })
+        else if (action === "reboot" && typeof appCore !== "undefined") restartScreen.present(true)
         else if (!backend.sessionAction(action)) message = "THIS ACTION IS UNAVAILABLE IN THIS SESSION"
+    }
+
+    StartupScreen {
+        id: restartScreen
+        onFinished: {
+            if (!page.backend.sessionAction("reboot")) {
+                page.message = "THIS ACTION IS UNAVAILABLE IN THIS SESSION"
+                list.forceActiveFocus()
+            }
+        }
     }
 
     Component.onCompleted: { rebuild(); request("status") }

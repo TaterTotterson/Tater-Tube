@@ -27,6 +27,7 @@ struct GamePortDefinition {
     QString sourceUrl;
     QString engineEnvironment;
     QString distribution;
+    QStringList deviceIds;
     QString romValidation = QStringLiteral("hash");
     QString romAccess = QStringLiteral("copy");
     QStringList romFolders;
@@ -37,6 +38,9 @@ struct GamePortDefinition {
     QStringList validationArguments;
     QStringList launchArguments;
     QStringList crtLaunchArguments;
+    // Runtime-only, never read from the port manifest. Keep the engine ID
+    // stable while isolating a server game's ROM, settings and progress.
+    QString storageId;
 };
 
 class GamePortCatalog {
@@ -45,6 +49,12 @@ public:
                                           QStringList *errors = nullptr);
     static QString currentPlatformKey();
     static QStringList executableNames(const GamePortDefinition &port);
+    static QString managedLauncher(const QString &appRoot);
+    using InstallProgress = std::function<void(const QString &, qint64, qint64)>;
+    static QString prepareEngine(const QString &launcher, const QString &portId,
+                                 const QString &userRoot, const QString &rom,
+                                 const GamePortCancelCheck &cancelled,
+                                 const InstallProgress &progress);
     static QString findEngine(const GamePortDefinition &port,
                               const QString &appRoot,
                               const QString &dataRoot,
@@ -61,6 +71,8 @@ public:
                                          const GamePortCancelCheck &cancelled = {});
     static bool remotePathCanProvideRom(const GamePortDefinition &port,
                                         const QString &relativePath);
+    static bool matchesRomFileName(const GamePortDefinition &port, const QString &path,
+                                   QString *stagedFileName = nullptr);
     static bool romMatches(const GamePortDefinition &port,
                            const QString &path,
                            QString *stagedFileName = nullptr,

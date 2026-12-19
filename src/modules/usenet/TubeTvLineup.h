@@ -4,7 +4,6 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <algorithm>
-#include <cmath>
 
 namespace TubeTvLineup {
 inline QDateTime timestamp(QString text) {
@@ -18,8 +17,7 @@ inline QJsonObject windowedChannel(QJsonObject channel, double elapsedSeconds,
                                   int maximum = 128) {
     const auto schedule = channel.value("schedule").toArray();
     if (schedule.size() <= maximum || maximum < 3) return channel;
-    const double duration = channel.value("totalDuration").toDouble();
-    const double position = duration > 0 ? std::fmod(std::max(0.0, elapsedSeconds), duration) : 0;
+    const double position = std::max(0.0, elapsedSeconds);
     // Server schedules are sorted by their original timeline offsets.
     int low = 0, high = schedule.size();
     while (low < high) {
@@ -28,15 +26,12 @@ inline QJsonObject windowedChannel(QJsonObject channel, double elapsedSeconds,
             low = middle + 1;
         else high = middle;
     }
-    const int current = std::min(low, int(schedule.size()) - 1);
-    QList<int> indices;
-    for (int offset = -1; offset < maximum - 1; ++offset)
-        indices.append((current + offset + schedule.size()) % schedule.size());
-    std::sort(indices.begin(), indices.end());
+    // A legacy server may send its entire guide. Keep the preceding row
+    // for clock skew and only the actual upcoming rows, never old history.
+    const int first = std::max(0, low - 1);
+    const int last = std::min(int(schedule.size()), first + maximum);
     QJsonArray window;
-    for (const int index : indices) window.append(schedule.at(index));
-    // Keep absolute start/end offsets and the full cycle duration. Both
-    // playback seeking and the guide must stay aligned with the server.
+    for (int index = first; index < last; ++index) window.append(schedule.at(index));
     channel.insert("schedule", window);
     channel.insert("scheduleWindowed", true);
     return channel;

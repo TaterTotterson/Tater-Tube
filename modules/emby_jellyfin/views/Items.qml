@@ -277,15 +277,25 @@ FocusScope {
     // ---
 
     // Header
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
+    RetroFrame {
+        id: chrome
         title: moduleRoot.moduleName
-        subtitle: libraryName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
+        subtitle: [libraryName,listTitle].filter(Boolean).join(" / ")
+        action: letterNavActive ? "Jump" : "Open"
+        extraButton: "Right"
+        extraAction: !letterNavActive && letterList.visible ? "A-Z" : ""
+    }
+    SectionPanel {
+        id: preview
+        frame: chrome; section: "vod"; fraction: .39
+        active: items.length > 0 && !errorMessage && !isLoading
+        readonly property var entry: items[itemList.currentIndex] || ({})
+        heading: entry.type || libraryName || "On demand"
+        title: entry.title || ""
+        summary: [entry.year, entry.editionTitle, entry.summary].filter(Boolean).join(" • ")
+        summaryLines: 5
+        picture: entry.poster || ""; delayed: true
+        progress: entry.duration ? (entry.viewOffset || 0)/entry.duration : -1
     }
 
     // Loading / empty / error states
@@ -321,12 +331,9 @@ FocusScope {
         id: itemList
         model: items
         opacity: letterNavActive ? 0.3 : 1
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop //120
-        anchors.leftMargin: root.contentLeft //74
-        width: showLetterNav ? root.sw * 0.671875 : root.sw * 0.76875 //430 or 492
-        height: root.contentHeight //252
+        x: chrome.inset; y: chrome.bodyTop
+        width: preview.listWidth - (letterList.visible ? chrome.unit*8 : 0)
+        height: chrome.space
         clip: true
         focus: true
 
@@ -348,57 +355,16 @@ FocusScope {
             }
         }
 
-        delegate: Item {
-            width: itemList.width
-            height: root.menuRowHeight //28
-
-            Item {
-                id: textClip
-                width: Math.min(rowText.implicitWidth, itemList.width)
-                height: parent.height
-                clip: true
-
-                Rectangle {
-                    color: root.accentColor
-                    anchors.fill: rowText
-                    visible: itemList.currentIndex === index && !letterNavActive
-                }
-
-                Text {
-                    id: rowText
-                    text: {
-                        var base = (modelData.type === "episode" && modelData.grandparentTitle)
-                                   ? (modelData.grandparentTitle + ": " + (modelData.title || ""))
-                                   : (modelData.title || "")
-                        return modelData.editionTitle ? base + " (" + modelData.editionTitle + ")" : base
-                    }
-                    color: (itemList.currentIndex === index && !letterNavActive)
-                       ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 0
-                    topPadding: root.sh * 0.0041667 //2
-                    leftPadding: root.sw * 0.009375 //6
-                    rightPadding: root.sw * 0.009375 //6
-                    bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-
-                SequentialAnimation {
-                    running: (itemList.currentIndex === index) &&
-                             (rowText.implicitWidth > textClip.width)
-                    loops: Animation.Infinite
-                    onRunningChanged: if (!running) rowText.x = 0
-                    PauseAnimation { duration: 1500 }
-                    NumberAnimation {
-                        target: rowText; property: "x"
-                        to: textClip.width - rowText.implicitWidth
-                        duration: Math.abs(to) * 20
-                    }
-                    PauseAnimation { duration: 2000 }
-                    PropertyAction { target: rowText; property: "x"; value: 0 }
-                }
+        delegate: RetroRow {
+            unit: chrome.unit; height: chrome.row
+            selected: itemList.currentIndex === index && !letterNavActive
+            detail: !preview.visible && modelData.year ? String(modelData.year) : ""
+            progress: modelData.duration && modelData.viewOffset ? modelData.viewOffset / modelData.duration : -1
+            band: index%2 === 0
+            label: {
+                const prefix = modelData.type === "episode" && modelData.grandparentTitle
+                             ? modelData.grandparentTitle + ": " : ""
+                return prefix + (modelData.title || "") + (modelData.editionTitle ? " (" + modelData.editionTitle + ")" : "")
             }
         }
     }
@@ -410,9 +376,9 @@ FocusScope {
         visible: showLetterNav && letterIndex.length > 0
         opacity: letterNavActive ? 1.0 : 0.3
         anchors.left: itemList.right
-        anchors.leftMargin: root.sw * 0.0375 //24
+        anchors.leftMargin: chrome.unit*2
         anchors.top: itemList.top
-        width: root.sw * 0.0328125 //21
+        width: chrome.unit*6
         height: itemList.height
         clip: true
         focus: false
@@ -449,7 +415,7 @@ FocusScope {
 
         delegate: Item {
             width: letterList.width
-            height: root.sh * 0.04375 //21
+            height: chrome.space/12
 
             Rectangle {
                 color: root.accentColor
@@ -463,7 +429,7 @@ FocusScope {
                        ? root.surfaceColor : root.primaryColor
                 font.family: root.globalFont
                 font.capitalization: Font.AllUppercase
-                font.pixelSize: root.uiFont(0.0354167) //17
+                font.pixelSize: Math.round(chrome.unit*4.1)
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
                 rightPadding: root.sw * 0.009375 //6

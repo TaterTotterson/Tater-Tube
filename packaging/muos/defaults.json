@@ -1,11 +1,9 @@
 {
   "app": {
     "color_scheme": "Off Air",
-    "off_air_highlight_color": "Orange",
-    "show_module_mascots": true
+    "off_air_highlight_color": "Orange"
   },
   "modules": {
-    "com.240mp.emby_jellyfin": {"video_quality": "480p"},
     "com.240mp.youtube_playlist": {"playback_quality": "480p"},
     "com.240mp.usenet": {"tube_transcode_quality": "CRT 480p"}
   }

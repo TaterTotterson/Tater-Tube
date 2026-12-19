@@ -21,6 +21,7 @@ Window {
     readonly property color primaryColor: "#ffffff"
     readonly property color secondaryColor: "#cccccc"
     readonly property color accentColor: "#ff4a00"
+    VolumeMeter { backend: deviceSettingsBackend }
     readonly property bool recoveryScreen: false
     function uiFont(fraction) { return Math.round(sh * fraction * 1.12) }
     function openTaterKeyboard(target, prompt, password, accepted, canceled) {

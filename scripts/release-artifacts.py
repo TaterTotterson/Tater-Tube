@@ -60,6 +60,47 @@ def plan(tag, repository, root=ROOT):
             'prerelease': bool(match.group(4)), 'pi_manifest': manifest}
 
 
+def steam_downloads(config):
+    return [
+        ('Steam Deck installer', 'Install-Tater-Tube.desktop'),
+        ('Linux x86_64 / Steam Deck', f'Tater-Tube-Steam-{config["tag"]}-linux-x86_64.tar.zst'),
+        ('Steam artwork', 'Tater-Tube-Steam-Artwork.tar.gz'),
+        ('Linux installer', 'install-steam-deck.sh'),
+    ]
+
+
+def write_steam_manifest(config, directory, items):
+    # Only the publisher generates platform feeds, using the verified archive.
+    expected = {name for _, name in steam_downloads(config)}
+    if len(items) != len(expected) or {item['name'] for item in items} != expected:
+        raise ValueError('Missing or mismatched Steam assets')
+    package = next(item for item in items if item['name'].endswith('.tar.zst'))
+    repo = 'https://github.com/' + config['repository']
+    manifest = {
+        **config['pi_manifest'], 'target': 'linux-x86_64',
+        'manifest_url': repo + '/releases/latest/download/steam-update-manifest.json',
+        'binary_archive': f'{repo}/releases/download/{config["tag"]}/{package["name"]}',
+        'binary_bytes': package['bytes'], 'binary_sha256': package['sha256'],
+    }
+    write_json(directory / 'steam-update-manifest.json', manifest)
+
+
+def release_intro(config):
+    tree = f'https://github.com/{config["repository"]}/blob/{config["tag"]}'
+    guide = f'[Installation guide]({tree}/README.md)'
+    if config['version'].startswith('2.0.'):
+        guide = f'[Upgrading to 2.0]({tree}/README.md#upgrading-to-20)'
+    bullets = '\n'.join('- ' + note for note in config['pi_manifest']['notes'])
+    return (f"## What's changed in Tater Tube Retro {config['tag']}\n\n{bullets}\n\n"
+            f'{guide} · [Full changelog]({tree}/CHANGELOG.md)\n\n## Downloads\n\n')
+
+
+def installation_notes(config):
+    guide = f'https://github.com/{config["repository"]}/blob/{config["tag"]}/docs/STEAM-DECK-INSTALL.md'
+    return (f'\nOn Steam Deck, switch to Desktop Mode and follow the [Linux installer guide]({guide}). '
+            'For Raspberry Pi and muOS handhelds, flash the matching SD image with Etcher or Raspberry Pi Imager.\n\n')
+
+
 def copy_asset(path, output):
     destination = output / path.name
     if destination.exists():
@@ -132,7 +173,12 @@ def collect(config, artifacts, output, root=ROOT):
     app = copy_asset(artifacts / 'tarball-linux-arm64' / app_name, output)
     manifest = {**config['pi_manifest'], 'binary_sha256': digest(app), 'binary_bytes': app.stat().st_size}
     write_json(output / 'update-manifest.json', manifest)
-    downloads = [('Raspberry Pi app / OTA', app.name)]
+    items = []
+    for source in sorted((artifacts / 'steam-linux-x86_64').iterdir()):
+        path = copy_asset(source, output)
+        items.append({'name': path.name, 'bytes': path.stat().st_size, 'sha256': digest(path)})
+    write_steam_manifest(config, output, items)
+    downloads = [('Raspberry Pi app / OTA', app.name), *steam_downloads(config)]
     for profile in config['pi_profiles']:
         directory = artifacts / ('pi-image-' + profile)
         images = list(directory.glob(f'image_*{config["tag"]}*{profile}*.img.xz*'))
@@ -188,11 +234,10 @@ def collect(config, artifacts, output, root=ROOT):
     assets = sorted(output.iterdir())
     (output / 'SHA256SUMS.txt').write_text(''.join(f'{digest(p)}  {p.name}\n' for p in assets))
     base = f'https://github.com/{config["repository"]}/releases/download/{config["tag"]}/'
-    notes = '# Tater Tube ' + config['tag'] + '\n\n'
-    notes += '\n'.join('- ' + note for note in manifest['notes']) + '\n\n'
+    notes = release_intro(config)
     notes += '| Device / package | Download |\n|---|---|\n'
     notes += ''.join(f'| {label} | [{name}]({base}{name}) |\n' for label, name in downloads)
-    notes += '\nFlash the image for your device using Etcher or Raspberry Pi Imager.\n\n'
+    notes += installation_notes(config)
     split = sorted(output.glob('*.parts.json'))
     if split:
         notes += 'For a split image, download its JSON file and **all** matching numbered parts, '

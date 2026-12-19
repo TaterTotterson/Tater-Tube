@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "sonic3air",
+  "title": "Sonic 3 & Knuckles (A.I.R.)",
+  "sourceUrl": "https://github.com/Eukaryot/sonic3air",
+  "distribution": "arm64-on-demand",
+  "engineEnvironment": "TATER_TUBE_SONIC3AIR",
+  "romFolders": [
+    "sega/megadrive",
+    "sega/genesis",
+    "MegaDrive",
+    "Mega Drive",
+    "Genesis",
+    "MD"
+  ],
+  "romExtensions": [
+    "bin",
+    "md",
+    "gen"
+  ],
+  "romRequirements": [
+    {
+      "label": "Sonic 3 & Knuckles (combined original ROM)",
+      "fileName": "Sonic_Knuckles_wSonic3.bin"
+    }
+  ],
+  "romValidation": "name",
+  "romNameHints": [
+    "sonic 3 and knuckles",
+    "sonic 3 knuckles",
+    "sonic knuckles w sonic 3",
+    "sonic knuckles sonic the hedgehog 3",
+    "sonic knuckles sonic 3",
+    "sonic the hedgehog 3 sonic knuckles"
+  ],
+  "executables": {
+    "linux-arm64": [
+      "tater-sonic3air"
+    ]
+  },
+  "launchArguments": []
+}

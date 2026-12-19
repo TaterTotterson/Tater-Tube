@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QStringList>
+#include <QVariantMap>
 #include <functional>
 
 // Only explicitly registered ROM copies are disposable. Saves, engine assets,
@@ -17,6 +18,7 @@ public:
     bool copy(const QString &source, const QString &destination,
               const QStringList &protectedFiles, QString *error,
               const Cancelled &cancelled = {}, const Progress &progress = {});
+    static bool discCompanions(const QString &path, QStringList *companions, QString *error = nullptr);
     bool stageLibraryGame(const QString &sourceRoot, const QString &source,
                           QString *destination, QString *error,
                           const Cancelled &cancelled = {}, const Progress &progress = {},
@@ -25,6 +27,8 @@ public:
     qint64 limitBytes() const;
     qint64 reserveBytes() const;
     static qint64 configuredLimit(const QString &value);
+    QVariantMap summary(QString *error = nullptr) const;
+    bool clear(QString *error = nullptr);
 
 private:
     QString safeRelative(const QString &path) const;

@@ -35,7 +35,8 @@ mandatory on the included devices.
 Download the image matching your model from the repository release. Flash it
 with Etcher or Raspberry Pi Imager, then use the system SD slot (TF1/INT on
 dual-slot devices). Initial preparation shows Tater's setup screen and restarts
-once; the first app launch asks for Wi-Fi. User settings, saves, network profiles
+once. On first launch, connect to Wi-Fi, then [pair Tater Tube Server](README.md#connect-your-media)
+or choose **Set up later**. User settings, saves, network profiles
 and downloaded ROMs are not included in a fresh image.
 
 Images larger than GitHub's individual file limit are supplied as numbered
@@ -54,6 +55,26 @@ model has its own update target and channel. The app and installer both reject
 packages for a different model or firmware base. OTA updates preserve settings,
 saves and ROM cache; they update Tater and private runtimes rather than replacing
 the base firmware. A base OS change requires an explicit migration or fresh image.
+
+### Startup
+
+Fresh images show Tater leaning on a TV at sunset. Wide displays show more
+of the skyline. Tater opens directly to setup or your home menu. The chime
+plays when audio is ready.
+
+Use **Settings → Menu Sounds → Sound Pack** to try **Sunset Arcade**,
+**Channel 03**, **Star Cadet**, or one of the three original packs. New
+installs use Sunset Arcade. The startup chime stays the same for every pack.
+Turn off **Menu Sounds** to silence both the chime and navigation sounds.
+
+An app update keeps the boot artwork already on your card.
+
+### Volume
+
+Press **Volume +** or **Volume −** to see the device volume at the top of
+the screen. The pixel meter follows your theme and disappears after 1.5
+seconds. It works in Tater menus, Tape Deck and video playback. Games
+and PC Link control their own displays.
 
 ### Power and sleep
 
@@ -86,6 +107,21 @@ RGCUBEXX and RG Vita Pro. The controls appear when the model's RGB hardware is
 available. The lights turn off when the display dims or the handheld sleeps.
 When you wake the display, allow a couple of seconds for the theme color to
 return. Power and charging indicators keep their normal behavior.
+
+**Music Pulse** is on by default when Theme Lighting is on. During Tape Deck
+playback, the theme color pulses with the music, up to your LED Brightness
+setting. Pausing, muting or leaving the deck restores steady lighting. Turn
+off **Music Pulse** in **Settings → Appearance** for a steady color throughout.
+Turning off **Theme Lighting** disables both effects.
+
+### Tape Deck
+
+Play a track to open Mixtape. Press **A** to pause or resume, **X** to
+open the queue and **Y** to shuffle the album. In the queue, **Y** cycles
+through Repeat Off, All and One. Use up and down to browse, **A** to
+choose a track, or **B** to return to the player without stopping the music.
+Tap left or right to skip a track, or hold and release to seek. Button
+labels follow your controller mapping.
 
 ## Build a model
 
@@ -129,7 +165,7 @@ until the new downloads pass verification and are published.
 
 Build jobs stage large files directly in the draft release and upload small
 SHA-256 inventories to Actions. The final publisher requires every configured
-model and Pi profile, verifies the actual uploaded assets, publishes the release,
+model, Pi profile and Steam package, verifies the uploaded assets, publishes the release,
 then advances the separate stable OTA feeds. This avoids collecting tens of
 Gigabytes of SD images on one runner. Prerelease tags leave stable feeds unchanged.
 

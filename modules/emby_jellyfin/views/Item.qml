@@ -192,15 +192,11 @@ FocusScope {
     // ---
 
     // Header
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
-        title: moduleRoot.moduleName
-        subtitle: libraryName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
+    RetroFrame {
+        id: chrome
+        title: moduleRoot.moduleName; subtitle: libraryName
+        action: focusRow ? "" : detail && detail.viewOffset ? "Resume" : "Play"
+        extraAction: focusRow ? "Change" : ""
     }
 
     // Loading Indicator
@@ -216,17 +212,13 @@ FocusScope {
     // Body
     Item {
         visible: detail !== null
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop //120
-        anchors.leftMargin: root.contentLeft //74
-        width: root.contentWidth //492
-        height: root.contentHeight //252
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
         clip: true
 
         Row {
             id: itemDetails
-            height: root.sh * 0.35 //168
+            height: chrome.space-chrome.row*3.4
             spacing: root.sw * 0.0375 //24
 
             // PLAY / RSUM button
@@ -249,14 +241,14 @@ FocusScope {
 
             Column {
                 topPadding: root.sh * 0.0083333 //4
-                width: root.sw * 0.54375 //348
+                width: chrome.span-playButton.width-itemDetails.spacing
                 spacing: root.sh * 0.0166667 //8
 
                 //Name
                 Text {
                     text: {
                         var base = (item.type === "episode" && item.grandparentTitle)
-                                   ? item.grandparentTitle : item.title
+                                   ? item.grandparentTitle : item.title || ""
                         return item.editionTitle ? base + " (" + item.editionTitle + ")" : base
                     }
                     color: root.primaryColor

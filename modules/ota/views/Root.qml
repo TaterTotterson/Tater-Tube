@@ -13,6 +13,7 @@ FocusScope {
     property string moduleIcon: _moduleInfo.icon || ""
 
     property var channels: []
+    property bool choosingStation: false
     property int currentIndex: -1
     property string pendingChannelId: ""
     property string statusText: "LOADING CHANNELS..."
@@ -334,7 +335,11 @@ FocusScope {
                     }
                 }
             }
-            tuneIndex(restoreIndex, false)
+            if (navParams.openChannels) {
+                choosingStation = true
+                stationList.currentIndex = restoreIndex
+                stationList.positionViewAtIndex(restoreIndex, ListView.Contain)
+            } else tuneIndex(restoreIndex, false)
         }
         request.open("GET", lineupUrl)
         request.send()
@@ -373,6 +378,21 @@ FocusScope {
     }
 
     Keys.onPressed: function(event) {
+        if (choosingStation) {
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                choosingStation = false
+                tuneIndex(stationList.currentIndex, true)
+            } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                stationList.currentIndex = Math.max(0, Math.min(channels.length - 1,
+                    stationList.currentIndex + (event.key === Qt.Key_Up ? -1 : 1)))
+            } else if (event.key === Qt.Key_Left || event.key === Qt.Key_PageUp)
+                root.pageView(stationList, -1)
+            else if (event.key === Qt.Key_Right || event.key === Qt.Key_PageDown)
+                root.pageView(stationList, 1)
+            else if (root.isBackKey(event.key)) exitOta()
+            event.accepted = true
+            return
+        }
         if (event.key === Qt.Key_Up) {
             if (hdhomerunSetupVisible) {
                 event.accepted = true
@@ -509,7 +529,7 @@ FocusScope {
     StaticBackground {
         anchors.fill: parent
         themeName: root.currentTheme
-        visible: otaRoot.tuningStaticVisible
+        visible: otaRoot.tuningStaticVisible && !otaRoot.choosingStation
         running: visible
     }
 
@@ -596,7 +616,7 @@ FocusScope {
         width: Math.min(root.sw * 0.72, otaStatusText.implicitWidth + root.sw * 0.036)
         height: otaStatusText.implicitHeight + root.sh * 0.024
         color: Qt.rgba(0, 0, 0, 0.65)
-        visible: !otaRoot.noSignalVisible && !otaRoot.hdhomerunSetupVisible && (otaRoot.tuningStaticVisible || !hasStartedPlayback)
+        visible: !otaRoot.choosingStation && !otaRoot.noSignalVisible && !otaRoot.hdhomerunSetupVisible && (otaRoot.tuningStaticVisible || !hasStartedPlayback)
 
         Text {
             id: otaStatusText
@@ -614,4 +634,22 @@ FocusScope {
         }
     }
 
+    RetroFrame {
+        id: chrome; visible: otaRoot.choosingStation
+        title: otaRoot.moduleName; subtitle: "HDHomeRun channels"
+        action: "Tune in"
+    }
+    ListView {
+        id: stationList
+        visible: otaRoot.choosingStation; model: visible ? otaRoot.channels : []
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space; clip: true
+        delegate: RetroRow {
+            unit: chrome.unit; height: chrome.row
+            number: String(modelData.number || "--"); numberWidth: 20
+            label: modelData.name || "Station"
+            selected: stationList.currentIndex === index
+            band: index%2 === 0; arrow: true
+        }
+    }
 }

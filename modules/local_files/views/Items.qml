@@ -25,17 +25,11 @@ FocusScope {
     // ---
 
     // Header
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
+    RetroFrame {
+        id: chrome
         title: moduleRoot.moduleName
         subtitle: folderName !== "" ? folderName : ""
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
     }
-
     // Empty state
     Column {
         anchors.centerIn: parent
@@ -64,13 +58,8 @@ FocusScope {
     // File list
     ListView {
         id: fileList
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop //120
-        anchors.leftMargin: root.contentLeft //74
-        width: root.contentWidth //492
-        height: root.contentHeight //252
-        keyNavigationEnabled: true
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
         clip: true
         focus: true
 
@@ -88,55 +77,16 @@ FocusScope {
             }
         }
 
-        delegate: Item {
-            width: fileList.width
-            height: root.menuRowHeight //28
-
-            Item {
-                id: textClip
-                width: Math.min(rowText.implicitWidth, fileList.width)
-                height: parent.height
-                clip: true
-
-                Rectangle {
-                    color: root.accentColor
-                    anchors.fill: rowText
-                    visible: fileList.currentIndex === index
-                }
-
-                Text {
-                    id: rowText
-                    text: modelData.isFolder ? modelData.name + "/" : modelData.name
-                    color: fileList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 0
-                    topPadding: root.sh * 0.0041667 //2
-                    leftPadding: root.sw * 0.009375 //6
-                    rightPadding: root.sw * 0.009375 //6
-                    bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-
-                SequentialAnimation {
-                    running: (fileList.currentIndex === index) &&
-                             (rowText.implicitWidth > textClip.width)
-                    loops: Animation.Infinite
-                    onRunningChanged: if (!running) rowText.x = 0
-                    PauseAnimation { duration: 1500 }
-                    NumberAnimation {
-                        target: rowText; property: "x"
-                        to: textClip.width - rowText.implicitWidth
-                        duration: Math.abs(to) * 20
-                    }
-                    PauseAnimation { duration: 2000 }
-                    PropertyAction { target: rowText; property: "x"; value: 0 }
-                }
-            }
+        delegate: RetroRow {
+            band: index%2 === 0
+            unit: chrome.unit; height: chrome.row
+            selected: fileList.currentIndex === index
+            symbol: modelData.isFolder ? "local" : "play"
+            label: modelData.name || ""
+            detail: modelData.detail || modelData.description || ""
+            arrow: true
         }
     }
-
     Component.onCompleted: {
         var loaded = localFilesBackend.getItems(folderPath)
         fileList.model = loaded

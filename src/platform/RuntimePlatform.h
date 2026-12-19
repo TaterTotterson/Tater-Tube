@@ -49,6 +49,15 @@ inline void displayOwnership(bool release)
 #endif
 }
 
+inline constexpr bool steamBuild()
+{
+#ifdef TATER_TUBE_STEAM_BUILD
+    return true;
+#else
+    return false;
+#endif
+}
+
 inline constexpr bool handheldBuild()
 {
 #ifdef TATER_TUBE_HANDHELD

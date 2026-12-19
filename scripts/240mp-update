@@ -113,9 +113,6 @@ install_full_runtime_update() {
     step 34 "BASE RUNTIME" "QT MPV BLUETOOTH CORES"
     pi240_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "${PI240_RUNTIME_PACKAGES[@]}" || return 1
 
-    step 38 "PUBLIC ACCESS" "REFRESHING YT-DLP"
-    pi240_install_latest_ytdlp || true
-
     step 41 "GAME CENTER" "RETROARCH CORES"
     export PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS="${PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS:-1}"
     pi240_install_retro_core_dependencies || true
@@ -395,7 +392,6 @@ step 68 "INSTALLING HELPERS" "UPDATE SSH BLUETOOTH FAN"
 pi240_install_update_helper "$SERVICE_USER" /usr/local/sbin/240mp-update "$INSTALL_PREFIX/share/240mp/scripts/240mp-update"
 pi240_install_ssh_control "$SERVICE_USER" /usr/local/sbin/240mp-ssh-control
 pi240_install_bluetooth_control "$SERVICE_USER" /usr/local/sbin/240mp-bluetooth-control
-pi240_install_retro_mount_helper "$SERVICE_USER" /usr/local/sbin/240mp-retro-mount
 pi240_install_retro_core_control "$SERVICE_USER" /usr/local/sbin/240mp-retro-core-control
 pi240_install_argon_fan_control "$SERVICE_USER" /usr/local/sbin/240mp-argon-fan-control
 

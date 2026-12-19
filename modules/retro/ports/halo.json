@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "halo",
+  "title": "Halo: Combat Evolved",
+  "sourceUrl": "https://github.com/kirklandsig/halo-ce-anbernic-rg35xx",
+  "distribution": "arm64-on-demand",
+  "engineEnvironment": "TATER_TUBE_HALO",
+  "romFolders": [
+    "microsoft/xbox",
+    "Xbox",
+    "XBOX Original"
+  ],
+  "romExtensions": [
+    "iso",
+    "xiso"
+  ],
+  "romRequirements": [
+    {
+      "label": "Halo: Combat Evolved (original Xbox USA or Europe)",
+      "fileName": "Halo.iso"
+    }
+  ],
+  "romValidation": "name",
+  "romNameHints": [
+    "halo combat evolved",
+    "halo ce",
+    "halo usa",
+    "halo europe",
+    "halo world",
+    "halo.xiso",
+    "halo.iso"
+  ],
+  "executables": {
+    "linux-arm64": [
+      "tater-halo"
+    ]
+  },
+  "launchArguments": [],
+  "deviceIds": [
+    "rg40xxh",
+    "rg35xx-h",
+    "rg34xx-sp",
+    "rgcubexx-h"
+  ],
+  "romAccess": "direct"
+}

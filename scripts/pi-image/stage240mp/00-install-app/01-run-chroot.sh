@@ -16,7 +16,6 @@ pi240_install_autostart "$PI240_SERVICE_USER" /usr/local/bin/240mp /etc/systemd/
 pi240_install_update_helper "$PI240_SERVICE_USER" /usr/local/sbin/240mp-update /opt/240mp/share/240mp/scripts/240mp-update
 pi240_install_ssh_control "$PI240_SERVICE_USER" /usr/local/sbin/240mp-ssh-control "${PI240_ENABLE_SSH:-1}"
 pi240_install_bluetooth_control "$PI240_SERVICE_USER" /usr/local/sbin/240mp-bluetooth-control "${PI240_ENABLE_BLUETOOTH:-1}"
-pi240_install_retro_mount_helper "$PI240_SERVICE_USER" /usr/local/sbin/240mp-retro-mount
 pi240_install_retro_core_control "$PI240_SERVICE_USER" /usr/local/sbin/240mp-retro-core-control
 pi240_install_argon_fan_control "$PI240_SERVICE_USER" /usr/local/sbin/240mp-argon-fan-control
 pi240_install_moonlight_sdl_bundle /opt/240mp

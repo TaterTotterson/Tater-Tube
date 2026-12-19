@@ -150,13 +150,37 @@ Publish the archive as a new, never-overwritten GitHub Release asset, then
 update the lock file. Application-only releases reuse the pinned bundle across
 the update tarball and all three image profiles.
 
+## Steam Deck and Linux x86_64
+
+Use Docker with x86_64 support and install curl, CMake and zstd on the
+host. The Steam Runtime 3 SDK builds the same app with
+`-DTATER_TUBE_STEAM=ON`. This target uses the desktop installer and its own
+update feed. Handheld and Pi builds exclude the Steam installer.
+
+```bash
+./scripts/fetch-steam-runtime-bundle.sh
+STEAM_REQUIRE_COMPLETE_RUNTIME=1 ./scripts/build-steam-sniper.sh
+```
+
+The build runs the tests, stages `out/steam/depot` and validates the bundled
+libraries, emulators and ports. On Linux, run `out/steam/depot/launch-tater-tube.sh`.
+Use GNU tar on Linux to package a versioned build into an empty directory.
+
+```bash
+./scripts/package-steam-release.sh v2.0.0 out/steam-artifacts
+```
+
+The release publisher adds the checksums and Steam manifest after verifying
+all build inventories. See [desktop installation](docs/STEAM-DECK-INSTALL.md)
+for the end-user steps.
+
 ## Tagged releases and OTA updates
 
 Push a `vX.Y.Z` tag matching `project(TaterTube VERSION ...)` in
-`CMakeLists.txt`. The Release workflow builds all targets listed in
-`packaging/release-targets.json`: the three Pi display images, the Pi ARM64
-app update, and all 14 built-in-Wi-Fi muOS handheld images plus their complete
-OTA packages and corresponding source archives. Models requiring external
+`CMakeLists.txt`. The Release workflow builds the three Pi display images
+and 14 Wi-Fi muOS images listed in `packaging/release-targets.json` along
+with the Pi ARM64 app update, the handheld OTA packages and corresponding
+sources, and the Linux x86_64 Steam archive, artwork and installers. Models requiring external
 Wi-Fi adapters are excluded. See [HANDHELDS.md](HANDHELDS.md) for the model list.
 
 All configured jobs must succeed before publication. The workflow checks the
@@ -164,8 +188,8 @@ OTA target, release version, package sizes and checksums. Each build stages its
 large files directly in the draft release and passes a small checksum inventory
 to the publisher. The final job checks every configured target and uploaded
 asset before publication; it does not download every SD image onto one runner.
-Stable releases advance the
-`pi-stable` and per-device update-channel manifests. It also updates only
+Stable releases advance the `pi-stable` and per-device manifests. Steam reads
+`steam-update-manifest.json` from the latest stable release. The workflow updates only
 `update-manifest.json` on the default branch so older Pi clients using the raw
 GitHub feed can discover the same release. The workflow token needs permission
 to update that file. Application OTA updates preserve the existing base OS;
@@ -183,6 +207,48 @@ then run `python3 join-images.py <image>.parts.json`. The tool verifies every
 part and the complete image before producing the `.img.gz` or `.img.xz` file
 to flash with Etcher or Raspberry Pi Imager. OTA packages remain single files
 and require no manual joining. `SHA256SUMS.txt` covers all release assets.
+
+## One-time upgrade for the original Steam edition
+
+The original 1.9.9 installer always downloads its checksums and archives from
+the old project. Once Retro v2.0.0 is published as stable, generate a matching
+set of files for the old release page. The helper checks the manifest, archive
+size and hashes, then names the desktop feed `update-manifest.json` for the
+old updater. It never publishes anything.
+
+```bash
+python3 scripts/prepare-steam-migration.py --output out/steam-migration
+```
+
+For the one-time publication, review those files and use a tag outside the
+old workflow's `v*` pattern. The target is the final Steam 1.9.9 commit.
+
+```bash
+gh release create retro-2.0.0 --repo TaterTotterson/Tater-Tube-Steam \
+  --target 579add427ee2034aa108b86cf8e693f7b393fbf1 --latest \
+  --title "Tater Tube Retro 2.0.0" \
+  --notes "Steam Deck and Linux updates have moved to https://github.com/TaterTotterson/Tater-Tube-Retro. Set up your libraries on Tater Tube Server before upgrading." \
+  out/steam-migration/*
+```
+
+Keep that release accessible for existing users. The v7 runtime in
+`packaging/steam/runtime-bundle.lock` also uses the old repository for its
+immutable build input. Keep the asset available until a new verified bundle
+is hosted under Retro. All later app updates use Retro directly.
+
+### Rebuilding the desktop runtime
+
+For changes to the x86_64 emulators, engines, mpv or Moonlight, use a fresh
+output directory. Ordinary app builds reuse the locked bundle.
+
+```bash
+./scripts/build-steam-runtimes.sh out/steam-runtime-next
+./scripts/package-steam-runtime-bundle.sh out/steam-runtime-next
+```
+
+Publish the resulting archive on Retro under a new immutable runtime tag.
+Update the repository, tag, filename and SHA-256 together in
+`packaging/steam/runtime-bundle.lock`, then run the normal Steam build.
 
 ## Playback Tuning
 
@@ -246,21 +312,3 @@ QT_LOGGING_RULES="qt.qml.*=true"
 QML_IMPORT_TRACE=1
 QT_QPA_EGLFS_DEBUG=1
 ```
-
-## GitHub Actions Releases
-
-Releases are built from version tags:
-
-```bash
-git tag v2026.06.20.22
-git push origin v2026.06.20.22
-```
-
-The release workflow builds and publishes:
-
-- Linux arm64 app update tarball
-- Ready-to-flash Raspberry Pi images for NTSC composite, PAL composite, and Pi 5 HDMI auto-resolution
-- Image checksum
-- Installer script
-
-The ready-to-flash images are the primary release artifacts.

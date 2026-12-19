@@ -4,3 +4,13 @@ StaticBackground StaticBackground.qml
 NoSignalScreen NoSignalScreen.qml
 TaterKeyboard TaterKeyboard.qml
 BatteryInfo BatteryInfo.qml
+RetroText RetroText.qml
+PixelIcon PixelIcon.qml
+RetroFrame RetroFrame.qml
+RetroRow RetroRow.qml
+SectionArt SectionArt.qml
+SectionPanel SectionPanel.qml
+MediaBanner MediaBanner.qml
+MovieShelf MovieShelf.qml
+StartupScreen StartupScreen.qml
+VolumeMeter VolumeMeter.qml

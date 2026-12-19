@@ -30,7 +30,7 @@ def prepare(package, expected, output, target=None, firmware_build=None):
         for name, item in files.items():
             if name.startswith('player/'):
                 target = output / name
-            elif any(name.startswith('usr/share/240mp/vendor/' + group + '/') for group in ('handheld', 'moonlight-sdl', 'ports')):
+            elif any(name.startswith('usr/share/240mp/vendor/' + group + '/') for group in ('moonlight-sdl', 'ports')):
                 target = features / name.removeprefix('usr/share/240mp/vendor/')
             else:
                 continue

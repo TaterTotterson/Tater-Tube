@@ -166,6 +166,103 @@ jobs:
           path: inventory/inventory.json
           if-no-files-found: error
 
+  build-steam:
+    needs: prepare
+    name: Linux x86_64 (Steam Runtime 3.0)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: write
+    env:
+      STEAM_SNIPER_BUILDER_IMAGE: tater-tube-steam-sniper-builder
+      STEAM_RUNTIME_ROOT: ${{ github.workspace }}/out/steam-runtime
+      STEAM_DEPOT_ROOT: ${{ github.workspace }}/out/steam/depot
+
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Check installer, artwork and container paths
+        run: |
+          bash -n scripts/install-steam-deck.sh
+          bash scripts/test-build-steam-sniper-paths.sh
+          bash scripts/validate-steam-core-manifest.sh
+          grep -Fq 'Tater-Tube-Retro/releases/latest/download/install-steam-deck.sh' packaging/steam-deck/Install-Tater-Tube.desktop
+          test -f assets/steam/library/generated/shortcut-icon.png
+
+      - name: Install host packaging tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y cmake curl unzip zstd
+          docker version
+
+      - name: Fetch pinned desktop runtime bundle
+        run: ./scripts/fetch-steam-runtime-bundle.sh "${STEAM_RUNTIME_ROOT}"
+
+      - name: Build complete portable Steam depot
+        env:
+          STEAM_MPV_BUNDLE: ${{ github.workspace }}/out/steam-runtime/mpv
+          STEAM_MOONLIGHT_BUNDLE: ${{ github.workspace }}/out/steam-runtime/moonlight-sdl
+          STEAM_RETROARCH_BUNDLE: ${{ github.workspace }}/out/steam-runtime/retroarch
+          STEAM_PORTS_BUNDLE: ${{ github.workspace }}/out/steam-runtime/ports
+          STEAM_THIRD_PARTY_NOTICES_DIR: ${{ github.workspace }}/out/steam-runtime/notices
+          STEAM_REQUIRE_COMPLETE_RUNTIME: '1'
+          STEAM_REQUIRE_PORTABLE_DEPOT: '1'
+          STEAM_RELEASE: '1'
+        run: ./scripts/build-steam-sniper.sh
+
+      - name: Verify release depot and source provenance
+        env:
+          STEAM_REQUIRE_COMPLETE_RUNTIME: '1'
+          STEAM_REQUIRE_PORTABLE_DEPOT: '1'
+        run: |
+          set -euo pipefail
+
+          test "$(tr -d '\n' < "${STEAM_DEPOT_ROOT}/BUILD-COMMIT.txt")" \
+            = "$(git rev-parse HEAD)"
+          test "$(tr -d '\n' < "${STEAM_DEPOT_ROOT}/BUILD-STATE.txt")" = clean
+
+          # Validate against the same pinned Steam Runtime 3.0 environment used
+          # to build the depot. The generic Ubuntu runner does not provide the
+          # Steam runtime's graphics and audio libraries (EGL, PipeWire, JACK),
+          # so host-side ldd checks incorrectly report those dependencies as
+          # missing even though the in-runtime validation succeeds.
+          docker run \
+            --rm \
+            --platform linux/amd64 \
+            --entrypoint /bin/bash \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp/tater-tube-home \
+            -e STEAM_REQUIRE_COMPLETE_RUNTIME=1 \
+            -e STEAM_REQUIRE_PORTABLE_DEPOT=1 \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            "${STEAM_SNIPER_BUILDER_IMAGE}" \
+            -lc 'mkdir -p "$HOME" && cd /src && ./scripts/validate-steam-depot.sh /src/out/steam/depot'
+          (
+            cd "${STEAM_DEPOT_ROOT}"
+            sha256sum -c DEPOT-SHA256SUMS.txt
+          )
+
+      - name: Package the portable Steam app and installer
+        run: bash scripts/package-steam-release.sh "$GITHUB_REF_NAME" steam-artifacts
+      - name: Test desktop installation and first frame offline
+        run: |
+          docker run --rm --init --network none --user "$(id -u):$(id -g)" \
+            -v "${GITHUB_WORKSPACE}:/src:ro" --entrypoint python3 \
+            "${STEAM_SNIPER_BUILDER_IMAGE}" /src/tests/SteamInstallTest.py /src/steam-artifacts
+      - name: Stage Steam assets in the shared draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-inventory.py stage --input steam-artifacts --group steam-linux-x86_64 --output inventory
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: inventory-steam-linux-x86_64
+          path: inventory/inventory.json
+          if-no-files-found: error
+
   build-handheld-runtimes:
     name: Shared handheld feature runtimes
     needs: prepare
@@ -257,7 +354,7 @@ jobs:
 
   release:
     name: Publish images and OTA feeds
-    needs: [prepare, build-linux-arm64, build-pi-image, build-handheld]
+    needs: [prepare, build-linux-arm64, build-pi-image, build-handheld, build-steam]
     runs-on: ubuntu-latest
     permissions:
       contents: write

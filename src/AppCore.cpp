@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QJsonDocument>
@@ -20,6 +21,8 @@
 #include <QDebug>
 #include <QRegularExpression>
 #include <QSet>
+#include <QStandardPaths>
+#include <QTemporaryFile>
 #include <QTime>
 #include <QTimer>
 #include <QUuid>
@@ -145,11 +148,9 @@ QString taterSourceForModule(const QString &moduleId)
     static const QMap<QString, QString> sources{
         {QStringLiteral("com.240mp.usenet"), QStringLiteral("the_tube")},
         {QStringLiteral("com.240mp.ota"), QStringLiteral("over_the_air")},
-        {QStringLiteral("com.240mp.emby_jellyfin"), QStringLiteral("video_on_demand")},
         {QStringLiteral("com.240mp.youtube_playlist"), QStringLiteral("public_access")},
         {QStringLiteral("com.240mp.audio_tapes"), QStringLiteral("tape_deck")},
         {QStringLiteral("com.240mp.retro"), QStringLiteral("game_center")},
-        {QStringLiteral("com.240mp.local_files"), QStringLiteral("local_files")},
         {QStringLiteral("com.240mp.moonlight"), QStringLiteral("pc_link")},
         {QStringLiteral("com.tater.picks"), QStringLiteral("tater_picks")},
     };
@@ -192,6 +193,7 @@ QString sshControlMessage(const QVariantMap &info)
 
 QVariantMap runSshControl(const QString &action)
 {
+    if (RuntimePlatform::steamBuild()) return {{"available", false}};
     QVariantMap result{
         {"ok", false},
         {"available", false},
@@ -337,6 +339,7 @@ QString bluetoothControlMessage(const QVariantMap &info, const QString &action)
 
 QVariantMap runBluetoothControl(const QStringList &helperArgs, int timeoutMs = 15000)
 {
+    if (RuntimePlatform::steamBuild()) return {{"available", false}};
     const QString action = helperArgs.isEmpty() ? QStringLiteral("status") : helperArgs.first();
     QVariantMap result{
         {"ok", false},
@@ -498,6 +501,7 @@ QString argonFanControlMessage(const QVariantMap &info)
 
 QVariantMap runArgonFanControl(const QStringList &helperArgs)
 {
+    if (RuntimePlatform::steamBuild()) return {{"available", false}};
     QVariantMap result{
         {"ok", false},
         {"available", false},
@@ -608,6 +612,8 @@ AppCore::AppCore(const QString &appRoot, const QString &dataRoot, QObject *paren
         }
         QJsonObject manifest = doc.object();
         QString id       = manifest["id"].toString();
+        // Older overlays can leave retired manifests behind after an update.
+        if (id == "com.240mp.emby_jellyfin" || id == "com.240mp.local_files") continue;
         QString entryQml = manifest["entry_point_qml"].toString();
         if (id.isEmpty() || entryQml.isEmpty()) {
             qWarning("[AppCore] Skipping %s: manifest missing 'id' or 'entry_point_qml'",
@@ -650,20 +656,20 @@ QJsonObject AppCore::loadConfig() const {
     return QJsonObject{
         {"app", QJsonObject{
             {"color_scheme", "Off Air"},
-            {"off_air_highlight_color", "Orange"},
-            {"show_module_mascots", true}
+            {"off_air_highlight_color", "Orange"}
         }},
         {"modules", QJsonObject{}}
     };
 }
 
-void AppCore::saveConfig(const QJsonObject &config) const {
-    QFile f(m_dataRoot + "/config.json");
+bool AppCore::saveConfig(const QJsonObject &config) const {
+    QSaveFile f(m_dataRoot + "/config.json");
     if (!f.open(QIODevice::WriteOnly)) {
         qWarning("[AppCore] Could not write config.json: %s", qPrintable(f.errorString()));
-        return;
+        return false;
     }
-    f.write(QJsonDocument(config).toJson(QJsonDocument::Indented));
+    const QByteArray data = QJsonDocument(config).toJson(QJsonDocument::Indented);
+    return f.write(data) == data.size() && f.commit();
 }
 
 // ---------------------------------------------------------------------------
@@ -717,6 +723,23 @@ QVariant AppCore::get_setting(const QString &moduleId, const QString &key) {
     return target[key].toVariant();
 }
 
+QStringList AppCore::menuSoundPacks() {
+    // The first pack is the default for fresh installs and unknown settings.
+    return {"Sunset Arcade", "Channel 03", "Star Cadet",
+            "Soft Touch", "Rental Night", "Haunted Tape"};
+}
+
+QString AppCore::menuSoundPack() const {
+    const auto packs = menuSoundPacks();
+    const auto saved = loadConfig()["app"].toObject()["menu_sound_pack"]
+                           .toString().trimmed().replace('-', ' ');
+    for (const auto &pack : packs) {
+        if (pack.compare(saved, Qt::CaseInsensitive) == 0)
+            return pack;
+    }
+    return packs.first();
+}
+
 QString AppCore::taterPicksTitle() const {
     const QString firstName = cleanTaterAssistantFirstName(
         m_taterRecommendationBatch.value(QStringLiteral("assistant_name")).toString());
@@ -766,8 +789,9 @@ void AppCore::refreshTaterRecommendations() {
 
     const QString token = taterServerToken();
     const QString endpoint =
-        taterServerApiUrl(QStringLiteral("tater/recommendations?profile_id=household"));
+        taterServerApiUrl(QStringLiteral("tater/recommendations?profile_id=household&retro=1"));
     if (token.isEmpty() || endpoint.isEmpty()) {
+        emit taterGamePicksReceived({});
         if (!m_taterRecommendations.isEmpty() || !m_taterRecommendationBatch.isEmpty()) {
             m_taterRecommendations.clear();
             m_taterRecommendationBatch.clear();
@@ -779,10 +803,11 @@ void AppCore::refreshTaterRecommendations() {
 
     m_taterRecommendationsRequestInFlight = true;
     QNetworkRequest request{QUrl(endpoint)};
+    request.setTransferTimeout(15000);
     request.setRawHeader("Accept", "application/json");
     request.setRawHeader("Authorization", QByteArray("Bearer ") + token.toUtf8());
     QNetworkReply *reply = m_updateNetwork->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, token, endpoint]() {
         const QByteArray body = reply->readAll();
         const QNetworkReply::NetworkError networkError = reply->error();
         const QString networkErrorText = reply->errorString();
@@ -792,11 +817,17 @@ void AppCore::refreshTaterRecommendations() {
             && status >= 200 && status < 300;
         m_taterRecommendationsRequestInFlight = false;
         reply->deleteLater();
+        if (token != taterServerToken() ||
+            endpoint != taterServerApiUrl(QStringLiteral("tater/recommendations?profile_id=household&retro=1"))) {
+            refreshTaterRecommendations();
+            return;
+        }
         if (!ok) {
             qWarning("[AppCore] Tater recommendations request failed "
                      "(HTTP %d, network %d: %s)",
                      status, static_cast<int>(networkError),
                      qPrintable(networkErrorText));
+            if (status == 401) emit taterGamePicksReceived({});
             if (status == 401 &&
                 (!m_taterRecommendations.isEmpty() || !m_taterRecommendationBatch.isEmpty())) {
                 m_taterRecommendations.clear();
@@ -834,12 +865,114 @@ void AppCore::refreshTaterRecommendations() {
 
         const QVariantList items = itemArray.toVariantList();
         const QVariantMap batch = batchObject.toVariantMap();
+        // An absent field means a legacy server or a household without Core.
+        // An explicitly empty list means there are no more eligible picks.
+        const auto games = data.value(QStringLiteral("game_picks"));
+        emit taterGamePicksReceived(games.isArray() ? games.toVariant() : QVariant());
         if (items != m_taterRecommendations || batch != m_taterRecommendationBatch) {
             m_taterRecommendations = items;
             m_taterRecommendationBatch = batch;
             emit taterRecommendationsChanged();
         }
         maybeRequestTaterBootGreeting();
+    });
+}
+
+// Separate from the regular player's feed. Only send pick IDs, in display
+// order. Older servers and unconfigured Cores leave the original art intact.
+void AppCore::requestRetroPickArt(const QString &batchId, const QStringList &watches,
+                                  const QStringList &games, bool warm) {
+    if ((watches.isEmpty() && games.isEmpty()) || (warm && m_retroArtReply))
+        return;
+    const auto endpoint = taterServerApiUrl(QStringLiteral("tater/retro/pick-art"));
+    const auto token = taterServerToken();
+    if (endpoint.isEmpty() || token.isEmpty())
+        return;
+    if (m_retroArtReply) {
+        m_retroArtReply->disconnect(this);
+        m_retroArtReply->abort();
+        m_retroArtReply->deleteLater();
+    }
+    QNetworkRequest request{QUrl(endpoint)};
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    request.setRawHeader("Authorization", "Bearer " + token.toUtf8());
+    request.setTransferTimeout(6000);
+    const QJsonObject body{{"profile_id", "household"}, {"batch_id", batchId},
+                           {"watch_ids", QJsonArray::fromStringList(watches.mid(0, 12))},
+                           {"game_ids", QJsonArray::fromStringList(games.mid(0, 3))},
+                           {"warm", warm}};
+    auto *reply = m_retroArtReply = m_updateNetwork->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::readyRead, this, [reply]() {
+        if (reply->bytesAvailable() > 192 * 1024) reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, warm, batchId, watch = watches.value(0), game = games.value(0), token]() {
+        m_retroArtReply = nullptr;
+        reply->deleteLater();
+        if (warm || token != taterServerToken()) return;
+        QJsonObject data;
+        if (reply->error() == QNetworkReply::NoError)
+            data = QJsonDocument::fromJson(reply->readAll()).object().value("data").toObject();
+        const auto image = [&data](const QString &side) -> QString {
+            const auto png = data.value(side).toString();
+            if (!data.value("enabled").toBool() || !png.startsWith("iVBORw0KGgo") || png.size() > 87400)
+                return {};
+            return QStringLiteral("data:image/png;base64,") + png;
+        };
+        emit retroPickArtReady(batchId, watch, game, image("watch"), image("play"), data.value("pending").toBool());
+    });
+}
+
+// The artwork URL can contain a player token. Keep it out of Image error
+// messages and keep only the currently displayed download on disk.
+void AppCore::loadTaterPickArtwork(const QString &id, const QString &field) {
+    if (m_pickArtworkReply) {
+        m_pickArtworkReply->disconnect(this);
+        m_pickArtworkReply->abort();
+        m_pickArtworkReply->deleteLater();
+        m_pickArtworkReply = nullptr;
+    }
+    delete m_pickArtworkFile;
+    m_pickArtworkFile = nullptr;
+    static const QStringList fields{"episodeStill", "backdrop", "seriesPoster", "poster", "seasonPoster"};
+    if (id.isEmpty() || !fields.contains(field))
+        return;
+    QString source;
+    for (const auto &entry : std::as_const(m_taterRecommendations)) {
+        const auto pick = entry.toMap();
+        if (pick.value("id").toString() == id) {
+            source = pick.value("launch").toMap().value(field).toString();
+            break;
+        }
+    }
+    const QUrl url(source);
+    if (!url.isValid() || (url.scheme() != "http" && url.scheme() != "https"))
+        return;
+    QNetworkRequest request(url);
+    request.setTransferTimeout(6000);
+    auto *reply = m_pickArtworkReply = m_updateNetwork->get(request);
+    constexpr qint64 limit = 8 * 1024 * 1024;
+    connect(reply, &QNetworkReply::readyRead, this, [reply]() {
+        if (reply->bytesAvailable() > limit)
+            reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, source]() {
+        reply->deleteLater();
+        m_pickArtworkReply = nullptr;
+        QString localFile;
+        if (reply->error() == QNetworkReply::NoError && reply->bytesAvailable() > 0
+            && reply->bytesAvailable() <= limit) {
+            const auto data = reply->readAll();
+            auto *file = new QTemporaryFile(this);
+            if (file->open() && file->write(data) == data.size() && file->flush()) {
+                file->close();
+                m_pickArtworkFile = file;
+                localFile = QUrl::fromLocalFile(file->fileName()).toString();
+            } else {
+                delete file;
+            }
+        }
+        emit taterPickArtworkReady(source, localFile);
     });
 }
 
@@ -1058,8 +1191,9 @@ void AppCore::maybeRequestTaterBootGreeting() {
 }
 
 void AppCore::setTaterNarrating(bool narrating) {
-    if (m_taterNarrating == narrating)
+    if (m_taterNarrating == narrating && !m_taterNarrationPending)
         return;
+    m_taterNarrationPending = false;
     m_taterNarrating = narrating;
     emit taterNarratingChanged();
 }
@@ -1135,6 +1269,19 @@ void AppCore::speakTaterBriefing(const QString &batchId) {
     });
 }
 
+void AppCore::speakWatchPlay(const QString &batchId, const QString &pickId,
+                             const QString &gameId) {
+    if (pickId.isEmpty() && gameId.isEmpty())
+        return;
+    requestTaterNarration(QJsonObject{
+        {QStringLiteral("briefing_kind"), QStringLiteral("watch_play")},
+        {QStringLiteral("batch_id"), pickId.isEmpty() ? QString() : batchId},
+        {QStringLiteral("recommendation_id"), pickId},
+        {QStringLiteral("game_id"), gameId},
+        {QStringLiteral("local_hour"), QTime::currentTime().hour()},
+    });
+}
+
 void AppCore::requestTaterNarration(const QJsonObject &identity) {
     stopTaterNarration();
     const bool isBootGreeting =
@@ -1147,15 +1294,20 @@ void AppCore::requestTaterNarration(const QJsonObject &identity) {
 
     const QString token = taterServerToken();
     const QString endpoint = taterServerApiUrl(QStringLiteral("tater/tts/requests"));
-    if (identity.isEmpty() || token.isEmpty() || endpoint.isEmpty())
+    if (identity.isEmpty() || token.isEmpty() || endpoint.isEmpty()) {
+        emit taterNarrationFailed();
         return;
+    }
 
     m_taterBootNarrationActive =
         identity.value(QStringLiteral("briefing_kind")).toString() ==
         QStringLiteral("boot");
 
     const quint64 generation = ++m_taterNarrationGeneration;
+    m_taterNarrationPending = true;
+    emit taterNarratingChanged();
     QNetworkRequest request{QUrl(endpoint)};
+    request.setTransferTimeout(15000);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setRawHeader("Accept", "application/json");
     request.setRawHeader("Authorization", QByteArray("Bearer ") + token.toUtf8());
@@ -1180,6 +1332,7 @@ void AppCore::requestTaterNarration(const QJsonObject &identity) {
             qWarning("[AppCore] Tater narration request failed");
             m_taterBootNarrationActive = false;
             setTaterNarrating(false);
+            emit taterNarrationFailed();
             return;
         }
         m_taterNarrationRequestId = requestId;
@@ -1202,10 +1355,12 @@ void AppCore::pollTaterNarrationRequest() {
     if (++m_taterNarrationPollAttempts > 360) {
         qWarning("[AppCore] Tater narration request timed out");
         stopTaterNarration();
+        emit taterNarrationFailed();
         return;
     }
 
     QNetworkRequest request{QUrl(endpoint)};
+    request.setTransferTimeout(15000);
     request.setRawHeader("Accept", "application/json");
     request.setRawHeader("Authorization", QByteArray("Bearer ") + token.toUtf8());
     QNetworkReply *reply = m_updateNetwork->get(request);
@@ -1223,6 +1378,7 @@ void AppCore::pollTaterNarrationRequest() {
             if (statusCode >= 400 && statusCode < 500) {
                 qWarning("[AppCore] Tater narration status request was rejected");
                 stopTaterNarration();
+                emit taterNarrationFailed();
                 return;
             }
             m_taterNarrationPollTimer->start(500);
@@ -1242,6 +1398,7 @@ void AppCore::pollTaterNarrationRequest() {
             m_taterNarrationRequestId.clear();
             m_taterBootNarrationActive = false;
             setTaterNarrating(false);
+            emit taterNarrationFailed();
             return;
         }
         m_taterNarrationPollTimer->start(250);
@@ -1263,6 +1420,7 @@ void AppCore::playTaterNarrationAudio(const QString &requestId, quint64 generati
     }
 
     QNetworkRequest request{QUrl(endpoint)};
+    request.setTransferTimeout(15000);
     request.setRawHeader("Accept", "audio/wav");
     request.setRawHeader("Authorization", QByteArray("Bearer ") + token.toUtf8());
     QNetworkReply *reply = m_updateNetwork->get(request);
@@ -1280,6 +1438,7 @@ void AppCore::playTaterNarrationAudio(const QString &requestId, quint64 generati
         if (!ok || wavData.isEmpty()) {
             qWarning("[AppCore] Could not download Tater narration audio");
             stopTaterNarration();
+            emit taterNarrationFailed();
             return;
         }
 
@@ -1288,7 +1447,43 @@ void AppCore::playTaterNarrationAudio(const QString &requestId, quint64 generati
     });
 }
 
-void AppCore::save_setting(const QString &moduleId, const QString &key, const QVariant &value) {
+bool AppCore::needs_server_setup() const {
+    const auto config = loadConfig();
+    const auto tube = config["modules"].toObject()["com.240mp.usenet"].toObject();
+    return !config["app"].toObject()["server_setup_complete"].toBool()
+        && (tube["tater_server_url"].toString().trimmed().isEmpty()
+            || tube["tater_server_token"].toString().trimmed().isEmpty());
+}
+
+// Publish the new address and credentials together. Observers can immediately
+// start a request when the first signal arrives, including after switching hosts.
+bool AppCore::save_tater_pairing(const QString &url, const QString &token) {
+    const auto address = url.trimmed();
+    const auto secret = token.trimmed();
+    if (address.isEmpty() != secret.isEmpty())
+        return false;
+    QJsonObject config = loadConfig();
+    QJsonObject modules = config["modules"].toObject();
+    const QString tube = QStringLiteral("com.240mp.usenet");
+    auto connection = modules[tube].toObject();
+    connection["tater_server_url"] = address;
+    connection["tater_server_token"] = secret;
+    modules[tube] = connection;
+    auto app = config["app"].toObject();
+    app["server_setup_complete"] = true;
+    config["app"] = app;
+    config["modules"] = modules;
+    if (!saveConfig(config)) return false;
+    emit moduleSettingChanged(tube, QStringLiteral("tater_server_url"), address);
+    emit moduleSettingChanged(tube, QStringLiteral("tater_server_token"), secret);
+    m_taterRecommendationsRetryAttempts = 0;
+    if (m_taterRecommendationsRetryTimer) m_taterRecommendationsRetryTimer->stop();
+    QTimer::singleShot(0, this, &AppCore::refreshTaterRecommendations);
+    QTimer::singleShot(250, this, &AppCore::sendTaterStartupActivity);
+    return true;
+}
+
+bool AppCore::save_setting(const QString &moduleId, const QString &key, const QVariant &value) {
     QJsonObject config = loadConfig();
 
     // Navigate to the target section
@@ -1320,11 +1515,16 @@ void AppCore::save_setting(const QString &moduleId, const QString &key, const QV
     }
 
     setTarget(target);
-    saveConfig(config);
+    if (!saveConfig(config)) {
+        emit moduleErrorOccurred(moduleId, QStringLiteral("COULD NOT SAVE SETTINGS"));
+        return false;
+    }
 
     qDebug("[AppCore] Setting saved: %s.%s = %s",
            qPrintable(moduleId.isEmpty() ? "app" : moduleId),
-           qPrintable(key), qPrintable(settingDebugValue(value)));
+           qPrintable(key), (key.contains("token", Qt::CaseInsensitive) ||
+                             key.contains("password", Qt::CaseInsensitive))
+                            ? "[hidden]" : qPrintable(settingDebugValue(value)));
 
     if (moduleId.isEmpty())
         emit appSettingChanged(key, value.toString());
@@ -1340,6 +1540,7 @@ void AppCore::save_setting(const QString &moduleId, const QString &key, const QV
             QTimer::singleShot(250, this, &AppCore::sendTaterStartupActivity);
         }
     }
+    return true;
 }
 
 QVariant AppCore::get_module_info(const QString &moduleId) {
@@ -1453,13 +1654,8 @@ QString AppCore::get_module_auth_state(const QString &moduleId) {
                 ? QStringLiteral("none")
                 : QStringLiteral("authed");
         }
-        if (moduleId == QStringLiteral("com.240mp.audio_tapes")) {
-            const QString provider = get_setting(moduleId, QStringLiteral("music_provider"))
-                .toString().trimmed().toLower();
-            if (provider == QStringLiteral("tater tube server"))
-                return get_module_auth_state(QStringLiteral("com.240mp.usenet"));
-            return get_module_auth_state(QStringLiteral("com.240mp.emby_jellyfin"));
-        }
+        if (moduleId == QStringLiteral("com.240mp.audio_tapes"))
+            return get_module_auth_state(QStringLiteral("com.240mp.usenet"));
         return QString{};
     }
     QString result;
@@ -1477,6 +1673,8 @@ QString AppCore::updateManifestUrl() const {
     const QByteArray envUrl = qgetenv("MP240_UPDATE_MANIFEST_URL");
     if (!envUrl.isEmpty())
         return QString::fromUtf8(envUrl);
+    if (isSteamBuild())
+        return QStringLiteral("https://github.com/TaterTotterson/Tater-Tube-Retro/releases/latest/download/steam-update-manifest.json");
     if (handheldBuild()) {
         const QString deviceFeed = handheldReleaseInfo().value("manifest_url").toString();
         if (!deviceFeed.isEmpty()) return deviceFeed;
@@ -1485,6 +1683,10 @@ QString AppCore::updateManifestUrl() const {
 }
 
 bool AppCore::canInstallUpdates() const {
+#ifdef TATER_TUBE_STEAM_BUILD
+    const QFileInfo installer(desktopUpdateInstallerPath());
+    return installer.isFile() && installer.isExecutable();
+#endif
     if (handheldBuild())
         return QFileInfo(handheldUpdateHelper()).isExecutable()
             && QFileInfo(QStringLiteral("/usr/bin/tater-muos-update-recover")).isExecutable();
@@ -1558,6 +1760,7 @@ void AppCore::pollHandheldUpdate() {
 }
 
 void AppCore::checkForUpdates() {
+    m_checkedDesktopUpdate = {};
     m_checkedHandheldUpdate = {};
     QUrl url(updateManifestUrl());
     QVariantMap result = getUpdateInfo();
@@ -1639,6 +1842,19 @@ void AppCore::checkForUpdates() {
         const QString binaryArchive = manifest.value("binary_archive").toString();
         const QString repo = manifest.value("repo").toString(result.value("repo").toString());
 
+        if (isSteamBuild()) {
+            const QString expected = QStringLiteral("https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/v%1/Tater-Tube-Steam-v%1-linux-x86_64.tar.zst").arg(latestVersion);
+            if (!QRegularExpression(QStringLiteral("^[0-9]+\\.[0-9]+\\.[0-9]+$")).match(latestVersion).hasMatch()
+                || manifestVersion != "v" + latestVersion || binaryArchive != expected
+                || manifest.value("target") != "linux-x86_64"
+                || !QRegularExpression(QStringLiteral("^[a-f0-9]{64}$")).match(manifest.value("binary_sha256").toString()).hasMatch()) {
+                result["message"] = "THIS UPDATE IS NOT FOR STEAM DECK OR LINUX X86_64.";
+                emit updateCheckFinished(result);
+                return;
+            }
+            if (compareVersions(latestVersion, appVersion()) > 0)
+                m_checkedDesktopUpdate = manifest;
+        }
         result["latestVersion"] = latestVersion;
         result["manifestVersion"] = manifestVersion;
         result["sourceArchive"] = sourceArchive;
@@ -1670,11 +1886,15 @@ void AppCore::installUpdate() {
     result["status"] = "error";
 
     if (!canInstallUpdates()) {
-        result["message"] = handheldBuild() ? "THIS HANDHELD NEEDS THE ONE-TIME OTA SETUP UPDATE." : "UPDATES INSTALL FROM THE RASPBERRY PI IMAGE ONLY.";
+        result["message"] = isSteamBuild() ? "THE DESKTOP INSTALLER IS MISSING." : handheldBuild() ? "THIS HANDHELD NEEDS THE ONE-TIME OTA SETUP UPDATE." : "UPDATES INSTALL FROM THE RASPBERRY PI IMAGE ONLY.";
         emit updateInstallFinished(result);
         return;
     }
 
+#ifdef TATER_TUBE_STEAM_BUILD
+    installDesktopUpdate();
+    return;
+#endif
     if (handheldBuild()) {
         if (m_checkedHandheldUpdate.isEmpty()) {
             result["message"] = "CHECK FOR UPDATES BEFORE INSTALLING.";

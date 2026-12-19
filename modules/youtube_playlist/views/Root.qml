@@ -22,12 +22,8 @@ FocusScope {
     property var commercialCategoryRows: []
     property var playlistRows: []
     property var tvMenuRows: []
-    property var storePlaylists: [
-        {
-            title: "PUBLIC ACCESS STARTER",
-            input: "PLejgWcMCJnnOxUaRCicf7-m3tz7flNgBU"
-        }
-    ]
+    property bool openTvAfterSync: false
+    property int libraryIndex: 0
     property var currentPlaylist: ({})
     property var videos: []
     property var videoRows: []
@@ -38,7 +34,6 @@ FocusScope {
     property bool playingTaterBumper: false
     property int pendingBumperVideoIndex: -1
     property bool loadingPlaylist: false
-    property bool addingPlaylist: false
     property bool stoppingPlayback: false
     property int videoResolveSerial: 0
     property string pendingVideoResolveId: ""
@@ -46,10 +41,6 @@ FocusScope {
     property int openingSeconds: 0
     property int tvResolveFailures: 0
     property string tvStreamError: ""
-    property string addPlaylistKind: "regular"
-    property string addReturnMode: "library"
-    property string pendingPlaylistKind: "regular"
-    property string pendingPlaylistInput: ""
     property bool tvModeActive: false
     property bool tvLoading: false
     property bool tvTuningStaticVisible: false
@@ -69,11 +60,7 @@ FocusScope {
     property var tvChannels: []
     property var tvCommercialPool: []
     property var tvCommercialDeck: []
-    property var tvLoadQueue: []
-    property var tvCurrentLoad: ({})
     property var tvPendingPlayback: ({})
-    property var tvPendingChannels: []
-    property var tvPendingCommercials: []
 
     focus: true
 
@@ -107,11 +94,6 @@ FocusScope {
         return settingValue("playback_quality", "360p")
     }
 
-    function listSetting(key) {
-        var value = appCore.get_setting(moduleId, key)
-        return Array.isArray(value) ? value : []
-    }
-
     function mapSetting(key) {
         var value = appCore.get_setting(moduleId, key)
         return value && typeof value === "object" && !Array.isArray(value) ? value : ({})
@@ -131,7 +113,8 @@ FocusScope {
             var category = Object.assign({}, categories[i] || ({}))
             category.rowType = "category"
             category.enabled = commercialCategoryEnabled(category.id || "")
-            category.title = (category.enabled ? "ON  " : "OFF ") + (category.label || category.id || "COMMERCIALS")
+            category.title = category.label || category.id || "COMMERCIALS"
+            category.detail = category.enabled ? "ON" : "OFF"
             rows.push(category)
         }
         if (rows.length === 0)
@@ -148,17 +131,15 @@ FocusScope {
             rows.push(item)
         }
         if (playlists.length > 0)
-            rows.push({ rowType: "refresh", title: "REFRESH ALL PLAYLISTS" })
-        rows.push({ rowType: "add", title: "+ ADD PLAYLIST" })
-        rows.push({ rowType: "store", title: "PLAYLIST STORE" })
+            rows.push({ rowType: "refresh", title: "REFRESH PLAYLISTS" })
         playlistRows = rows
     }
 
     function buildTvMenuRows() {
         tvMenuRows = [
             { rowType: "start", title: "START TV MODE" },
-            { rowType: "auto_channels", title: "AUTO CHANNELS " + (tvAutoChannelsEnabled() ? "ON" : "OFF") },
-            { rowType: "commercials", title: "COMMERCIALS " + (tvCommercialsEnabled() ? "ON" : "OFF") },
+            { rowType: "auto_channels", title: "AUTO CHANNELS", detail: tvAutoChannelsEnabled() ? "ON" : "OFF" },
+            { rowType: "commercials", title: "COMMERCIALS", detail: tvCommercialsEnabled() ? "ON" : "OFF" },
             { rowType: "commercial_categories", title: "COMMERCIAL CATEGORIES" }
         ]
     }
@@ -189,12 +170,13 @@ FocusScope {
         tvTransitionBlankVisible = false
         tvStoppingForTune = false
         tvCurrentScheduleIndex = -1
-        playlists = youtubePlaylistBackend.get_saved_playlists()
-        buildPlaylistRows()
-        mode = "library"
-        var idx = preferredIndex === undefined ? currentPlaylistIndex : preferredIndex
-        libraryList.currentIndex = Math.max(0, Math.min(idx, playlistRows.length - 1))
-        currentPlaylistIndex = libraryList.currentIndex
+        libraryIndex = preferredIndex === undefined ? currentPlaylistIndex : preferredIndex
+        loadingPlaylist = false
+        playlists = []
+        playlistRows = []
+        mode = "loading"
+        statusText = "LOADING PLAYLISTS FROM SERVER..."
+        youtubePlaylistBackend.load_library()
     }
 
     function showTvMenu() {
@@ -213,28 +195,6 @@ FocusScope {
         tvMenuList.currentIndex = Math.max(0, Math.min(tvMenuList.currentIndex, tvMenuRows.length - 1))
     }
 
-    function showAdd(message, kind, returnMode) {
-        mode = "add"
-        addingPlaylist = false
-        addPlaylistKind = kind || "regular"
-        addReturnMode = returnMode || "library"
-        pendingPlaylistKind = addPlaylistKind
-        pendingPlaylistInput = ""
-        addLookupTimer.stop()
-        statusText = message || "ADD PLAYLIST"
-        playlistField.text = ""
-        addFocusTimer.restart()
-    }
-
-    function showStore(message) {
-        mode = "store"
-        addingPlaylist = false
-        pendingPlaylistInput = ""
-        addLookupTimer.stop()
-        statusText = message || "PLAYLIST STORE"
-        storeList.currentIndex = Math.max(0, Math.min(storeList.currentIndex, storePlaylists.length - 1))
-    }
-
     function showCommercialCategories() {
         buildCommercialCategoryRows()
         mode = "commercialcategories"
@@ -242,129 +202,11 @@ FocusScope {
                                                                    commercialCategoryRows.length - 1))
     }
 
-    function cancelAdd() {
-        addingPlaylist = false
-        pendingPlaylistInput = ""
-        addLookupTimer.stop()
-        if (addReturnMode === "tvmenu")
-            showTvMenu()
-        else
-            loadPlaylistLibrary(currentPlaylistIndex)
-    }
-
-    function savePlaylistRows(nextPlaylists) {
-        appCore.save_setting(moduleId, "playlists", nextPlaylists)
-        playlists = youtubePlaylistBackend.get_saved_playlists()
-        if (playlists.length < nextPlaylists.length) {
-            playlists = nextPlaylists
-            buildPlaylistRows()
-            return false
-        }
-        buildPlaylistRows()
-        return true
-    }
-
-    function updateCurrentPlaylistTitle(title) {
-        title = (title || "").trim()
-        if (!currentPlaylist || currentPlaylist.rowType !== "playlist") return
-        if (title === "" || !currentPlaylist.url) return
-
-        var changed = false
-        var next = []
-        for (var i = 0; i < playlists.length; i++) {
-            var item = Object.assign({}, playlists[i])
-            if (item.url === currentPlaylist.url && item.title !== title) {
-                item.title = title
-                changed = true
-            }
-            next.push(item)
-        }
-        if (changed) {
-            currentPlaylist.title = title
-            savePlaylistRows(next)
-        }
-    }
-
-    function addPlaylist(inputOverride, kindOverride) {
-        if (addingPlaylist) return
-        var value = ((inputOverride !== undefined ? inputOverride : playlistField.text) || "").trim()
-        playlistField.text = value
-        pendingPlaylistKind = kindOverride || addPlaylistKind || "regular"
-        if (value === "") {
-            statusText = "ENTER PLAYLIST CODE"
-            if (mode === "add")
-                playlistField.forceActiveFocus()
-            return
-        }
-
-        addingPlaylist = true
-        pendingPlaylistInput = value
-        statusText = "READING PLAYLIST INFO..."
-        addLookupTimer.restart()
-    }
-
-    function finishAddPlaylist(value) {
-        if (!addingPlaylist)
-            return
-        var info = youtubePlaylistBackend.resolve_playlist_info(value)
-        addingPlaylist = false
-        pendingPlaylistInput = ""
-
-        if (!info || info.ok !== true || !info.url) {
-            statusText = (info && info.message) ? info.message : "PLAYLIST LOOKUP FAILED - TRY AGAIN"
-            playlistField.text = value || playlistField.text
-            if (mode === "add") {
-                playlistField.forceActiveFocus()
-                playlistField.selectAll()
-            } else {
-                mode = "message"
-            }
-            return
-        }
-
-        var targetPlaylists = playlists
-        for (var i = 0; i < targetPlaylists.length; i++) {
-            if (targetPlaylists[i].url === info.url) {
-                statusText = "PLAYLIST ALREADY ADDED"
-                loadPlaylistLibrary(i + 1)
-                return
-            }
-        }
-
-        var item = {
-            id: info.id || info.url,
-            input: info.input || value,
-            url: info.url,
-            title: info.title || ("PLAYLIST " + (targetPlaylists.length + 1))
-        }
-        var next = targetPlaylists.slice()
-        next.push(item)
-        var saved = savePlaylistRows(next)
-        if (!saved) {
-            mode = "add"
-            statusText = "COULD NOT SAVE PLAYLIST"
-            playlistField.text = value
-            playlistField.forceActiveFocus()
-            playlistField.selectAll()
-            return
-        }
-        statusText = "PLAYLIST ADDED"
-        loadPlaylistLibrary(next.length)
-    }
-
     function selectPlaylist(index) {
         if (index < 0 || index >= playlistRows.length) return
         var row = playlistRows[index] || ({})
         if (row.rowType === "tvmode") {
             showTvMenu()
-            return
-        }
-        if (row.rowType === "add") {
-            showAdd("ADD PLAYLIST")
-            return
-        }
-        if (row.rowType === "store") {
-            showStore("PLAYLIST STORE")
             return
         }
         if (row.rowType === "refresh") {
@@ -421,7 +263,7 @@ FocusScope {
 
     function pageCommercialCategories(direction) {
         if (commercialCategoryRows.length === 0) return
-        var rowHeight = root.sh * 0.0583333
+        var rowHeight = chrome.row
         var rows = Math.max(1, Math.floor(commercialCategoryList.height / rowHeight) - 1)
         var next = Math.max(0, Math.min(commercialCategoryList.count - 1,
                                         commercialCategoryList.currentIndex + direction * rows))
@@ -444,14 +286,7 @@ FocusScope {
     }
 
     function refreshAllPlaylists() {
-        if (playlists.length === 0) {
-            mode = "message"
-            statusText = "NO PLAYLISTS SAVED"
-            return
-        }
-        youtubePlaylistBackend.refresh_playlist_cache()
-        mode = "message"
-        statusText = "PLAYLISTS WILL REFRESH"
+        loadPlaylistLibrary(currentPlaylistIndex)
     }
 
     function refreshCurrentPlaylist() {
@@ -460,14 +295,6 @@ FocusScope {
         mode = "loading"
         statusText = "REFRESHING " + (playlistTitle || "PLAYLIST")
         youtubePlaylistBackend.refresh_playlist(currentPlaylist.input || currentPlaylist.url)
-    }
-
-    function selectStorePlaylist(index) {
-        if (index < 0 || index >= storePlaylists.length) return
-        var row = storePlaylists[index] || ({})
-        statusText = "ADDING " + (row.title || "PLAYLIST")
-        mode = "loading"
-        addPlaylist(row.input || row.url || "", "regular")
     }
 
     function padChannelNumber(value) {
@@ -593,7 +420,7 @@ FocusScope {
             youtubePlaylistBackend.cancel_video_stream_resolve()
     }
 
-    function launchTvPlayback(url, offset, label, allowYtdl, format, item) {
+    function launchTvPlayback(url, offset, label, headers, item) {
         tvStreamStarted = true
         tvStoppingForTune = false
         var oscMode = tvChannelTunePending ? "ota-tune" : "ota-quiet"
@@ -612,8 +439,8 @@ FocusScope {
                     channel_name: channel.title || ""
                 }))
         mpvController.loadAndPlay(url || "", offset || 0.0, 0, -1, [],
-                                  false, -1, 0.0, "", false, oscMode, false,
-                                  label, false, !!allowYtdl, format || "")
+                                  false, -1, 0.0, headers || "", false, oscMode, false,
+                                  label, false, false, "")
     }
 
     function requestTvStream() {
@@ -625,6 +452,14 @@ FocusScope {
         tvStreamError = ""
         openingSeconds = 0
         var channel = tvChannels[tvCurrentChannelIndex]
+        // Load only the tuned playlist. Preserve each channel's schedule for
+        // the session so returning to it still lands at the live offset.
+        if (!channel.schedule) {
+            tvLoading = true
+            statusText = "LOADING " + channel.title
+            youtubePlaylistBackend.load_playlist(channel.input)
+            return
+        }
         var resolved = findTvScheduleItem(channel)
         if (!resolved || !resolved.item || !resolved.item.url) {
             tvTuningStaticVisible = true
@@ -642,19 +477,16 @@ FocusScope {
         statusText = label
         tvStoppingForTune = false
         tvCurrentScheduleIndex = resolved.index
-        var format = youtubePlaylistBackend.ytdl_format_for_quality(playbackQuality())
         if (resolved.item.kind === "commercial" && resolved.item.local === true) {
             launchTvPlayback(resolved.item.url || "", resolved.offset || 0.0,
-                             label, false, "", resolved.item)
+                             label, "", resolved.item)
             return
         }
         var requestId = "tv-" + (++tvResolveSerial)
         tvPendingResolveId = requestId
         tvPendingPlayback = {
-            url: resolved.item.url || "",
             offset: resolved.offset || 0.0,
             label: label,
-            format: format,
             item: resolved.item
         }
         statusText = label
@@ -668,21 +500,14 @@ FocusScope {
         var pending = tvPendingPlayback || ({})
         tvPendingResolveId = ""
         tvPendingPlayback = ({})
-        var directUrl = result && result.ok === true ? (result.url || "") : ""
-        if (directUrl !== "") {
-            launchTvPlayback(directUrl, pending.offset || 0.0,
-                             pending.label || statusText, false, "", pending.item)
+        var streamUrl = result && result.ok === true ? (result.url || "") : ""
+        if (streamUrl !== "") {
+            launchTvPlayback(streamUrl, pending.offset || 0.0,
+                             pending.label || statusText, result.headers, pending.item)
             return
         }
 
-        if (root.handheldUi) {
-            failTvStream(result && result.message ? result.message : "VIDEO UNAVAILABLE")
-            return
-        }
-
-        launchTvPlayback(pending.url || "", pending.offset || 0.0,
-                         pending.label || statusText, true, pending.format || "",
-                         pending.item)
+        failTvStream(result && result.message ? result.message : "SERVER STREAM UNAVAILABLE")
     }
 
     function failTvStream(message) {
@@ -696,7 +521,13 @@ FocusScope {
             mpvController.stop()
         }
         // Skip a bad playlist entry, but stop retrying an unavailable channel.
-        if (tvResolveFailures < 3 && tvChannels.length > 0) {
+        var channel = tvChannels[tvCurrentChannelIndex]
+        if (tvStreamError.indexOf("CANNOT REACH") === 0 || tvStreamError.indexOf("PAIR ") === 0) {
+            tvModeActive = false
+            tvTuningStaticVisible = false
+            mode = "message"
+            statusText = tvStreamError
+        } else if (tvResolveFailures < 3 && channel && channel.schedule && channel.schedule.length > 1) {
             playNextTvScheduleItem()
         } else {
             statusText = "CHANNEL UNAVAILABLE"
@@ -734,8 +565,12 @@ FocusScope {
         // Keep that stream (or its pending lookup) instead of covering it and
         // starting the same expensive YouTube extraction again.
         if (index === tvCurrentChannelIndex &&
-                (tvStreamStarted || tvPendingResolveId !== "" || tvTuneTimer.running))
+                (tvStreamStarted || tvLoading || tvPendingResolveId !== "" || tvTuneTimer.running))
             return
+        if (tvLoading) {
+            youtubePlaylistBackend.cancel_playlist_load()
+            tvLoading = false
+        }
         tvResolveFailures = 0
         tvStreamError = ""
         if (tvCurrentChannelIndex !== index)
@@ -767,88 +602,17 @@ FocusScope {
         tuneTvIndex(tvPreviousChannelIndex, false)
     }
 
-    function loadNextTvPlaylist() {
-        if (!tvModeActive || !tvLoading)
-            return
-        if (tvLoadQueue.length === 0) {
-            finalizeTvMode()
-            return
-        }
-
-        var queue = tvLoadQueue.slice()
-        tvCurrentLoad = queue.shift() || ({})
-        tvLoadQueue = queue
-        var playlist = tvCurrentLoad.playlist || ({})
-        statusText = "LOADING " + (playlist.title || "PLAYLIST")
-        loadingPlaylist = true
-        youtubePlaylistBackend.load_playlist(playlist.input || playlist.url || "")
-    }
-
-    function handleTvPlaylistLoaded(title, items) {
-        loadingPlaylist = false
-        var load = tvCurrentLoad || ({})
-        var playlistItems = items || []
-        if (load.kind === "channel") {
-            var channel = tvPendingChannels[load.index] || ({})
-            channel.title = title || channel.title
-            channel.videos = playlistItems
-            tvPendingChannels[load.index] = channel
-        } else if (load.kind === "commercial") {
-            for (var i = 0; i < playlistItems.length; i++) {
-                var commercial = Object.assign({}, playlistItems[i])
-                commercial.commercial = true
-                tvPendingCommercials.push(commercial)
-            }
-        }
-        tvCurrentLoad = ({})
-        loadNextTvPlaylist()
-    }
-
-    function handleTvPlaylistError(message) {
-        loadingPlaylist = false
-        tvCurrentLoad = ({})
-        loadNextTvPlaylist()
-    }
-
-    function finalizeTvMode() {
-        var commercials = []
-        for (var i = 0; i < tvPendingCommercials.length; i++) {
-            if (tvPendingCommercials[i] && tvPendingCommercials[i].url)
-                commercials.push(tvPendingCommercials[i])
-        }
-        tvCommercialPool = commercials
-        tvCommercialDeck = []
-
-        var readyChannels = []
-        for (var j = 0; j < tvPendingChannels.length; j++) {
-            var channel = tvPendingChannels[j] || ({})
-            if (!channel.videos || channel.videos.length === 0)
-                continue
-            var scheduleData = buildTvSchedule(channel.videos)
-            if (scheduleData.schedule.length === 0 || scheduleData.totalDuration <= 0)
-                continue
-            channel.schedule = scheduleData.schedule
-            channel.totalDuration = scheduleData.totalDuration
-            readyChannels.push(channel)
-        }
-
-        if (readyChannels.length === 0) {
-            tvModeActive = false
-            tvLoading = false
-            tvTuningStaticVisible = false
-            tvTransitionBlankVisible = false
-            mode = "message"
-            statusText = "NO CHANNELS AVAILABLE"
-            return
-        }
-
-        tvChannels = readyChannels
-        tvCurrentChannelIndex = 0
-        tvCurrentScheduleIndex = -1
-        tvPreviousChannelIndex = -1
-        tvStartedAtMs = Date.now()
+    function handleTvPlaylistLoaded(items) {
         tvLoading = false
-        tuneTvIndex(0, false)
+        var channel = tvChannels[tvCurrentChannelIndex]
+        var lineup = buildTvSchedule(items)
+        if (lineup.schedule.length === 0 || lineup.totalDuration <= 0) {
+            failTvStream("NO VIDEOS AVAILABLE")
+            return
+        }
+        channel.schedule = lineup.schedule
+        channel.totalDuration = lineup.totalDuration
+        requestTvStream()
     }
 
     function startTvMode() {
@@ -859,25 +623,14 @@ FocusScope {
         }
 
         tvTuneTimer.stop()
-        addLookupTimer.stop()
         tvModeActive = true
-        tvLoading = true
-        tvTuningStaticVisible = true
-        tvTransitionBlankVisible = false
-        tvChannelTunePending = false
-        tvStoppingForTune = false
+        tvLoading = false
         tvStreamStarted = false
         tvCurrentChannelIndex = 0
-        tvCurrentScheduleIndex = -1
         tvPreviousChannelIndex = -1
         tvStartedAtMs = Date.now()
-        tvChannels = []
-        tvCommercialPool = []
+        tvCommercialPool = localCommercialPool()
         tvCommercialDeck = []
-        tvPendingChannels = []
-        tvPendingCommercials = localCommercialPool()
-        tvCurrentLoad = ({})
-        tvLoadQueue = []
         statusText = "LOADING TV MODE"
         mode = "tv"
 
@@ -886,25 +639,10 @@ FocusScope {
             mpvController.stop()
         }
 
-        var shuffledChannels = shuffleList(playlists)
-        var queue = []
-        for (var i = 0; i < shuffledChannels.length; i++) {
-            var source = shuffledChannels[i] || ({})
-            var channel = {
-                number: padChannelNumber(i + 2),
-                title: source.title || ("CHANNEL " + padChannelNumber(i + 2)),
-                input: source.input || source.url || "",
-                url: source.url || "",
-                videos: [],
-                schedule: [],
-                totalDuration: 0
-            }
-            tvPendingChannels.push(channel)
-            queue.push({ kind: "channel", index: i, playlist: channel })
-        }
-
-        tvLoadQueue = queue
-        loadNextTvPlaylist()
+        tvChannels = shuffleList(playlists).map(function(source, index) {
+            return { number: padChannelNumber(index + 2), title: source.title, input: source.input }
+        })
+        tuneTvIndex(0, true)
     }
 
     function exitTvMode() {
@@ -947,19 +685,15 @@ FocusScope {
         currentVideoIndex = Math.max(0, Math.min(videos.length - 1, videoIndexForItem(item, index)))
         videoList.currentIndex = videoRowForVideoIndex(currentVideoIndex)
 
-        if (root.handheldUi) {
-            cancelPlaylistPlaybackResolve()
-            mode = "resolving"
-            statusText = "OPENING " + (item.title || "VIDEO")
-            openingSeconds = 0
-            if (mpvController.running)
-                mpvController.stop()
-            pendingVideoItem = item
-            pendingVideoResolveId = "video-" + (++videoResolveSerial)
-            youtubePlaylistBackend.resolve_video_stream(pendingVideoResolveId, item.url || "", playbackQuality())
-            return
-        }
-        launchPlaylistVideo(item, item.url || "", true)
+        cancelPlaylistPlaybackResolve()
+        mode = "resolving"
+        statusText = "OPENING " + (item.title || "VIDEO")
+        openingSeconds = 0
+        if (mpvController.running)
+            mpvController.stop()
+        pendingVideoItem = item
+        pendingVideoResolveId = "video-" + (++videoResolveSerial)
+        youtubePlaylistBackend.resolve_video_stream(pendingVideoResolveId, item.url || "", playbackQuality())
     }
 
     function cancelPlaylistPlaybackResolve() {
@@ -969,13 +703,12 @@ FocusScope {
         pendingVideoItem = ({})
     }
 
-    function launchPlaylistVideo(item, url, allowYtdl) {
+    function launchPlaylistVideo(item, url, headers) {
 
         var title = item.title || "VIDEO"
         statusText = "LOADING " + title
         mode = "playing"
         stoppingPlayback = false
-        var format = youtubePlaylistBackend.ytdl_format_for_quality(playbackQuality())
         mpvController.setViewingContext({
             source: "public_access",
             media_id: item.id || item.videoId || "",
@@ -985,7 +718,7 @@ FocusScope {
             module_id: moduleId
         })
         mpvController.loadAndPlay(url, 0.0, 0, -1, [], false, -1, 0.0,
-                                  "", false, "", false, title, false, allowYtdl, format)
+                                  headers || "", false, "", false, title, false, false, "")
     }
 
     function publicAccessSeriesKey() {
@@ -1076,7 +809,7 @@ FocusScope {
 
     function pageVideoList(direction) {
         if (videos.length === 0) return
-        var rowHeight = root.sh * 0.0583333
+        var rowHeight = chrome.row
         var rows = Math.max(1, Math.floor(videoList.height / rowHeight) - 1)
         var next = Math.max(0, Math.min(videoList.count - 1, videoList.currentIndex + direction * rows))
         setVideoRowIndex(next)
@@ -1104,21 +837,10 @@ FocusScope {
                 selectPlaylist(libraryList.currentIndex)
                 event.accepted = true
             } else if (event.key === Qt.Key_Menu) {
-                showAdd("ADD PLAYLIST")
+                refreshAllPlaylists()
                 event.accepted = true
             } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
                 goBack()
-                event.accepted = true
-            }
-            return
-        }
-
-        if (mode === "add") {
-            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
-                addPlaylist(playlistField.text)
-                event.accepted = true
-            } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
-                cancelAdd()
                 event.accepted = true
             }
             return
@@ -1160,23 +882,6 @@ FocusScope {
                 event.accepted = true
             } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
                 showTvMenu()
-                event.accepted = true
-            }
-            return
-        }
-
-        if (mode === "store") {
-            if (event.key === Qt.Key_Up) {
-                storeList.currentIndex = Math.max(0, storeList.currentIndex - 1)
-                event.accepted = true
-            } else if (event.key === Qt.Key_Down) {
-                storeList.currentIndex = Math.min(storeList.count - 1, storeList.currentIndex + 1)
-                event.accepted = true
-            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
-                selectStorePlaylist(storeList.currentIndex)
-                event.accepted = true
-            } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
-                loadPlaylistLibrary(currentPlaylistIndex)
                 event.accepted = true
             }
             return
@@ -1254,21 +959,23 @@ FocusScope {
             return
         }
 
-        if (mode === "message") {
-            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+        if (mode === "message" || mode === "loading") {
+            if (mode === "message" && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
                 loadPlaylistLibrary(currentPlaylistIndex)
-                event.accepted = true
-            } else if (event.key === Qt.Key_Menu) {
-                showAdd("ADD PLAYLIST")
                 event.accepted = true
             } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
-                loadPlaylistLibrary(currentPlaylistIndex)
+                youtubePlaylistBackend.cancel_playlist_load()
+                if (playlists.length) loadPlaylistLibrary(currentPlaylistIndex)
+                else goBack()
                 event.accepted = true
             }
         }
     }
 
-    Component.onCompleted: loadPlaylistLibrary(0)
+    Component.onCompleted: {
+        openTvAfterSync = !!navParams.openTvMenu
+        loadPlaylistLibrary(0)
+    }
 
     Component.onDestruction: {
         cancelPlaylistPlaybackResolve()
@@ -1285,23 +992,6 @@ FocusScope {
         repeat: true
         running: mixRoot.mode === "resolving" || (mixRoot.tvModeActive && (mixRoot.tvLoading || mixRoot.tvPendingResolveId !== ""))
         onTriggered: mixRoot.openingSeconds++
-    }
-
-    Timer {
-        id: addFocusTimer
-        interval: 1
-        repeat: false
-        onTriggered: {
-            playlistField.forceActiveFocus()
-            playlistField.selectAll()
-        }
-    }
-
-    Timer {
-        id: addLookupTimer
-        interval: 50
-        repeat: false
-        onTriggered: mixRoot.finishAddPlaylist(mixRoot.pendingPlaylistInput)
     }
 
     Timer {
@@ -1325,15 +1015,36 @@ FocusScope {
     Connections {
         target: youtubePlaylistBackend
 
+        function onAuthStateChanged() {
+            if (mpvController.running)
+                mpvController.stop()
+            loadPlaylistLibrary(0)
+        }
+
+        function onLibraryLoaded(rows) {
+            playlists = rows || []
+            if (!playlists.length) {
+                mode = "message"
+                statusText = "ADD PLAYLISTS ON TATER TUBE SERVER\nLIBRARY → YOUTUBE"
+                return
+            }
+            buildPlaylistRows()
+            mode = "library"
+            libraryList.currentIndex = Math.max(0, Math.min(libraryIndex, playlistRows.length - 1))
+            if (openTvAfterSync) {
+                openTvAfterSync = false
+                showTvMenu()
+            }
+        }
+
         function onPlaylistLoaded(title, items) {
             if (tvModeActive && tvLoading) {
-                handleTvPlaylistLoaded(title, items || [])
+                handleTvPlaylistLoaded(items || [])
                 return
             }
 
             loadingPlaylist = false
             playlistTitle = title || playlistTitle || "YOUTUBE PLAYLIST"
-            updateCurrentPlaylistTitle(playlistTitle)
             videos = items || []
             buildVideoRows()
             if (videos.length === 0) {
@@ -1348,7 +1059,8 @@ FocusScope {
 
         function onErrorOccurred(message) {
             if (tvModeActive && tvLoading) {
-                handleTvPlaylistError(message)
+                tvLoading = false
+                failTvStream(message)
                 return
             }
 
@@ -1363,7 +1075,7 @@ FocusScope {
                 pendingVideoResolveId = ""
                 pendingVideoItem = ({})
                 if (result && result.ok === true && result.url) {
-                    launchPlaylistVideo(item, result.url, false)
+                    launchPlaylistVideo(item, result.url, result.headers)
                 } else {
                     mode = "message"
                     statusText = result && result.message ? result.message : "VIDEO UNAVAILABLE"
@@ -1379,7 +1091,8 @@ FocusScope {
 
         function onPlaybackFinishedNaturally(finalPositionMs, finalDurationMs) {
             if (tvModeActive) {
-                playNextTvScheduleItem()
+                if (tvStreamStarted)
+                    playNextTvScheduleItem()
                 return
             }
             if (mode !== "playing") return
@@ -1429,19 +1142,7 @@ FocusScope {
                     tvStoppingForTune = false
                     return
                 }
-                if (root.handheldUi) {
-                    failTvStream("VIDEO COULD NOT PLAY")
-                    return
-                }
-                tvTransitionBlankVisible = false
-                tvTuningStaticVisible = true
-                tvStreamStarted = false
-                statusText = tvChannels.length > 0 ? tvChannelLabel(tvChannels[tvCurrentChannelIndex]) : "TV MODE"
-                if (mpvController.running) {
-                    tvStoppingForTune = true
-                    mpvController.stop()
-                }
-                tvTuneTimer.restart()
+                failTvStream("VIDEO COULD NOT PLAY")
                 return
             }
             if (playingTaterBumper) {
@@ -1458,6 +1159,7 @@ FocusScope {
             if (!tvModeActive)
                 return
             if (message === "240mp-ota-file-loaded") {
+                if (!tvStreamStarted) return
                 tvResolveFailures = 0
                 tvStreamError = ""
                 var showTunedChannel = tvChannelTunePending
@@ -1500,16 +1202,11 @@ FocusScope {
     }
 
     AppBar {
-        visible: mode !== "tv"
+        visible: mode !== "tv" && !chrome.visible
         iconSource: moduleIcon
         iconHeight: root.sh * 0.075
         title: moduleName
-        subtitle: mode === "list" ? playlistTitle
-                  : (mode === "library" ? "PLAYLISTS"
-                     : (mode === "tvmenu" ? "TV MODE"
-                     : (mode === "commercialcategories" ? "COMMERCIALS"
-                     : (mode === "store" ? "STORE" : "PUBLIC")))
-                    )
+        subtitle: "YOUTUBE PLAYLISTS"
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.topMargin: root.headerTop
@@ -1559,271 +1256,39 @@ FocusScope {
         }
     }
 
-    Column {
-        visible: mode === "add"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: root.contentLeft
-        anchors.rightMargin: root.contentLeft
-        spacing: root.sh * 0.025
-
-        Text {
-            text: statusText
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            font.pixelSize: root.uiFont(0.0333333)
-        }
-
-        Rectangle {
-            width: parent.width
-            height: root.sh * 0.075
-            color: root.accentColor
-
-            TextInput {
-                id: playlistField
-                anchors.fill: parent
-                anchors.leftMargin: root.sw * 0.009375
-                anchors.rightMargin: root.sw * 0.009375
-                verticalAlignment: TextInput.AlignVCenter
-                color: root.surfaceColor
-                selectedTextColor: root.surfaceColor
-                selectionColor: root.tertiaryColor
-                font.family: root.globalFont
-                font.pixelSize: root.uiFont(0.045)
-                clip: true
-
-                function openInputKeyboard() {
-                    root.openTaterKeyboard(
-                                playlistField, "YOUTUBE PLAYLIST", false,
-                                function() {
-                                    mixRoot.addPlaylist(playlistField.text)
-                                },
-                                function() {
-                                    playlistField.forceActiveFocus()
-                                })
-                }
-
-                Keys.onReturnPressed: playlistField.openInputKeyboard()
-                Keys.onEnterPressed: playlistField.openInputKeyboard()
-                Keys.onPressed: function(event) {
-                    if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back) {
-                        mixRoot.cancelAdd()
-                        event.accepted = true
-                    }
-                }
-
-                TapHandler {
-                    onTapped: playlistField.openInputKeyboard()
-                }
-            }
-        }
-
-        Text {
-            text: "PASTE URL OR JUST THE LIST CODE"
-            color: root.tertiaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            font.pixelSize: root.uiFont(0.03)
+    RetroFrame {
+        id: chrome
+        visible: libraryList.visible || videoList.visible || tvMenuList.visible || commercialCategoryList.visible
+        title: moduleName
+        subtitle: mode === "list" ? playlistTitle : mode === "library" ? "Playlists" :
+                  mode === "tvmenu" ? "TV Mode" : "Commercials"
+        action: mode === "list" ? "Play" : "Open"
+        extraButton: "Menu"; extraAction: mode === "library" || mode === "list" ? "Refresh" : ""
+    }
+    component PlaylistMenu: ListView {
+        id: choices
+        property bool videos: false
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
+        clip: true; focus: visible
+        delegate: RetroRow {
+            band: index%2 === 0
+            unit: chrome.unit; height: chrome.row
+            selected: choices.currentIndex === index
+            number: choices.videos && modelData.rowType !== "shuffle" ? String(modelData.videoIndex+1).padStart(2,"0") : ""
+            symbol: choices.videos ? "" : "public"
+            label: modelData.rowType === "shuffle" ? "Shuffle" : modelData.title || "Playlist"
+            detail: modelData.detail || modelData.description || ""
+            arrow: detail !== "ON" && detail !== "OFF"
         }
     }
-
-    ListView {
+    PlaylistMenu {
         id: libraryList
         visible: mode === "library"
         model: playlistRows
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
-        clip: true
-        focus: visible
         onCurrentIndexChanged: currentPlaylistIndex = currentIndex
-
-        delegate: Item {
-            width: libraryList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: playlistText
-                color: root.accentColor
-                visible: libraryList.currentIndex === index
-            }
-
-            Text {
-                id: playlistText
-                text: modelData.title || "PLAYLIST"
-                color: libraryList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
-            }
-        }
     }
-
-    ListView {
-        id: tvMenuList
-        visible: mode === "tvmenu"
-        model: tvMenuRows
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
-        clip: true
-        focus: visible
-
-        delegate: Item {
-            width: tvMenuList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: tvMenuText
-                color: root.accentColor
-                visible: tvMenuList.currentIndex === index
-            }
-
-            Text {
-                id: tvMenuText
-                text: modelData.title || "TV MODE"
-                color: tvMenuList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
-            }
-        }
-    }
-
-    ListView {
-        id: commercialCategoryList
-        visible: mode === "commercialcategories"
-        model: commercialCategoryRows
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
-        clip: true
-        focus: visible
-
-        delegate: Item {
-            width: commercialCategoryList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: commercialCategoryText
-                color: root.accentColor
-                visible: commercialCategoryList.currentIndex === index
-            }
-
-            Text {
-                id: commercialCategoryText
-                text: modelData.title || "COMMERCIALS"
-                color: commercialCategoryList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
-            }
-        }
-    }
-
-    ListView {
-        id: storeList
-        visible: mode === "store"
-        model: storePlaylists
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
-        clip: true
-        focus: visible
-
-        delegate: Item {
-            width: storeList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: storeText
-                color: root.accentColor
-                visible: storeList.currentIndex === index
-            }
-
-            Text {
-                id: storeText
-                text: modelData.title || "PLAYLIST"
-                color: storeList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
-            }
-        }
-    }
-
-    ListView {
-        id: videoList
-        visible: mode === "list"
-        model: videoRows
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
-        clip: true
-        focus: visible
-
-        delegate: Item {
-            width: videoList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: videoText
-                color: root.accentColor
-                visible: videoList.currentIndex === index
-            }
-
-            Text {
-                id: videoText
-                text: modelData.rowType === "shuffle"
-                      ? "SHUFFLE"
-                      : ((modelData.videoIndex + 1 < 10 ? "0" : "") + (modelData.videoIndex + 1) + "  " + (modelData.title || "VIDEO"))
-                color: videoList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
-            }
-        }
-    }
+    PlaylistMenu { id: tvMenuList; visible: mode === "tvmenu"; model: tvMenuRows }
+    PlaylistMenu { id: commercialCategoryList; visible: mode === "commercialcategories"; model: commercialCategoryRows }
+    PlaylistMenu { id: videoList; visible: mode === "list"; model: videoRows; videos: true }
 }

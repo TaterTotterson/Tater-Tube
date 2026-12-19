@@ -66,9 +66,6 @@ export QML2_IMPORT_PATH="$APP_ROOT/runtime/qml"
 export MP240_API_ENABLED=0
 export XDG_CACHE_HOME="$DATA_ROOT/cache"
 mkdir -p "$XDG_CACHE_HOME" || FAIL 'Cannot create cache folder'
-if [ -d "$APP_ROOT/vendor/handheld/bin" ]; then
-    export PATH="$APP_ROOT/vendor/handheld/bin:$PATH"
-fi
 if [ -x "$HERE/player/bin/mpv" ]; then
     export PATH="$HERE/player/bin:$PATH"
 fi

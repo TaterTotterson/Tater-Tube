@@ -19,6 +19,10 @@ public:
     ~MenuSoundPlayer() override;
 
     void setPlaybackActive(bool active);
+    void setSystemSuspended(bool suspended);
+    bool playDownloadCue();
+    Q_INVOKABLE int playStartupCue(bool reboot);
+    Q_INVOKABLE void stopStartupCue();
     Q_INVOKABLE void setContextActive(const QString &context, bool active);
 
 public slots:
@@ -51,23 +55,26 @@ private:
                           Uint8 *stream, int length, double gain);
     const QByteArray &soundForCue(Cue cue) const;
     static Cue cueForKey(int key);
-    static QString packSlugForSetting(const QString &value);
     static bool settingEnabled(const QVariant &value, bool fallback);
     static bool isTextEditingFocus(QObject *focusObject);
 
     QString m_appRoot;
     QString m_piAlsaDevice;
     AppCore *m_appCore = nullptr;
-    QString m_packSlug = QStringLiteral("soft-touch");
+    QString m_packSlug;
     bool m_enabled = true;
     QSet<QString> m_activeContexts;
     bool m_audioSubsystemReady = false;
+    bool m_systemSuspended = false;
     bool m_audioWarningShown = false;
     SDL_AudioDeviceID m_audioDevice = 0;
     QByteArray m_moveSound;
     QByteArray m_pageSound;
     QByteArray m_backSound;
     QByteArray m_selectSound;
+    QByteArray m_dialupSound;
+    bool m_downloadAudio = false;
+    bool m_startupAudio = false;
     QByteArray m_activeCueSound;
     QByteArray m_narrationSound;
     qsizetype m_activeCueOffset = 0;

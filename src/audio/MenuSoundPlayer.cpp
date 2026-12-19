@@ -1,6 +1,8 @@
 #include "MenuSoundPlayer.h"
+#include "MenuCue.h"
 
 #include "AppCore.h"
+#include "platform/RuntimePlatform.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -9,6 +11,7 @@
 #include <QKeyEvent>
 #include <QMetaObject>
 #include <QTimer>
+#include <utility>
 
 namespace {
 constexpr int kSampleRate = 48000;
@@ -141,7 +144,8 @@ MenuSoundPlayer::MenuSoundPlayer(const QString &appRoot, AppCore *appCore,
         connect(m_appCore, &AppCore::appSettingChanged, this,
                 [this](const QString &key, const QString &) {
             if (key == QStringLiteral("menu_sounds_enabled")
-                    || key == QStringLiteral("menu_sound_pack")) {
+                    || key == QStringLiteral("menu_sound_pack")
+                    || key == QStringLiteral("rom_dialup_sound")) {
                 reloadSettings();
             }
         });
@@ -164,6 +168,16 @@ void MenuSoundPlayer::setPlaybackActive(bool active)
     setContextActive(QStringLiteral("mpv"), active);
 }
 
+void MenuSoundPlayer::setSystemSuspended(bool suspended)
+{
+    // muOS restarts the speaker while waking. Discard stale buffers even
+    // if the app was frozen before it saw the start of sleep. The next
+    // cue opens a fresh stream without changing other playback contexts.
+    m_systemSuspended = suspended;
+    m_lastSoundTimer.invalidate();
+    closeAudioDevice();
+}
+
 void MenuSoundPlayer::setContextActive(const QString &context, bool active)
 {
     const QString key = context.trimmed();
@@ -178,8 +192,58 @@ void MenuSoundPlayer::setContextActive(const QString &context, bool active)
     // Playback owns the Pi output exclusively. Release the menu handle before
     // mpv, RetroArch, or Moonlight can open it; context signals already block
     // all subsequent cues until the external experience has ended.
-    if (active)
+    if (active || (m_downloadAudio && key == QStringLiteral("retroarch")))
         closeAudioDevice();
+}
+
+// Independent of navigation sounds, but always respect mute, volume and
+// exclusive use of the speakers by a game or media player.
+int MenuSoundPlayer::playStartupCue(bool reboot)
+{
+    stopStartupCue();
+    if (!m_enabled || m_systemSuspended || !m_activeContexts.isEmpty()
+            || m_narrationMuted || m_narrationGain <= 0) return 0;
+    const auto sound = loadWave(m_appRoot + "/assets/audio/startup/sunset-arcade"
+                                + (reboot ? "/reboot.wav" : "/boot.wav"));
+    if (sound.isEmpty() || !openAudioDevice()) return 0;
+    SDL_LockAudioDevice(m_audioDevice);
+    m_activeCueSound = MenuCue::transition(m_activeCueSound, m_activeCueOffset, sound, kSampleRate);
+    m_activeCueOffset = 0;
+    m_startupAudio = true;
+    SDL_UnlockAudioDevice(m_audioDevice);
+    return int(sound.size() * 1000 / (kSampleRate * kOutputChannels * sizeof(qint16)));
+}
+
+void MenuSoundPlayer::stopStartupCue()
+{
+    if (!m_audioDevice) return;
+    SDL_LockAudioDevice(m_audioDevice);
+    if (m_startupAudio) {
+        m_activeCueSound.clear();
+        m_activeCueOffset = 0;
+        m_startupAudio = false;
+    }
+    SDL_UnlockAudioDevice(m_audioDevice);
+}
+
+bool MenuSoundPlayer::playDownloadCue()
+{
+    // Only the file-transfer portion of a Retro session may briefly reopen
+    // the menu output. runningChanged(false) releases it before game launch.
+    if (!m_enabled || m_dialupSound.isEmpty() || m_downloadAudio
+            || m_narrationMuted || m_narrationGain <= 0
+            || !m_activeContexts.contains(QStringLiteral("retroarch")))
+        return false;
+    for (const auto &key : std::as_const(m_activeContexts))
+        if (key != QStringLiteral("retroarch") && key != QStringLiteral("qml:retro-game"))
+            return false;
+    if (!openAudioDevice()) return false;
+    SDL_LockAudioDevice(m_audioDevice);
+    m_downloadAudio = true;
+    m_activeCueSound = m_dialupSound;
+    m_activeCueOffset = 0;
+    SDL_UnlockAudioDevice(m_audioDevice);
+    return true;
 }
 
 bool MenuSoundPlayer::eventFilter(QObject *watched, QEvent *event)
@@ -204,23 +268,38 @@ bool MenuSoundPlayer::eventFilter(QObject *watched, QEvent *event)
     }
 
     m_lastSoundTimer.restart();
-    play(cue);
+    if (cue == Cue::Page) {
+        // Let Settings apply Left/Right before playing the selected pack's tap.
+        QTimer::singleShot(0, this, [this] {
+            if (m_enabled && !m_systemSuspended && m_activeContexts.isEmpty())
+                play(Cue::Page);
+        });
+    } else {
+        play(cue);
+    }
     return false;
 }
 
 void MenuSoundPlayer::reloadSettings()
 {
     bool enabled = true;
-    QString packSlug = QStringLiteral("soft-touch");
+    const auto pack = m_appCore ? m_appCore->menuSoundPack() : AppCore::menuSoundPacks().first();
+    const QString packSlug = pack.toLower().replace(' ', '-');
     if (m_appCore) {
         enabled = settingEnabled(
             m_appCore->get_setting(QString(), QStringLiteral("menu_sounds_enabled")),
             true);
-        packSlug = packSlugForSetting(
-            m_appCore->get_setting(QString(), QStringLiteral("menu_sound_pack")).toString());
     }
 
     m_enabled = enabled;
+    const bool dialup = enabled && m_appCore && settingEnabled(
+        m_appCore->get_setting(QString(), QStringLiteral("rom_dialup_sound")), false);
+    if (dialup && m_dialupSound.isEmpty()) {
+        m_dialupSound = loadWave(QDir(m_appRoot).filePath(QStringLiteral("assets/audio/menu/dial-up.wav")));
+    } else if (!dialup) {
+        if (m_downloadAudio) closeAudioDevice();
+        m_dialupSound.clear();
+    }
     if (!m_enabled && m_audioDevice) {
         SDL_LockAudioDevice(m_audioDevice);
         m_activeCueSound.clear();
@@ -324,6 +403,8 @@ QByteArray MenuSoundPlayer::convertAudio(const SDL_AudioSpec &spec,
 
 bool MenuSoundPlayer::openAudioDevice()
 {
+    if (m_systemSuspended)
+        return false;
     if (m_audioDevice)
         return true;
     if (!m_audioSubsystemReady)
@@ -334,7 +415,9 @@ bool MenuSoundPlayer::openAudioDevice()
     desired.freq = kSampleRate;
     desired.format = AUDIO_S16SYS;
     desired.channels = kOutputChannels;
-    desired.samples = 1024;
+    // Leave room for the speaker driver to recover between callbacks
+    // on muOS, where the output buffer can be just 2048 frames.
+    desired.samples = RuntimePlatform::handheldBuild() ? 512 : 1024;
     desired.callback = &MenuSoundPlayer::audioCallback;
     desired.userdata = this;
     // SDL2 reads AUDIODEV inside SDL_OpenAudioDevice(). Limit the override to
@@ -362,6 +445,8 @@ void MenuSoundPlayer::closeAudioDevice()
     m_audioDevice = 0;
     SDL_PauseAudioDevice(device, 1);
     SDL_CloseAudioDevice(device);
+    m_downloadAudio = false;
+    m_startupAudio = false;
     const quint64 generation = m_narrationGeneration;
     m_activeCueSound.clear();
     m_narrationSound.clear();
@@ -379,7 +464,9 @@ void MenuSoundPlayer::play(Cue cue)
         return;
 
     SDL_LockAudioDevice(m_audioDevice);
-    m_activeCueSound = sound;
+    m_startupAudio = false;
+    m_activeCueSound = MenuCue::transition(m_activeCueSound, m_activeCueOffset,
+                                           sound, kSampleRate);
     m_activeCueOffset = 0;
     SDL_UnlockAudioDevice(m_audioDevice);
 }
@@ -393,6 +480,7 @@ void MenuSoundPlayer::playNarration(const QByteArray &wavData, quint64 generatio
         return;
     }
 
+    stopStartupCue();
     SDL_LockAudioDevice(m_audioDevice);
     m_narrationSound = sound;
     m_narrationOffset = 0;
@@ -440,7 +528,8 @@ void MenuSoundPlayer::mixAudio(Uint8 *stream, int length)
     SDL_memset(stream, 0, size_t(length));
     mixBuffer(m_narrationSound, m_narrationOffset, stream, length,
               m_narrationMuted ? 0.0 : m_narrationGain);
-    mixBuffer(m_activeCueSound, m_activeCueOffset, stream, length, 1.0);
+    mixBuffer(m_activeCueSound, m_activeCueOffset, stream, length,
+              (m_downloadAudio || m_startupAudio) ? (m_narrationMuted ? 0.0 : m_narrationGain) : 1.0);
 
     if (!m_narrationSound.isEmpty()
             && m_narrationOffset >= m_narrationSound.size()) {
@@ -456,6 +545,7 @@ void MenuSoundPlayer::mixAudio(Uint8 *stream, int length)
     }
     if (!m_activeCueSound.isEmpty()
             && m_activeCueOffset >= m_activeCueSound.size()) {
+        m_startupAudio = false;
         m_activeCueSound.clear();
         m_activeCueOffset = 0;
     }
@@ -516,20 +606,6 @@ MenuSoundPlayer::Cue MenuSoundPlayer::cueForKey(int key)
     default:
         return Cue::None;
     }
-}
-
-QString MenuSoundPlayer::packSlugForSetting(const QString &value)
-{
-    const QString normalized = value.trimmed().toLower();
-    if (normalized == QStringLiteral("rental night")
-            || normalized == QStringLiteral("rental-night")) {
-        return QStringLiteral("rental-night");
-    }
-    if (normalized == QStringLiteral("haunted tape")
-            || normalized == QStringLiteral("haunted-tape")) {
-        return QStringLiteral("haunted-tape");
-    }
-    return QStringLiteral("soft-touch");
 }
 
 bool MenuSoundPlayer::settingEnabled(const QVariant &value, bool fallback)

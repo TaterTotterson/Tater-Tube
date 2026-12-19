@@ -1,7 +1,6 @@
 #include "ControlApiServer.h"
 
 #include "../AppCore.h"
-#include "../modules/emby_jellyfin/EmbyJellyfinBackend.h"
 #include "../modules/moonlight/MoonlightBackend.h"
 #include "../modules/retro/RetroBackend.h"
 #include "../media/CommercialLibrary.h"
@@ -38,8 +37,17 @@ namespace {
 constexpr qsizetype MaxHeaderBytes = 16 * 1024;
 constexpr qsizetype MaxBodyBytes = 256 * 1024 * 1024;
 constexpr const char *kYouTubeModuleId = "com.240mp.youtube_playlist";
-constexpr const char *kVodModuleId = "com.240mp.emby_jellyfin";
 constexpr const char *kTubeModuleId = "com.240mp.usenet";
+
+bool retiredGameSetting(const QString &key) {
+    return key.startsWith("retronas_") || key == "local_path" || key == "game_source";
+}
+
+bool retiredPlaylistSetting(const QString &key) {
+    return key == "playlist_input" || key == "playlists" || key.startsWith("rename_playlist") ||
+           key.startsWith("remove_playlist") || key == "vod_commercial_categories" ||
+           key == "refresh_playlist_cache";
+}
 
 QByteArray statusText(int statusCode) {
     switch (statusCode) {
@@ -203,35 +211,17 @@ QStringList localIPv4Addresses()
 
 ControlApiServer::ControlApiServer(MpvController *player,
                                    AppCore *appCore,
-                                   EmbyJellyfinBackend *mediaBackend,
                                    RetroBackend *retroBackend,
                                    MoonlightBackend *moonlightBackend,
                                    QObject *parent)
     : QObject(parent)
     , m_player(player)
     , m_appCore(appCore)
-    , m_mediaBackend(mediaBackend)
     , m_retroBackend(retroBackend)
     , m_moonlightBackend(moonlightBackend)
     , m_server(new QTcpServer(this))
-    , m_apiTimelineTimer(new QTimer(this))
 {
     connect(m_server, &QTcpServer::newConnection, this, &ControlApiServer::onNewConnection);
-    m_apiTimelineTimer->setInterval(10000);
-    connect(m_apiTimelineTimer, &QTimer::timeout, this, [this]() {
-        sendApiTimeline(QStringLiteral("playing"));
-    });
-    if (m_player) {
-        connect(m_player, &MpvController::playbackFinished, this,
-                &ControlApiServer::stopApiTimeline);
-        connect(m_player, &MpvController::playbackFinishedNaturally, this,
-                &ControlApiServer::stopApiTimeline);
-        connect(m_player, &MpvController::playbackFailed, this, [this]() {
-            stopApiTimeline(m_player ? m_player->position() : 0,
-                            m_player ? m_player->duration() : 0);
-        });
-    }
-
     if (m_moonlightBackend) {
         connect(m_moonlightBackend, &MoonlightBackend::pairCodeReady, this,
                 [this](const QString &code) {
@@ -262,7 +252,10 @@ bool ControlApiServer::startFromEnvironment() {
         return false;
     }
 
-    const QString host = qEnvironmentVariable("MP240_API_HOST", QStringLiteral("0.0.0.0"));
+    if (RuntimePlatform::steamBuild() && !ok)
+        return false;
+    const QString host = qEnvironmentVariable("MP240_API_HOST",
+        RuntimePlatform::steamBuild() ? QStringLiteral("127.0.0.1") : QStringLiteral("0.0.0.0"));
     const int envPort = qEnvironmentVariableIntValue("MP240_API_PORT", &ok);
     const int port = ok ? envPort : 24024;
     if (port <= 0 || port > 65535) {
@@ -635,14 +628,6 @@ bool ControlApiServer::handleSetupApiRequest(QTcpSocket *socket,
         handleSetupCommercialFileRequest(socket, request);
         return true;
     }
-    if (request.method == "GET" && request.path == QStringLiteral("/api/v1/setup/vod-tv/custom-channels")) {
-        handleSetupVodCustomChannelsListRequest(socket);
-        return true;
-    }
-    if (request.method == "GET" && request.path == QStringLiteral("/api/v1/setup/vod-tv/libraries")) {
-        handleSetupVodLibrariesRequest(socket);
-        return true;
-    }
     if (request.method == "GET" && request.path == QStringLiteral("/api/v1/setup/tube-tv/custom-channels")) {
         handleSetupTubeCustomChannelsListRequest(socket);
         return true;
@@ -663,26 +648,6 @@ bool ControlApiServer::handleSetupApiRequest(QTcpSocket *socket,
     }
     if (request.path == QStringLiteral("/api/v1/setup/action")) {
         handleSetupActionRequest(socket, request);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/emby/login")) {
-        handleSetupEmbyLoginRequest(socket, request);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/plex/start")) {
-        handleSetupPlexStartRequest(socket);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/plex/poll")) {
-        handleSetupPlexPollRequest(socket);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/plex/select")) {
-        handleSetupPlexSelectRequest(socket, request);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/retro/connect")) {
-        handleSetupRetroConnectRequest(socket, request);
         return true;
     }
     if (request.path == QStringLiteral("/api/v1/setup/moonlight/pair")) {
@@ -711,22 +676,6 @@ bool ControlApiServer::handleSetupApiRequest(QTcpSocket *socket,
     }
     if (request.path == QStringLiteral("/api/v1/setup/commercials/delete-category")) {
         handleSetupCommercialDeleteCategoryRequest(socket, request);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/vod-tv/custom-channels")) {
-        handleSetupVodCustomChannelSaveRequest(socket, request);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/vod-tv/custom-channels/delete")) {
-        handleSetupVodCustomChannelDeleteRequest(socket, request);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/vod-tv/search")) {
-        handleSetupVodSearchRequest(socket, request);
-        return true;
-    }
-    if (request.path == QStringLiteral("/api/v1/setup/vod-tv/items")) {
-        handleSetupVodItemsRequest(socket, request);
         return true;
     }
     if (request.path == QStringLiteral("/api/v1/setup/tube-tv/custom-channels")) {
@@ -859,12 +808,6 @@ QJsonObject ControlApiServer::setupData() const {
             {"default", "Orange"}
         },
         QJsonObject{
-            {"key", "show_module_mascots"},
-            {"label", "Menu Mascots"},
-            {"type", "toggle"},
-            {"default", "ON"}
-        },
-        QJsonObject{
             {"key", "sleep_timer_mode"},
             {"label", "Sleep Timer"},
             {"type", "list_single"},
@@ -885,7 +828,12 @@ QJsonObject ControlApiServer::setupData() const {
         QString name = module.value(QStringLiteral("name")).toString();
         if (name.isEmpty())
             name = id;
-        const QVariantMap moduleValues = modulesSettings.value(id).toMap();
+        QVariantMap moduleValues = modulesSettings.value(id).toMap();
+        if (id == "com.240mp.retro" || id == kYouTubeModuleId) {
+            for (const auto &key : moduleValues.keys())
+                if (id == kYouTubeModuleId ? retiredPlaylistSetting(key) : retiredGameSetting(key))
+                    moduleValues.remove(key);
+        }
         QJsonObject moduleObject{
             {"id", id},
             {"name", name},
@@ -897,14 +845,7 @@ QJsonObject ControlApiServer::setupData() const {
             {"values", QJsonObject::fromVariantMap(redactedSettingsMap(moduleValues))}
         };
 
-        if (id == QStringLiteral("com.240mp.emby_jellyfin") && m_mediaBackend) {
-            moduleObject[QStringLiteral("setup")] = QJsonObject{
-                {"provider", m_mediaBackend->get_media_provider()},
-                {"saved_server_url", m_mediaBackend->get_saved_server_url()},
-                {"active_user", m_mediaBackend->get_active_user_name()},
-                {"active_server", m_mediaBackend->get_active_server_name()}
-            };
-        } else if (id == QStringLiteral("com.240mp.retro") && m_retroBackend) {
+        if (id == QStringLiteral("com.240mp.retro") && m_retroBackend) {
             moduleObject[QStringLiteral("setup")] = QJsonObject::fromVariantMap(
                 redactedSettingsMap(m_retroBackend->get_setup_status()));
         } else if (id == QStringLiteral("com.240mp.moonlight") && m_moonlightBackend) {
@@ -991,6 +932,17 @@ void ControlApiServer::handleSetupSaveRequest(QTcpSocket *socket,
         return;
     }
 
+    // An old web setup tab must not restore retired sources or replace half of a pairing.
+    for (const auto &key : values.keys()) {
+        if (moduleId == "com.240mp.emby_jellyfin" || moduleId == "com.240mp.local_files" ||
+            (moduleId == "com.240mp.retro" && retiredGameSetting(key)) ||
+            (moduleId == kYouTubeModuleId && retiredPlaylistSetting(key)) ||
+            (moduleId == kTubeModuleId && (key == "tater_server_url" || key == "tater_server_token"))) {
+            writeJson(socket, 400, {{"ok", false}, {"error", "unsupported_setting"}});
+            return;
+        }
+    }
+
     for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
         const QString key = it.key();
         if (key.isEmpty())
@@ -1044,258 +996,6 @@ void ControlApiServer::handleSetupActionRequest(QTcpSocket *socket,
     }
     m_appCore->invoke_module_action(moduleId, actionSlot);
     writeJson(socket, 200, {{"ok", true}, {"message", "action_started"}});
-}
-
-void ControlApiServer::handleSetupEmbyLoginRequest(QTcpSocket *socket,
-                                                   const HttpRequest &request) {
-    if (!m_mediaBackend) {
-        writeJson(socket, 503, {{"ok", false}, {"error", "media_backend_unavailable"}});
-        return;
-    }
-
-    bool ok = false;
-    const QJsonObject body = parseBodyObject(request, ok);
-    if (!ok) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "invalid_json"}});
-        return;
-    }
-
-    const QString serverUrl = body.value(QStringLiteral("server_url")).toString(
-        body.value(QStringLiteral("serverUrl")).toString()).trimmed();
-    const QString username = body.value(QStringLiteral("username")).toString().trimmed();
-    const QString password = body.value(QStringLiteral("password")).toString();
-    if (serverUrl.isEmpty() || username.isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_login"}});
-        return;
-    }
-
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::authSuccess, socket, [=]() {
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"message", "signed_in"},
-            {"settings", setupData()}
-        });
-    });
-    connect(m_mediaBackend, &EmbyJellyfinBackend::errorOccurred, socket,
-            [=](const QString &message) {
-        finish(409, QJsonObject{
-            {"ok", false},
-            {"error", "login_failed"},
-            {"message", message}
-        });
-    });
-    QTimer::singleShot(20000, socket, [=]() {
-        finish(504, QJsonObject{{"ok", false}, {"error", "login_timeout"}});
-    });
-
-    m_appCore->save_setting(QStringLiteral("com.240mp.emby_jellyfin"),
-                            QStringLiteral("media_provider"),
-                            QStringLiteral("EMBY/JELLYFIN"));
-    m_mediaBackend->login(serverUrl, username, password);
-}
-
-void ControlApiServer::handleSetupPlexStartRequest(QTcpSocket *socket) {
-    if (!m_mediaBackend) {
-        writeJson(socket, 503, {{"ok", false}, {"error", "media_backend_unavailable"}});
-        return;
-    }
-
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::plexPinReady, socket,
-            [=](const QString &code, const QString &linkUrl) {
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"code", code},
-            {"url", linkUrl}
-        });
-    });
-    connect(m_mediaBackend, &EmbyJellyfinBackend::errorOccurred, socket,
-            [=](const QString &message) {
-        finish(409, QJsonObject{
-            {"ok", false},
-            {"error", "plex_start_failed"},
-            {"message", message}
-        });
-    });
-    QTimer::singleShot(12000, socket, [=]() {
-        finish(504, QJsonObject{{"ok", false}, {"error", "plex_start_timeout"}});
-    });
-
-    m_appCore->save_setting(QStringLiteral("com.240mp.emby_jellyfin"),
-                            QStringLiteral("media_provider"),
-                            QStringLiteral("PLEX"));
-    m_mediaBackend->start_plex_pin_login();
-}
-
-void ControlApiServer::handleSetupPlexPollRequest(QTcpSocket *socket) {
-    if (!m_mediaBackend) {
-        writeJson(socket, 503, {{"ok", false}, {"error", "media_backend_unavailable"}});
-        return;
-    }
-
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::authSuccess, socket, [=]() {
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"state", "authed"},
-            {"settings", setupData()}
-        });
-    });
-    connect(m_mediaBackend, &EmbyJellyfinBackend::plexServersLoaded, socket,
-            [=](const QVariant &servers) {
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"state", "select_server"},
-            {"servers", QJsonArray::fromVariantList(servers.toList())}
-        });
-    });
-    connect(m_mediaBackend, &EmbyJellyfinBackend::errorOccurred, socket,
-            [=](const QString &message) {
-        finish(409, QJsonObject{
-            {"ok", false},
-            {"error", "plex_poll_failed"},
-            {"message", message}
-        });
-    });
-    QTimer::singleShot(2500, socket, [=]() {
-        finish(200, QJsonObject{{"ok", true}, {"state", "pending"}});
-    });
-
-    m_mediaBackend->poll_plex_pin_login();
-}
-
-void ControlApiServer::handleSetupPlexSelectRequest(QTcpSocket *socket,
-                                                    const HttpRequest &request) {
-    if (!m_mediaBackend) {
-        writeJson(socket, 503, {{"ok", false}, {"error", "media_backend_unavailable"}});
-        return;
-    }
-
-    bool ok = false;
-    const QJsonObject body = parseBodyObject(request, ok);
-    if (!ok) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "invalid_json"}});
-        return;
-    }
-    const QString machineId = body.value(QStringLiteral("machine_identifier")).toString(
-        body.value(QStringLiteral("machineIdentifier")).toString()).trimmed();
-    if (machineId.isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_machine_identifier"}});
-        return;
-    }
-
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-    connect(m_mediaBackend, &EmbyJellyfinBackend::authSuccess, socket, [=]() {
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"message", "signed_in"},
-            {"settings", setupData()}
-        });
-    });
-    connect(m_mediaBackend, &EmbyJellyfinBackend::errorOccurred, socket,
-            [=](const QString &message) {
-        finish(409, QJsonObject{
-            {"ok", false},
-            {"error", "plex_select_failed"},
-            {"message", message}
-        });
-    });
-    QTimer::singleShot(8000, socket, [=]() {
-        finish(504, QJsonObject{{"ok", false}, {"error", "plex_select_timeout"}});
-    });
-
-    m_mediaBackend->select_plex_server(machineId);
-}
-
-void ControlApiServer::handleSetupRetroConnectRequest(QTcpSocket *socket,
-                                                      const HttpRequest &request) {
-    if (!m_retroBackend) {
-        writeJson(socket, 503, {{"ok", false}, {"error", "retro_backend_unavailable"}});
-        return;
-    }
-
-    bool ok = false;
-    const QJsonObject body = parseBodyObject(request, ok);
-    if (!ok) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "invalid_json"}});
-        return;
-    }
-    const QJsonObject values = body.value(QStringLiteral("values")).toObject();
-    const QString host = values.value(QStringLiteral("retronas_host")).toString().trimmed();
-    const QString share = values.value(QStringLiteral("retronas_share")).toString(QStringLiteral("retronas")).trimmed();
-    const QString path = values.value(QStringLiteral("retronas_path")).toString(QStringLiteral("roms")).trimmed();
-    const QString username = values.value(QStringLiteral("retronas_username")).toString().trimmed();
-    const QString password = values.value(QStringLiteral("retronas_password")).toString();
-    if (host.isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_retronas_host"}});
-        return;
-    }
-
-    m_appCore->save_setting(QStringLiteral("com.240mp.retro"), QStringLiteral("retronas_host"), host);
-    m_appCore->save_setting(QStringLiteral("com.240mp.retro"), QStringLiteral("retronas_share"), share.isEmpty() ? QStringLiteral("retronas") : share);
-    m_appCore->save_setting(QStringLiteral("com.240mp.retro"), QStringLiteral("retronas_path"), path.isEmpty() ? QStringLiteral("roms") : path);
-    m_appCore->save_setting(QStringLiteral("com.240mp.retro"), QStringLiteral("retronas_username"), username);
-    QString mountPassword = password;
-    if (password.trimmed().isEmpty() || password == QStringLiteral("******")) {
-        mountPassword = m_appCore->get_setting(QStringLiteral("com.240mp.retro"),
-                                               QStringLiteral("retronas_password")).toString();
-    } else {
-        m_appCore->save_setting(QStringLiteral("com.240mp.retro"), QStringLiteral("retronas_password"), password);
-    }
-
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-    connect(m_retroBackend, &RetroBackend::mountFinished, socket,
-            [=](bool mountOk, const QString &message) {
-        finish(mountOk ? 200 : 409, QJsonObject{
-            {"ok", mountOk},
-            {"message", message},
-            {"settings", setupData()}
-        });
-    });
-    QTimer::singleShot(65000, socket, [=]() {
-        finish(504, QJsonObject{{"ok", false}, {"error", "retro_mount_timeout"}});
-    });
-
-    m_retroBackend->mount_retronas(host, share, path, username, mountPassword);
 }
 
 void ControlApiServer::handleSetupMoonlightPairRequest(QTcpSocket *socket,
@@ -1466,12 +1166,10 @@ void ControlApiServer::handleSetupTubePairRequest(QTcpSocket *socket,
         }
 
         const QString normalizedServerUrl = normalizedTaterServerBase(serverUrl);
-        m_appCore->save_setting(QStringLiteral("com.240mp.usenet"),
-                                QStringLiteral("tater_server_url"),
-                                normalizedServerUrl);
-        m_appCore->save_setting(QStringLiteral("com.240mp.usenet"),
-                                QStringLiteral("tater_server_token"),
-                                token);
+        if (!m_appCore->save_tater_pairing(normalizedServerUrl, token)) {
+            finish(500, QJsonObject{{"ok", false}, {"message", "Could not save pairing."}});
+            return;
+        }
         finish(200, QJsonObject{
             {"ok", true},
             {"message", "paired"},
@@ -1768,400 +1466,6 @@ void ControlApiServer::handleSetupCommercialDeleteCategoryRequest(QTcpSocket *so
 
     notifyCommercialLibraryChanged();
     writeJson(socket, 200, QJsonObject{{"ok", true}, {"library", commercialsLibrary()}});
-}
-
-QJsonArray ControlApiServer::vodCustomChannels() const
-{
-    if (!m_appCore)
-        return {};
-    const QVariant saved = m_appCore->get_setting(QString::fromUtf8(kVodModuleId),
-                                                  QStringLiteral("custom_vod_tv_channels"));
-    QJsonArray channels = QJsonArray::fromVariantList(saved.toList());
-    QJsonArray normalized;
-    for (const QJsonValue &value : channels) {
-        QJsonObject channel = value.toObject();
-        const QString title = channel.value(QStringLiteral("title")).toString(
-            channel.value(QStringLiteral("name")).toString()).trimmed();
-        const QJsonArray items = channel.value(QStringLiteral("items")).toArray();
-        if (title.isEmpty() || items.isEmpty())
-            continue;
-        if (channel.value(QStringLiteral("id")).toString().trimmed().isEmpty())
-            channel[QStringLiteral("id")] = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        channel[QStringLiteral("title")] = title;
-        normalized.append(channel);
-    }
-    return normalized;
-}
-
-void ControlApiServer::saveVodCustomChannels(const QJsonArray &channels)
-{
-    if (!m_appCore)
-        return;
-    m_appCore->save_setting(QString::fromUtf8(kVodModuleId),
-                            QStringLiteral("custom_vod_tv_channels"),
-                            channels.toVariantList());
-}
-
-void ControlApiServer::handleSetupVodCustomChannelsListRequest(QTcpSocket *socket)
-{
-    writeJson(socket, 200, QJsonObject{
-        {"ok", true},
-        {"channels", vodCustomChannels()}
-    });
-}
-
-void ControlApiServer::handleSetupVodCustomChannelSaveRequest(QTcpSocket *socket,
-                                                              const HttpRequest &request)
-{
-    bool ok = false;
-    const QJsonObject body = parseBodyObject(request, ok);
-    if (!ok) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "invalid_json"}});
-        return;
-    }
-
-    const QString id = body.value(QStringLiteral("id")).toString().trimmed();
-    const QString title = safeCommercialName(body.value(QStringLiteral("title")).toString(
-        body.value(QStringLiteral("name")).toString()), QString()).trimmed();
-    if (title.isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_channel_name"}});
-        return;
-    }
-
-    QJsonArray items;
-    QSet<QString> seen;
-    const QJsonArray rawItems = body.value(QStringLiteral("items")).toArray();
-    for (const QJsonValue &value : rawItems) {
-        const QJsonObject raw = value.toObject();
-        const QString ratingKey = raw.value(QStringLiteral("ratingKey")).toString(
-            raw.value(QStringLiteral("rating_key")).toString()).trimmed();
-        QString type = raw.value(QStringLiteral("type")).toString(
-            raw.value(QStringLiteral("kind")).toString()).trimmed().toLower();
-        if (type == QStringLiteral("series") || type == QStringLiteral("tv") ||
-            type == QStringLiteral("tv_show")) {
-            type = QStringLiteral("show");
-        }
-        if (ratingKey.isEmpty() ||
-            !(type == QStringLiteral("movie") || type == QStringLiteral("video") ||
-              type == QStringLiteral("show") || type == QStringLiteral("episode"))) {
-            continue;
-        }
-        const QString uniqueKey = type + QLatin1Char(':') + ratingKey;
-        if (seen.contains(uniqueKey))
-            continue;
-        seen.insert(uniqueKey);
-
-        QJsonObject item{
-            {"ratingKey", ratingKey},
-            {"type", type},
-            {"title", raw.value(QStringLiteral("title")).toString().trimmed().toUpper()}
-        };
-        if (raw.contains(QStringLiteral("year")))
-            item[QStringLiteral("year")] = raw.value(QStringLiteral("year"));
-        if (raw.contains(QStringLiteral("genres")))
-            item[QStringLiteral("genres")] = raw.value(QStringLiteral("genres"));
-        const QStringList passthroughFields{
-            QStringLiteral("duration"),
-            QStringLiteral("durationDisplay"),
-            QStringLiteral("index"),
-            QStringLiteral("parentIndex"),
-            QStringLiteral("parentRatingKey"),
-            QStringLiteral("parentTitle"),
-            QStringLiteral("grandparentRatingKey"),
-            QStringLiteral("grandparentTitle")
-        };
-        for (const QString &field : passthroughFields) {
-            if (raw.contains(field))
-                item[field] = raw.value(field);
-        }
-        items.append(item);
-    }
-
-    if (items.isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_channel_items"}});
-        return;
-    }
-
-    QJsonObject channel{
-        {"id", id.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : id},
-        {"title", title},
-        {"items", items},
-        {"updatedAt", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)}
-    };
-    const QString commercialCategory = safeCommercialName(
-        body.value(QStringLiteral("commercialCategory")).toString(), QString()).trimmed();
-    if (!commercialCategory.isEmpty())
-        channel[QStringLiteral("commercialCategory")] = commercialCategory;
-
-    QJsonArray channels = vodCustomChannels();
-    bool replaced = false;
-    for (int i = 0; i < channels.size(); ++i) {
-        if (channels.at(i).toObject().value(QStringLiteral("id")).toString() == channel.value(QStringLiteral("id")).toString()) {
-            channels.replace(i, channel);
-            replaced = true;
-            break;
-        }
-    }
-    if (!replaced)
-        channels.append(channel);
-
-    saveVodCustomChannels(channels);
-    writeJson(socket, 200, QJsonObject{
-        {"ok", true},
-        {"channel", channel},
-        {"channels", channels}
-    });
-}
-
-void ControlApiServer::handleSetupVodCustomChannelDeleteRequest(QTcpSocket *socket,
-                                                                const HttpRequest &request)
-{
-    bool ok = false;
-    const QJsonObject body = parseBodyObject(request, ok);
-    if (!ok) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "invalid_json"}});
-        return;
-    }
-
-    const QString id = body.value(QStringLiteral("id")).toString().trimmed();
-    if (id.isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_channel_id"}});
-        return;
-    }
-
-    QJsonArray next;
-    const QJsonArray channels = vodCustomChannels();
-    for (const QJsonValue &value : channels) {
-        const QJsonObject channel = value.toObject();
-        if (channel.value(QStringLiteral("id")).toString() != id)
-            next.append(channel);
-    }
-
-    saveVodCustomChannels(next);
-    writeJson(socket, 200, QJsonObject{
-        {"ok", true},
-        {"channels", next}
-    });
-}
-
-void ControlApiServer::handleSetupVodSearchRequest(QTcpSocket *socket,
-                                                   const HttpRequest &request)
-{
-    if (!m_mediaBackend) {
-        writeJson(socket, 503, {{"ok", false}, {"error", "media_backend_unavailable"}});
-        return;
-    }
-    if (m_mediaBackend->get_auth_state() != QStringLiteral("authed")) {
-        writeJson(socket, 409, {{"ok", false}, {"error", "media_provider_not_configured"}});
-        return;
-    }
-
-    bool ok = false;
-    const QJsonObject body = parseBodyObject(request, ok);
-    if (!ok) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "invalid_json"}});
-        return;
-    }
-    const QString query = body.value(QStringLiteral("query")).toString().trimmed();
-    if (query.isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_query"}});
-        return;
-    }
-    const int limit = std::max(1, std::min(jsonInt(body, "limit", 20), 50));
-    const QString requestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::apiSearchResultsReady, socket,
-            [=](const QString &finishedRequestId, const QVariantList &results) {
-        if (finishedRequestId != requestId || *done)
-            return;
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"query", query},
-            {"results", QJsonArray::fromVariantList(results)}
-        });
-    });
-    connect(m_mediaBackend, &EmbyJellyfinBackend::apiRequestFailed, socket,
-            [=](const QString &finishedRequestId, const QString &message) {
-        if (finishedRequestId != requestId || *done)
-            return;
-        finish(409, QJsonObject{
-            {"ok", false},
-            {"error", "vod_search_failed"},
-            {"message", message}
-        });
-    });
-    QTimer::singleShot(12000, socket, [=]() {
-        if (*done)
-            return;
-        finish(504, QJsonObject{{"ok", false}, {"error", "vod_search_timeout"}});
-    });
-
-    m_mediaBackend->api_search_media(requestId, query,
-                                     QStringList{QStringLiteral("movie"), QStringLiteral("show")},
-                                     limit);
-}
-
-void ControlApiServer::handleSetupVodLibrariesRequest(QTcpSocket *socket)
-{
-    if (!m_mediaBackend) {
-        writeJson(socket, 503, {{"ok", false}, {"error", "media_backend_unavailable"}});
-        return;
-    }
-    if (m_mediaBackend->get_auth_state() != QStringLiteral("authed")) {
-        writeJson(socket, 409, {{"ok", false}, {"error", "media_provider_not_configured"}});
-        return;
-    }
-
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::librariesLoaded, socket,
-            [=](const QVariant &libraries) {
-        if (*done)
-            return;
-        QJsonArray rows;
-        const QVariantList raw = libraries.toList();
-        for (const QVariant &value : raw) {
-            QVariantMap row = value.toMap();
-            const QString sectionId = row.value(QStringLiteral("sectionId")).toString().trimmed();
-            if (sectionId.isEmpty())
-                continue;
-            if (row.value(QStringLiteral("title")).toString().trimmed().isEmpty())
-                row[QStringLiteral("title")] = sectionId;
-            row[QStringLiteral("id")] = sectionId;
-            rows.append(QJsonObject::fromVariantMap(row));
-        }
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"libraries", rows}
-        });
-    });
-    connect(m_mediaBackend, &EmbyJellyfinBackend::errorOccurred, socket,
-            [=](const QString &message) {
-        if (*done)
-            return;
-        finish(409, QJsonObject{
-            {"ok", false},
-            {"error", "vod_libraries_failed"},
-            {"message", message}
-        });
-    });
-    QTimer::singleShot(15000, socket, [=]() {
-        if (*done)
-            return;
-        finish(504, QJsonObject{{"ok", false}, {"error", "vod_libraries_timeout"}});
-    });
-
-    m_mediaBackend->load_libraries();
-}
-
-void ControlApiServer::handleSetupVodItemsRequest(QTcpSocket *socket,
-                                                  const HttpRequest &request)
-{
-    if (!m_mediaBackend) {
-        writeJson(socket, 503, {{"ok", false}, {"error", "media_backend_unavailable"}});
-        return;
-    }
-    if (m_mediaBackend->get_auth_state() != QStringLiteral("authed")) {
-        writeJson(socket, 409, {{"ok", false}, {"error", "media_provider_not_configured"}});
-        return;
-    }
-
-    bool ok = false;
-    const QJsonObject body = parseBodyObject(request, ok);
-    if (!ok) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "invalid_json"}});
-        return;
-    }
-
-    const QString sectionId = body.value(QStringLiteral("sectionId")).toString(
-        body.value(QStringLiteral("id")).toString()).trimmed();
-    const QString ratingKey = body.value(QStringLiteral("ratingKey")).toString(
-        body.value(QStringLiteral("rating_key")).toString()).trimmed();
-    const QString title = body.value(QStringLiteral("title")).toString(QStringLiteral("VoD")).trimmed();
-    if (sectionId.isEmpty() && ratingKey.isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_vod_source"}});
-        return;
-    }
-
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-    auto finish = [this, safeSocket, done, title](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        QJsonObject body = response;
-        if (!body.contains(QStringLiteral("title")))
-            body[QStringLiteral("title")] = title.isEmpty() ? QStringLiteral("VoD") : title;
-        writeJson(safeSocket, statusCode, body);
-    };
-
-    auto writeItems = [=](const QVariant &items) {
-        if (*done)
-            return;
-        QJsonArray rows;
-        const QVariantList raw = items.toList();
-        for (const QVariant &value : raw) {
-            QVariantMap row = value.toMap();
-            const QString itemRatingKey = row.value(QStringLiteral("ratingKey")).toString().trimmed();
-            const QString type = row.value(QStringLiteral("type")).toString().trimmed().toLower();
-            if (itemRatingKey.isEmpty())
-                continue;
-            if (!(type == QStringLiteral("movie") ||
-                  type == QStringLiteral("show") ||
-                  type == QStringLiteral("video") ||
-                  type == QStringLiteral("season") ||
-                  type == QStringLiteral("episode"))) {
-                continue;
-            }
-            row[QStringLiteral("id")] = itemRatingKey;
-            rows.append(QJsonObject::fromVariantMap(row));
-        }
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"sectionId", sectionId},
-            {"ratingKey", ratingKey},
-            {"items", rows}
-        });
-    };
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::itemsLoaded, socket, writeItems);
-    connect(m_mediaBackend, &EmbyJellyfinBackend::childrenLoaded, socket, writeItems);
-    connect(m_mediaBackend, &EmbyJellyfinBackend::errorOccurred, socket,
-            [=](const QString &message) {
-        if (*done)
-            return;
-        finish(409, QJsonObject{
-            {"ok", false},
-            {"error", "vod_items_failed"},
-            {"message", message}
-        });
-    });
-    QTimer::singleShot(20000, socket, [=]() {
-        if (*done)
-            return;
-        finish(504, QJsonObject{{"ok", false}, {"error", "vod_items_timeout"}});
-    });
-
-    if (!sectionId.isEmpty())
-        m_mediaBackend->load_library_all(sectionId);
-    else
-        m_mediaBackend->load_children(ratingKey);
 }
 
 QJsonArray ControlApiServer::tubeCustomChannels() const
@@ -2591,85 +1895,8 @@ void ControlApiServer::handleSearchRequest(QTcpSocket *socket, const HttpRequest
     if (wantsGames(types) && m_retroBackend)
         localResults = m_retroBackend->api_search_games(query, limit);
 
-    auto writeResults = [this, socket, query, limit](QVariantList results, const QString &warning = {}) {
-        while (results.size() > limit)
-            results.removeLast();
-
-        QJsonObject response{
-            {"ok", true},
-            {"query", query},
-            {"results", QJsonArray::fromVariantList(results)}
-        };
-        if (!warning.isEmpty())
-            response[QStringLiteral("warning")] = warning;
-        writeJson(socket, 200, response);
-    };
-
-    if (!wantsMedia(types) || !m_mediaBackend) {
-        writeResults(localResults);
-        return;
-    }
-
-    const QString requestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::apiSearchResultsReady, socket,
-            [=](const QString &finishedRequestId, const QVariantList &mediaResults) {
-        if (finishedRequestId != requestId || *done)
-            return;
-
-        QVariantList results = mediaResults;
-        for (const QVariant &v : localResults)
-            results.append(v);
-        while (results.size() > limit)
-            results.removeLast();
-
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"query", query},
-            {"results", QJsonArray::fromVariantList(results)}
-        });
-    });
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::apiRequestFailed, socket,
-            [=](const QString &finishedRequestId, const QString &message) {
-        if (finishedRequestId != requestId || *done)
-            return;
-
-        QVariantList results = localResults;
-        while (results.size() > limit)
-            results.removeLast();
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"query", query},
-            {"warning", message},
-            {"results", QJsonArray::fromVariantList(results)}
-        });
-    });
-
-    QTimer::singleShot(12000, socket, [=]() {
-        if (*done)
-            return;
-        QVariantList results = localResults;
-        while (results.size() > limit)
-            results.removeLast();
-        finish(504, QJsonObject{
-            {"ok", false},
-            {"error", "search_timeout"},
-            {"query", query},
-            {"results", QJsonArray::fromVariantList(results)}
-        });
-    });
-
-    m_mediaBackend->api_search_media(requestId, query, types, limit);
+    writeJson(socket, 200, {{"ok", true}, {"query", query},
+                            {"results", QJsonArray::fromVariantList(localResults)}});
 }
 
 void ControlApiServer::handleLaunchRequest(QTcpSocket *socket, const HttpRequest &request) {
@@ -2688,8 +1915,6 @@ void ControlApiServer::handleLaunchRequest(QTcpSocket *socket, const HttpRequest
             body[QStringLiteral("module")] = result.value(QStringLiteral("module"));
         if (!body.contains(QStringLiteral("kind")) && result.contains(QStringLiteral("kind")))
             body[QStringLiteral("kind")] = result.value(QStringLiteral("kind"));
-        if (!body.contains(QStringLiteral("rating_key")) && result.contains(QStringLiteral("rating_key")))
-            body[QStringLiteral("rating_key")] = result.value(QStringLiteral("rating_key"));
         if (!body.contains(QStringLiteral("system_id")) && result.contains(QStringLiteral("system_id")))
             body[QStringLiteral("system_id")] = result.value(QStringLiteral("system_id"));
         if (!body.contains(QStringLiteral("path")) && result.contains(QStringLiteral("path")))
@@ -2697,13 +1922,6 @@ void ControlApiServer::handleLaunchRequest(QTcpSocket *socket, const HttpRequest
     }
 
     const QString id = body.value(QStringLiteral("id")).toString();
-    if (id.startsWith(QStringLiteral("vod:"))) {
-        const QStringList parts = id.split(':');
-        if (parts.size() >= 3) {
-            launchMedia(socket, percentDecode(parts.mid(2).join(':')), parts.at(1));
-            return;
-        }
-    }
     if (id.startsWith(QStringLiteral("game:"))) {
         const QStringList parts = id.split(':');
         if (parts.size() >= 3) {
@@ -2715,16 +1933,6 @@ void ControlApiServer::handleLaunchRequest(QTcpSocket *socket, const HttpRequest
     QString module = body.value(QStringLiteral("module")).toString().trimmed().toLower();
     module.replace('-', '_');
     module.replace(' ', '_');
-
-    if (module == QStringLiteral("vod") || module == QStringLiteral("video") ||
-        module == QStringLiteral("video_on_demand")) {
-        const QString ratingKey = body.value(QStringLiteral("rating_key")).toString(
-            body.value(QStringLiteral("ratingKey")).toString());
-        const QString kind = body.value(QStringLiteral("kind")).toString(
-            body.value(QStringLiteral("type")).toString(QStringLiteral("movie")));
-        launchMedia(socket, ratingKey, kind);
-        return;
-    }
 
     if (module == QStringLiteral("game") || module == QStringLiteral("games") ||
         module == QStringLiteral("game_center")) {
@@ -2799,124 +2007,17 @@ QStringList ControlApiServer::requestedTypes(const QJsonObject &body) const {
         types << typesValue.toString();
     }
 
-    QStringList normalized;
-    for (QString type : types) {
+    for (QString &type : types)
         type = type.trimmed().toLower();
-        type.replace('-', '_');
-        type.replace(' ', '_');
-        if (type == QStringLiteral("games"))
-            type = QStringLiteral("game");
-        else if (type == QStringLiteral("movies"))
-            type = QStringLiteral("movie");
-        else if (type == QStringLiteral("tv") || type == QStringLiteral("tv_show") ||
-                 type == QStringLiteral("series") || type == QStringLiteral("shows"))
-            type = QStringLiteral("show");
-        else if (type == QStringLiteral("episodes"))
-            type = QStringLiteral("episode");
-        else if (type == QStringLiteral("videos"))
-            type = QStringLiteral("video");
-
-        if (type == QStringLiteral("game") || type == QStringLiteral("movie") ||
-            type == QStringLiteral("show") || type == QStringLiteral("episode") ||
-            type == QStringLiteral("video"))
-            normalized << type;
-    }
-
-    normalized.removeDuplicates();
-    if (normalized.isEmpty()) {
-        normalized << QStringLiteral("movie")
-                   << QStringLiteral("show")
-                   << QStringLiteral("episode")
-                   << QStringLiteral("video")
-                   << QStringLiteral("game");
-    }
-    return normalized;
+    return types;
 }
 
 bool ControlApiServer::wantsGames(const QStringList &types) const {
-    return types.contains(QStringLiteral("game"));
-}
-
-bool ControlApiServer::wantsMedia(const QStringList &types) const {
-    return types.contains(QStringLiteral("movie")) ||
-           types.contains(QStringLiteral("show")) ||
-           types.contains(QStringLiteral("episode")) ||
-           types.contains(QStringLiteral("video"));
+    return types.isEmpty() || types.contains(QStringLiteral("game")) || types.contains(QStringLiteral("games"));
 }
 
 QString ControlApiServer::percentDecode(const QString &value) const {
     return QString::fromUtf8(QUrl::fromPercentEncoding(value.toUtf8()).toUtf8());
-}
-
-void ControlApiServer::launchMedia(QTcpSocket *socket,
-                                   const QString &ratingKey,
-                                   const QString &kind) {
-    if (!m_mediaBackend) {
-        writeJson(socket, 409, {{"ok", false}, {"error", "media_backend_unavailable"}});
-        return;
-    }
-    if (m_mediaBackend->get_auth_state() != QStringLiteral("authed")) {
-        writeJson(socket, 409, {{"ok", false}, {"error", "media_provider_not_configured"}});
-        return;
-    }
-    if (ratingKey.trimmed().isEmpty()) {
-        writeJson(socket, 400, {{"ok", false}, {"error", "missing_rating_key"}});
-        return;
-    }
-
-    const QString requestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    QPointer<QTcpSocket> safeSocket(socket);
-    auto done = std::make_shared<bool>(false);
-
-    auto finish = [this, safeSocket, done](int statusCode, const QJsonObject &response) {
-        if (*done || !safeSocket)
-            return;
-        *done = true;
-        writeJson(safeSocket, statusCode, response);
-    };
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::apiLaunchStreamReady, socket,
-            [=](const QString &finishedRequestId,
-                const QVariantMap &launch,
-                const QString &url,
-                const QString &httpHeaderFields) {
-        if (finishedRequestId != requestId || *done)
-            return;
-
-        if (m_retroBackend && m_retroBackend->isRunning())
-            m_retroBackend->stop_game();
-
-        const float startSeconds = launch.value(QStringLiteral("view_offset_ms")).toInt() / 1000.0f;
-        const QString displayTitle = launch.value(QStringLiteral("title")).toString();
-        startApiTimeline(launch);
-        m_player->loadAndPlay(url, startSeconds, 0, -1, QStringList{}, false, -1, 0.0f,
-                              httpHeaderFields, false, QString{}, false, displayTitle);
-
-        finish(200, QJsonObject{
-            {"ok", true},
-            {"launch", QJsonObject::fromVariantMap(launch)},
-            {"status", playbackStatus()}
-        });
-    });
-
-    connect(m_mediaBackend, &EmbyJellyfinBackend::apiRequestFailed, socket,
-            [=](const QString &finishedRequestId, const QString &message) {
-        if (finishedRequestId != requestId || *done)
-            return;
-        finish(409, QJsonObject{
-            {"ok", false},
-            {"error", "launch_failed"},
-            {"message", message}
-        });
-    });
-
-    QTimer::singleShot(15000, socket, [=]() {
-        if (*done)
-            return;
-        finish(504, QJsonObject{{"ok", false}, {"error", "launch_timeout"}});
-    });
-
-    m_mediaBackend->api_prepare_media_launch(requestId, ratingKey, kind);
 }
 
 void ControlApiServer::launchGame(QTcpSocket *socket,
@@ -2977,49 +2078,8 @@ void ControlApiServer::launchGame(QTcpSocket *socket,
         finish(504, QJsonObject{{"ok", false}, {"error", "launch_timeout"}});
     });
 
-    if (m_player && m_player->isRunning()) {
-        const int pos = m_player->position();
-        const int dur = m_player->duration();
-        m_player->stop();
-        stopApiTimeline(pos, dur);
-    } else {
-        stopApiTimeline(0, 0);
-    }
+    if (m_player && m_player->isRunning()) m_player->stop();
     m_retroBackend->launch_game(systemId, path);
-}
-
-void ControlApiServer::startApiTimeline(const QVariantMap &launch) {
-    if (!m_apiTimelineRatingKey.isEmpty())
-        stopApiTimeline(m_player ? m_player->position() : 0,
-                        m_player ? m_player->duration() : 0);
-
-    m_apiTimelineRatingKey = launch.value(QStringLiteral("rating_key")).toString();
-    m_apiTimelinePartKey = launch.value(QStringLiteral("part_key")).toString();
-    if (m_apiTimelineRatingKey.isEmpty() || !m_mediaBackend)
-        return;
-    m_apiTimelineTimer->start();
-}
-
-void ControlApiServer::stopApiTimeline(int finalPositionMs, int finalDurationMs) {
-    if (m_apiTimelineRatingKey.isEmpty())
-        return;
-    sendApiTimeline(QStringLiteral("stopped"), finalPositionMs, finalDurationMs);
-    m_apiTimelineTimer->stop();
-    m_apiTimelineRatingKey.clear();
-    m_apiTimelinePartKey.clear();
-}
-
-void ControlApiServer::sendApiTimeline(const QString &state, int positionMs, int durationMs) {
-    if (!m_mediaBackend || m_apiTimelineRatingKey.isEmpty())
-        return;
-
-    const int pos = positionMs >= 0 ? positionMs : (m_player ? m_player->position() : 0);
-    const int dur = durationMs >= 0 ? durationMs : (m_player ? m_player->duration() : 0);
-    if (state == QStringLiteral("playing") && pos <= 0)
-        return;
-
-    m_mediaBackend->update_timeline(m_apiTimelineRatingKey, m_apiTimelinePartKey,
-                                    state, pos, dur);
 }
 
 void ControlApiServer::writeBytes(QTcpSocket *socket,

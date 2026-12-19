@@ -54,17 +54,11 @@ FocusScope {
     // ---
 
     // Header
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
+    RetroFrame {
+        id: chrome
         title: moduleRoot.moduleName
         subtitle: browseRoot.serverName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
     }
-
     // Loading Indicator
     Text {
         visible: libraryRows.length === 0
@@ -79,12 +73,8 @@ FocusScope {
     ListView {
         id: libraryList
         model: libraryRows
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop //120
-        anchors.leftMargin: root.contentLeft //74
-        width: root.contentWidth //492
-        height: root.contentHeight //252
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
         clip: true
         focus: true
 
@@ -119,53 +109,14 @@ FocusScope {
             }
         }
 
-        delegate: Item {
-            width: libraryList.width
-            height: root.menuRowHeight //28
-
-            Item {
-                id: textClip
-                width: Math.min(rowText.implicitWidth, libraryList.width)
-                height: parent.height
-                clip: true
-
-                Rectangle {
-                    color: root.accentColor
-                    anchors.fill: rowText
-                    visible: libraryList.currentIndex === index
-                }
-
-                Text {
-                    id: rowText
-                    text: modelData.title || ""
-                    color: libraryList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 0
-                    topPadding: root.sh * 0.0041667 //2
-                    leftPadding: root.sw * 0.009375 //6
-                    rightPadding: root.sw * 0.009375 //6
-                    bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-
-                SequentialAnimation {
-                    running: (libraryList.currentIndex === index) &&
-                             (rowText.implicitWidth > textClip.width)
-                    loops: Animation.Infinite
-                    onRunningChanged: if (!running) rowText.x = 0
-                    PauseAnimation { duration: 1500 }
-                    NumberAnimation {
-                        target: rowText; property: "x"
-                        to: textClip.width - rowText.implicitWidth
-                        duration: Math.abs(to) * 20
-                    }
-                    PauseAnimation { duration: 2000 }
-                    PropertyAction { target: rowText; property: "x"; value: 0 }
-                }
-            }
+        delegate: RetroRow {
+            band: index%2 === 0
+            unit: chrome.unit; height: chrome.row
+            selected: libraryList.currentIndex === index
+            symbol: "vod"
+            label: modelData.title || ""
+            detail: modelData.detail || modelData.description || ""
+            arrow: true
         }
     }
-
 }

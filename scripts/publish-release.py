@@ -118,7 +118,7 @@ def publish(config, assets, notes, commit):
     else:
         if not existing:
             gh('release', 'create', tag, '--repo', repository, '--verify-tag', '--draft',
-               '--latest=false', '--title', 'Tater Tube ' + tag, '--notes-file', str(notes))
+               '--latest=false', '--title', 'Tater Tube Retro ' + tag, '--notes-file', str(notes))
         # Upload everything while draft; incomplete builds never become an update feed.
         for path in sorted(assets.iterdir()):
             gh('release', 'upload', tag, str(path), '--repo', repository, '--clobber')

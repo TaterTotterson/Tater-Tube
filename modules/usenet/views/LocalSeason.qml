@@ -59,15 +59,6 @@ FocusScope {
         return title;
     }
 
-    function seasonSubtitle() {
-        var parts = [];
-        if ((item.title || "") !== "")
-            parts.push(item.title);
-        if (episodes.length > 0)
-            parts.push(episodes.length + (episodes.length === 1 ? " EPISODE" : " EPISODES"));
-        return parts.join(" - ");
-    }
-
     function playEpisode(row) {
         if (!row)
             return;
@@ -158,18 +149,19 @@ FocusScope {
     }
     Keys.onLeftPressed: {
         if (focusRow === 1 && episodeList.count > 0) {
-            var rows = Math.max(1, Math.floor(episodeList.height / (root.sh * 0.0583333)) - 1);
+            var rows = Math.max(1, Math.floor(episodeList.height / chrome.row) - 1);
             episodeList.currentIndex = Math.max(0, episodeList.currentIndex - rows);
             episodeList.positionViewAtIndex(episodeList.currentIndex, ListView.Contain);
         }
     }
     Keys.onRightPressed: {
         if (focusRow === 1 && episodeList.count > 0) {
-            var rows = Math.max(1, Math.floor(episodeList.height / (root.sh * 0.0583333)) - 1);
+            var rows = Math.max(1, Math.floor(episodeList.height / chrome.row) - 1);
             episodeList.currentIndex = Math.min(episodeList.count - 1, episodeList.currentIndex + rows);
             episodeList.positionViewAtIndex(episodeList.currentIndex, ListView.Contain);
         }
     }
+    Keys.onEnterPressed: focusRow === 0 ? playBestEpisode() : playEpisode(episodes[episodeList.currentIndex])
     Keys.onReturnPressed: {
         if (focusRow === 0) {
             playBestEpisode();
@@ -178,7 +170,12 @@ FocusScope {
         }
     }
     Keys.onPressed: function (event) {
-        if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
+        if (event.key === Qt.Key_X && chrome.xAction) {
+            if (hasResume(highlighted))
+                playEpisode(Object.assign({},highlighted,{viewOffset:0,viewOffsetSeconds:0}))
+            else playBestEpisode();
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
             goBack();
             event.accepted = true;
         }
@@ -196,219 +193,40 @@ FocusScope {
         color: root.staticBackgroundEnabled ? "transparent" : root.surfaceColor
     }
 
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
-        title: moduleRoot.moduleName
+    readonly property var suggested: bestEpisode(episodes)
+    readonly property var highlighted: (focusRow === 0 ? suggested : episodes[episodeList.currentIndex]) || ({})
+    RetroFrame {
+        id: chrome
+        title: "Episodes"
         subtitle: libraryName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop
-        anchors.leftMargin: root.headerLeft
+        action: highlighted.type === "localFolder" ? "Open" : hasResume(highlighted) ? "Resume" : "Play"
+        xAction: hasResume(highlighted) ? "Restart"
+                 : focusRow && suggested && highlighted.streamUrl !== suggested.streamUrl
+                   ? (hasResume(suggested) ? "Resume" : "Play first") : ""
+        notice: isLoading ? "Loading..." : errorText
     }
-
-    Text {
-        visible: isLoading
-        text: "LOADING..."
-        color: root.tertiaryColor
-        font.family: root.globalFont
-        anchors.centerIn: parent
-        font.pixelSize: root.uiFont(0.05)
+    MediaBanner {
+        id: banner
+        frame: chrome
+        heading: item.title || "Season"
+        title: showTitle || item.seriesTitle || ""
+        summary: episodes.length + (episodes.length === 1 ? " episode" : " episodes")
+        selected: focusRow === 0
+        action: suggested ? (hasResume(suggested) ? "Resume " : "Play ") + episodeLabel(suggested) : "Open"
+        picture: highlighted.episodeStill || item.backdrop || highlighted.backdrop
+                 || item.seasonPoster || item.poster || item.seriesPoster || ""
+        fit: !(highlighted.episodeStill || item.backdrop || highlighted.backdrop)
+        column: "Episode title"; status: "Status"
     }
-
-    Item {
-        visible: !isLoading
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
-        clip: true
-
-        Row {
-            id: seasonDetails
-            height: root.sh * 0.1916667
-            spacing: root.sw * 0.0375
-
-            Rectangle {
-                color: focusRow === 0 ? root.accentColor : root.surfaceColor
-                border.color: focusRow === 0 ? root.accentColor : root.tertiaryColor
-                width: root.sw * 0.1875
-                height: root.sh * 0.1166667
-                border.width: root.sh * 0.003125
-
-                Text {
-                    anchors.centerIn: parent
-                    text: {
-                        for (var i = 0; i < seasonRoot.episodes.length; i++) {
-                            if (seasonRoot.hasResume(seasonRoot.episodes[i]))
-                                return "RSUM \u25BA";
-                        }
-                        return "PLAY \u25BA";
-                    }
-                    color: focusRow === 0 ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.pixelSize: root.uiFont(0.05)
-                }
-            }
-
-            Column {
-                topPadding: root.sh * 0.0083333
-                width: root.sw * 0.54375
-                spacing: root.sh * 0.0166667
-
-                Text {
-                    text: showTitle || item.title || ""
-                    color: root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    width: parent.width
-                    font.pixelSize: root.uiFont(0.05)
-                }
-
-                Text {
-                    text: seasonSubtitle()
-                    color: root.secondaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    elide: Text.ElideRight
-                    width: parent.width
-                    font.pixelSize: root.uiFont(0.0333333)
-                }
-            }
-        }
-
-        Text {
-            id: seasonError
-            visible: errorText !== ""
-            anchors.top: seasonDetails.bottom
-            text: errorText
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            leftPadding: root.sw * 0.009375
-            font.pixelSize: root.uiFont(0.0291667)
-        }
-
-        Text {
-            id: episodeListLabel
-            visible: episodes.length > 0
-            anchors.top: seasonError.visible ? seasonError.bottom : seasonDetails.bottom
-            text: "Episodes:"
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            anchors.topMargin: root.sh * 0.0145833
-            leftPadding: root.sw * 0.009375
-            rightPadding: root.sw * 0.009375
-            font.pixelSize: root.uiFont(0.0291667)
-        }
-
-        ListView {
-            id: episodeList
-            visible: episodes.length > 0
-            model: episodes
-            anchors.top: episodeListLabel.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.topMargin: root.sh * 0.0145833
-            height: root.sh * 0.2916667
-            clip: true
-
-            delegate: ScrollingRow {
-                required property var modelData
-                required property int index
-
-                list: episodeList
-                rowIndex: index
-                focused: focusRow === 1
-                text: seasonRoot.episodeLabel(modelData)
-                detail: (modelData.type || "") === "localFolder" ? "OPEN" : (seasonRoot.hasResume(modelData) ? "RSUM" : (modelData.durationDisplay || modelData.sizeText || ""))
-            }
-        }
-    }
-
-    component ScrollingRow: Item {
-        id: rowRoot
-
-        property var list
-        property int rowIndex: -1
-        property bool focused: true
-        property string text: ""
-        property string detail: ""
-        readonly property bool selected: list.currentIndex === rowIndex && focused
-
-        width: list.width
-        height: root.menuRowHeight
-
-        Item {
-            id: textClip
-            width: Math.min(rowText.implicitWidth + detailText.width + root.sw * 0.035, parent.width)
-            height: parent.height
-            clip: true
-
-            Rectangle {
-                color: root.accentColor
-                anchors.fill: rowText
-                visible: selected
-            }
-
-            Text {
-                id: rowText
-                text: rowRoot.text
-                color: rowRoot.selected ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                x: 0
-                topPadding: root.sh * 0.0041667
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                bottomPadding: root.sh * 0.00625
-                font.pixelSize: root.uiFont(0.05)
-            }
-
-            SequentialAnimation {
-                running: rowRoot.selected && rowText.implicitWidth > textClip.width
-                loops: Animation.Infinite
-                onRunningChanged: if (!running)
-                    rowText.x = 0
-                PauseAnimation {
-                    duration: 1500
-                }
-                NumberAnimation {
-                    target: rowText
-                    property: "x"
-                    to: textClip.width - rowText.implicitWidth
-                    duration: Math.abs(to) * 20
-                }
-                PauseAnimation {
-                    duration: 2000
-                }
-                PropertyAction {
-                    target: rowText
-                    property: "x"
-                    value: 0
-                }
-            }
-        }
-
-        Text {
-            id: detailText
-            visible: rowRoot.detail !== ""
-            text: rowRoot.detail
-            color: rowRoot.selected ? root.secondaryColor : root.tertiaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            anchors.rightMargin: root.sw * 0.009375
-            horizontalAlignment: Text.AlignRight
-            width: root.sw * 0.16
-            elide: Text.ElideRight
-            font.pixelSize: root.uiFont(0.032)
+    ListView {
+        id: episodeList
+        x: chrome.inset; y: banner.y+banner.height
+        width: chrome.span; height: chrome.space-banner.height
+        model: episodes; clip: true
+        delegate: ProgramRow {
+            unit: chrome.unit; height: chrome.row
+            selected: seasonRoot.focusRow === 1 && episodeList.currentIndex === index
+            label: seasonRoot.episodeLabel(modelData)
         }
     }
 }

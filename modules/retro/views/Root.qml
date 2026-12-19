@@ -17,26 +17,61 @@ FocusScope {
     property var systems: []
     property var games: []
     property var gameRows: []
+    property string serverNotice: ""
+    property var requestedGame: navParams.recommendation || null
+    property var focusedGame: gameRows[gameList.currentIndex] || ({})
+    property string cover: ""
+    onFocusedGameChanged: {
+        cover = ""
+        if ((focusedGame.pixelArt || focusedGame.art)) coverTimer.restart()
+        else coverTimer.stop()
+    }
+    Timer {
+        id: coverTimer
+        interval: 175
+        onTriggered: retroBackend.game_art(focusedGame.pixelArt || focusedGame.art)
+    }
+    function refreshServerSystems() {
+        var id = selectedSystemId
+        systems = retroBackend.server_systems()
+        for (var i = 0; i < systems.length; ++i)
+            if (systems[i].id === id) { currentSystemIndex = i; break }
+    }
+    function toggleFavorite() {
+        if (!focusedGame.id || focusedGame.rowType !== "game") return
+        var index = gameList.currentIndex
+        var next = !focusedGame.favorite
+        retroBackend.favorite_game(focusedGame.activityId || focusedGame.id, next)
+        games[focusedGame.gameIndex].favorite = next
+        if (selectedSystemId === "favorites" && !next)
+            games.splice(focusedGame.gameIndex, 1)
+        refreshServerSystems()
+        if (games.length === 0) {
+            mode = "systems"
+            systemList.currentIndex = 0
+            return
+        }
+        buildGameRows()
+        setGameRowIndex(index)
+    }
     property int currentSystemIndex: 0
     property int currentGameIndex: 0
-    property int setupRow: 0
-    property bool mounting: false
-    property bool automaticMountAttempted: false
     property string messageReturnMode: ""
     property string selectedSystemId: ""
     property string selectedSystemTitle: ""
     property string currentGameFolder: ""
     property bool gameSessionActive: false
     property bool preparingPort: false
+    readonly property bool showingTransfer: mode === "loading" && preparingPort
+    readonly property bool showingLibrary: mode === "loading" && !preparingPort
     property string downloadTitle: ""
+    property string portSetupPhase: ""
     property real downloadReceived: 0
     property real downloadTotal: 0
     property real downloadSpeed: 0
     property bool downloadingRom: false
-    property bool scanningLibrary: false
-    property int loadingFrame: 0
-    property string scanProgressMessage: "READING GAME FOLDERS..."
-    property bool savingSetup: false
+    property bool scanningLibrary: true
+    property int loadingFrame: 8
     property var pendingGameActivity: ({})
 
     focus: true
@@ -58,7 +93,7 @@ FocusScope {
     }
 
     function keepDirectoryStructure() {
-        return truthySetting("keep_directory_structure", false)
+        return selectedSystemId !== "favorites" && selectedSystemId !== "recent" && truthySetting("keep_directory_structure", false)
     }
 
     function normalizedFolder(folder) {
@@ -168,118 +203,18 @@ FocusScope {
         currentGameIndex = next
     }
 
-    function focusSetupRow() {
-        if (setupRow === 0) hostField.forceInputFocus()
-        else if (setupRow === 1) shareField.forceInputFocus()
-        else if (setupRow === 2) pathField.forceInputFocus()
-        else if (setupRow === 3) userField.forceInputFocus()
-        else if (setupRow === 4) passwordField.forceInputFocus()
-        else connectButton.forceActiveFocus()
-    }
-
-    function setupPrevious() {
-        if (setupRow > 0) {
-            setupRow--
-            focusSetupRow()
+    function refresh() {
+        if (!retroBackend.get_setup_status().paired) {
+            mode = "message"
+            statusText = "PAIR IN SETTINGS > TATER TUBE SERVER"
+            return
         }
-    }
-
-    function setupNext() {
-        if (setupRow < 5) {
-            setupRow++
-            focusSetupRow()
-        }
-    }
-
-    function showSetup(message) {
-        var status = retroBackend.get_setup_status()
-        hostField.text = status.host || "retronas.local"
-        shareField.text = status.share || "retronas"
-        pathField.text = status.remotePath || "roms"
-        userField.text = status.username || ""
-        passwordField.text = settingValue("retronas_password", "")
-        statusText = message || "ENTER RETRONAS INFO"
-        mounting = false
-        mode = "setup"
-        setupFocusTimer.restart()
-    }
-
-    function loadSystems() {
-        var status = retroBackend.get_setup_status()
-        var cached = status.gameCacheAvailable === true
+        scanningLibrary = true
+        statusText = "LOADING GAME LIBRARY"
+        loadingFrame = 8
         mode = "loading"
-        scanningLibrary = !cached
-        scanProgressMessage = "READING GAME FOLDERS..."
-        statusText = cached ? "LOADING GAME LIBRARY" : "SCANNING GAME LIBRARY"
         retroBackend.load_systems()
     }
-
-    function refresh() {
-        var status = retroBackend.get_setup_status()
-        if (!status.retroarchAvailable && !status.portsAvailable) {
-            mode = "message"
-            statusText = "NO GAME RUNTIME IS AVAILABLE"
-            return
-        }
-        if (!automaticMountAttempted
-                && (status.localPath || "") === ""
-                && (status.host || "") !== "") {
-            automaticMountAttempted = true
-            mounting = true
-            scanningLibrary = false
-            statusText = "CONNECTING TO RETRONAS..."
-            mode = "loading"
-            retroBackend.mount_retronas(
-                status.host || "",
-                status.share || "retronas",
-                status.remotePath || "roms",
-                status.username || "",
-                settingValue("retronas_password", ""))
-            return
-        }
-        if (!status.gamesRootExists) {
-            if (!status.portsReady) {
-                showSetup("ENTER RETRONAS INFO")
-                return
-            }
-        }
-        loadSystems()
-    }
-
-    function saveSetup() {
-        if (mounting) return
-        var host = (hostField.text || "").trim()
-        var share = (shareField.text || "").trim()
-        var remotePath = (pathField.text || "").trim()
-        var username = (userField.text || "").trim()
-        var password = passwordField.text || ""
-
-        if (host === "") {
-            statusText = "ENTER RETRONAS ADDRESS"
-            setupRow = 0
-            focusSetupRow()
-            return
-        }
-        if (share === "") share = "retronas"
-        if (remotePath === "") remotePath = "roms"
-
-        // Saving emits one notification per field. Suppress intermediate
-        // refreshes so Connect uses the complete new configuration once.
-        savingSetup = true
-        appCore.save_setting(moduleId, "retronas_host", host)
-        appCore.save_setting(moduleId, "retronas_share", share)
-        appCore.save_setting(moduleId, "retronas_path", remotePath)
-        appCore.save_setting(moduleId, "retronas_username", username)
-        appCore.save_setting(moduleId, "retronas_password", password)
-        savingSetup = false
-
-        automaticMountAttempted = true
-        mounting = true
-        scanningLibrary = false
-        statusText = "MOUNTING RETRONAS..."
-        retroBackend.mount_retronas(host, share, remotePath, username, password)
-    }
-
     function selectSystem(index) {
         if (index < 0 || index >= systems.length) return
         messageReturnMode = "systems"
@@ -289,9 +224,10 @@ FocusScope {
         selectedSystemId = system.id || ""
         selectedSystemTitle = system.label || "RETRO"
         currentGameFolder = ""
-        mode = "loading"
         scanningLibrary = false
         statusText = "LOADING " + selectedSystemTitle
+        loadingFrame = 8
+        mode = "loading"
         retroBackend.load_games(selectedSystemId)
     }
 
@@ -311,14 +247,14 @@ FocusScope {
         messageReturnMode = "games"
         var title = row.title || "GAME"
         statusText = "LOADING " + title
-        mode = "loading"
-        scanningLibrary = false
         gameSessionActive = true
+        scanningLibrary = false
+        mode = "loading"
         var activityMetadata = {
             action: "launched",
             module_id: moduleId,
-            system_id: row.portId ? "ports" : selectedSystemId,
-            system_name: row.portId ? "Ports" : selectedSystemTitle
+            system_id: row.portId ? "ports" : (row.system || selectedSystemId),
+            system_name: row.portId ? "Ports" : (row.systemName || selectedSystemTitle)
         }
         if (row.portId)
             activityMetadata.port_id = row.portId
@@ -331,12 +267,12 @@ FocusScope {
         if (row.portId)
             retroBackend.launch_port(row.portId, row.romPath || "")
         else
-            retroBackend.launch_game(selectedSystemId, row.path || "")
+            retroBackend.launch_game(row.system || selectedSystemId, row.path || "")
     }
 
     function pageGameList(direction) {
         if (gameRows.length === 0) return
-        var rowHeight = root.sh * 0.0583333
+        var rowHeight = chrome.row
         var rows = Math.max(1, Math.floor(gameList.height / rowHeight) - 1)
         var next = Math.max(0, Math.min(gameList.count - 1, gameList.currentIndex + direction * rows))
         setGameRowIndex(next)
@@ -372,20 +308,23 @@ FocusScope {
     }
 
     Keys.onPressed: function(event) {
+        if (mode === "loading" && !preparingPort
+                && (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back)) {
+            if (!scanningLibrary && !gameSessionActive && systems.length > 0) {
+                requestedGame = null
+                mode = "systems"
+            } else {
+                goBack()
+            }
+            event.accepted = true
+            return
+        }
         if (mode === "loading" && preparingPort
                 && (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back)) {
             retroBackend.stop_game()
             event.accepted = true
             return
         }
-        if (mode === "setup") {
-            if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back) {
-                goBack()
-                event.accepted = true
-            }
-            return
-        }
-
         if (mode === "systems") {
             if (event.key === Qt.Key_Up) {
                 systemList.currentIndex = Math.max(0, systemList.currentIndex - 1)
@@ -406,7 +345,10 @@ FocusScope {
         }
 
         if (mode === "games") {
-            if (event.key === Qt.Key_Up) {
+            if ((event.key === Qt.Key_Menu || event.key === Qt.Key_F)) {
+                if (!event.isAutoRepeat) toggleFavorite()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Up) {
                 setGameRowIndex(gameList.currentIndex - 1)
                 event.accepted = true
             } else if (event.key === Qt.Key_Down) {
@@ -456,13 +398,6 @@ FocusScope {
     }
 
     Timer {
-        id: setupFocusTimer
-        interval: 1
-        repeat: false
-        onTriggered: focusSetupRow()
-    }
-
-    Timer {
         id: settingsRefreshTimer
         interval: 1
         repeat: false
@@ -472,45 +407,46 @@ FocusScope {
     Timer {
         interval: 90
         repeat: true
-        running: mode === "loading"
-        onTriggered: loadingFrame = (loadingFrame + 1) % 120
+        running: mode === "loading" && root.menuAnimationsActive !== false
+        onTriggered: ++loadingFrame
     }
 
     Connections {
         target: retroBackend
 
-        function onLibraryScanProgress(message) {
-            if (scanningLibrary && mode === "loading") scanProgressMessage = message
+        function onArtworkReady(art, url) {
+            if (focusedGame.pixelArt === art) {
+                if (url) cover = url
+                else if (focusedGame.art) retroBackend.game_art(focusedGame.art)
+            } else if (focusedGame.art === art && !cover) cover = url
         }
-
-        function onMountFinished(ok, message) {
-            mounting = false
-            if (!ok) {
-                scanningLibrary = false
-                statusText = message || "RETRONAS MOUNT FAILED"
-                mode = "setup"
-                setupFocusTimer.restart()
-                return
-            }
-            loadSystems()
-        }
-
+        function onServerMessage(message) { serverNotice = message }
         function onSystemsLoaded(items) {
             scanningLibrary = false
-            systems = sortedItems(items, "label")
+            systems = items
             if (systems.length === 0) {
                 mode = "message"
-                statusText = "NO SUPPORTED ROM FOLDERS"
+                statusText = "NO COMPATIBLE GAMES ON SERVER"
                 return
             }
             mode = "systems"
             currentSystemIndex = Math.min(currentSystemIndex, systems.length - 1)
             systemList.currentIndex = currentSystemIndex
+            if (requestedGame) {
+                for (var i = 0; i < systems.length; ++i) {
+                    if (systems[i].id === requestedGame.gameSystem) {
+                        selectSystem(i)
+                        return
+                    }
+                }
+                requestedGame = null
+                serverNotice = "PICK NO LONGER AVAILABLE"
+            }
         }
 
         function onGamesLoaded(items) {
             scanningLibrary = false
-            games = sortedItems(items, "title")
+            games = selectedSystemId === "recent" ? items.slice() : sortedItems(items, "title")
             currentGameFolder = ""
             buildGameRows()
             if (gameRows.length === 0) {
@@ -521,16 +457,44 @@ FocusScope {
             mode = "games"
             currentGameIndex = 0
             setGameRowIndex(0)
+            if (requestedGame) {
+                var id = requestedGame.id
+                requestedGame = null
+                for (var j = 0; j < games.length; ++j)
+                    if (games[j].id === id) {
+                        currentGameFolder = normalizedFolder(games[j].folder)
+                        buildGameRows()
+                        for (var k = 0; k < gameRows.length; ++k)
+                            if (gameRows[k].id === id) {
+                                setGameRowIndex(k)
+                                launchSelectedGame()
+                                return
+                            }
+                        break
+                    }
+                serverNotice = "PICK NO LONGER AVAILABLE"
+            }
         }
 
         function onDownloadProgress(received, total, bytesPerSecond) {
             if (!preparingPort) return
+            portSetupPhase = ""
             downloadingRom = true
             downloadReceived = received
             downloadTotal = total
             downloadSpeed = bytesPerSecond
         }
+        function onPortSetupProgress(phase, received, total) {
+            if (!preparingPort) return
+            portSetupPhase = phase
+            downloadingRom = false
+            downloadReceived = received
+            downloadTotal = total
+            downloadSpeed = 0
+        }
         function onGamePreparing(title) {
+            loadingFrame = 0
+            portSetupPhase = ""
             downloadTitle = title || "GAME"
             downloadReceived = 0
             downloadTotal = 0
@@ -556,6 +520,16 @@ FocusScope {
         }
 
         function onGameFinished() {
+            refreshServerSystems()
+            if (mode === "playing" && selectedSystemId) {
+                var selected = focusedGame.activityId || focusedGame.id
+                var folder = currentGameFolder
+                retroBackend.load_games(selectedSystemId)
+                currentGameFolder = folder
+                buildGameRows()
+                for (var i = 0; i < gameRows.length; ++i)
+                    if ((gameRows[i].activityId || gameRows[i].id) === selected) { setGameRowIndex(i); break }
+            }
             preparingPort = false
             gameSessionActive = false
             if (mode === "playing" || mode === "loading")
@@ -575,17 +549,8 @@ FocusScope {
     Connections {
         target: appCore
         function onModuleSettingChanged(mid, key, value) {
-            if (mid !== retroRoot.moduleId)
-                return
-            if (key !== "retronas_host" && key !== "retronas_share"
-                    && key !== "retronas_path" && key !== "retronas_username"
-                    && key !== "retronas_password" && key !== "local_path"
-                    && key !== "ports_path")
-                return
-            if (savingSetup)
-                return
-            automaticMountAttempted = false
-            if (mode === "setup" || mode === "message")
+            if (mid === "com.240mp.usenet" && key === "tater_server_token"
+                    || mid === retroRoot.moduleId && key === "ports_path")
                 settingsRefreshTimer.restart()
         }
     }
@@ -603,138 +568,15 @@ FocusScope {
     }
 
     AppBar {
+        visible: !chrome.visible
         iconSource: moduleIcon
         iconHeight: root.sh * 0.075
         title: moduleName
-        subtitle: mode === "games" || preparingPort ? selectedSystemTitle : "RETRONAS"
+        subtitle: mode === "games" || preparingPort ? selectedSystemTitle : "Tater Tube Server"
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.topMargin: root.headerTop
         anchors.leftMargin: root.headerLeft
-    }
-
-    RomDownloadScreen {
-        visible: mode === "loading" && preparingPort
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: root.sh * 0.075
-        width: root.sw * 0.78
-        height: root.sh * 0.49
-        gameTitle: downloadTitle
-        received: downloadReceived
-        total: downloadTotal
-        speed: downloadSpeed
-        downloading: downloadingRom
-        primaryColor: root.primaryColor
-        secondaryColor: root.secondaryColor
-        accentColor: root.accentColor
-        fontFamily: root.globalFont
-        frame: loadingFrame
-    }
-
-    Item {
-        id: loadingScreen
-        visible: mode === "loading" && !preparingPort
-        anchors.centerIn: parent
-        width: root.sw * 0.72
-        height: root.sh * 0.42
-
-        Item {
-            id: scanSpinner
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            width: root.sh * 0.15
-            height: width
-
-            Repeater {
-                model: 12
-
-                Rectangle {
-                    required property int index
-                    readonly property real markerAngle: index * Math.PI / 6
-                    readonly property int markerAge: (index - (loadingFrame % 12) + 12) % 12
-                    width: root.sh * 0.012
-                    height: root.sh * 0.035
-                    radius: width / 2
-                    x: scanSpinner.width / 2
-                       + Math.sin(markerAngle) * root.sh * 0.055 - width / 2
-                    y: scanSpinner.height / 2
-                       - Math.cos(markerAngle) * root.sh * 0.055 - height / 2
-                    rotation: index * 30
-                    color: markerAge < 3 ? root.accentColor : root.primaryColor
-                    opacity: markerAge === 0 ? 1.0
-                             : markerAge === 1 ? 0.72
-                             : markerAge === 2 ? 0.45 : 0.18
-                }
-            }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: root.sh * 0.047
-                height: width
-                radius: width / 2
-                color: "transparent"
-                border.width: Math.max(2, root.sh * 0.004)
-                border.color: root.secondaryColor
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: parent.width * 0.32
-                    height: width
-                    radius: width / 2
-                    color: root.accentColor
-                }
-            }
-        }
-
-        Text {
-            anchors.top: scanSpinner.bottom
-            anchors.topMargin: root.sh * 0.025
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width
-            text: statusText
-            color: root.primaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            font.pixelSize: root.uiFont(0.042)
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-        }
-
-        Text {
-            anchors.bottom: scanTrack.top
-            anchors.bottomMargin: root.sh * 0.018
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width
-            text: preparingPort ? "FIRST RUN CAN TAKE MINUTES\nHOME TO CANCEL"
-                                : scanningLibrary ? scanProgressMessage : "PLEASE WAIT..."
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            font.pixelSize: root.uiFont(0.026)
-            horizontalAlignment: Text.AlignHCenter
-        }
-
-        Rectangle {
-            id: scanTrack
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width * 0.62
-            height: Math.max(4, root.sh * 0.008)
-            radius: height / 2
-            color: root.secondaryColor
-            opacity: 0.42
-            clip: true
-
-            Rectangle {
-                width: scanTrack.width * 0.28
-                height: parent.height
-                radius: height / 2
-                x: ((loadingFrame % 40) / 39) * (scanTrack.width + width) - width
-                color: root.accentColor
-                opacity: 1.0
-            }
-        }
     }
 
     Text {
@@ -750,224 +592,164 @@ FocusScope {
         font.pixelSize: root.uiFont(0.045)
     }
 
-    Column {
-        id: setupForm
-        visible: mode === "setup"
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.handheldUi ? root.contentTop : root.sh * 0.22
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        spacing: root.sh * 0.018
+    function systemCount(system) {
+        const value = system.gameCount
+        if (value === undefined || value === null || value === "" || !isFinite(value) || value < 0)
+            return "--"
+        return Number(value).toLocaleString(Qt.locale(), "f", 0)
+    }
 
-        Text {
-            text: statusText
-            color: root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            font.pixelSize: root.uiFont(0.031)
-            width: setupForm.width
-            elide: Text.ElideRight
-        }
+    RetroFrame {
+        id: chrome
+        visible: mode === "systems" || mode === "games" || mode === "loading"
+        title: moduleName
+        subtitle: mode === "systems" ? "Tater Tube Server"
+                  : showingLibrary && scanningLibrary ? "Systems" : selectedSystemTitle
+        headerSymbol: mode === "loading" ? "games" : "back"
+        back: showingTransfer ? "Cancel" : "Back"
+        backButton: showingTransfer && root.handheldUi ? "Home" : keys.back || "Esc"
+        showStatusLight: mode === "loading"
+        action: mode === "games" && focusedGame.rowType === "game" ? "Play" : "Open"
+        notice: mode === "loading" ? "Tater Tube Server" : serverNotice
+        extraButton: "Menu / F"
+        extraAction: mode === "games" && focusedGame.rowType === "game" ? "Favorite" : ""
+    }
 
-        SetupField {
-            id: hostField
-            label: "RETRONAS ADDRESS"
-            selected: setupRow === 0
-        }
-        SetupField {
-            id: shareField
-            label: "SHARE"
-            selected: setupRow === 1
-        }
-        SetupField {
-            id: pathField
-            label: "RETRONAS ROM PATH"
-            selected: setupRow === 2
-        }
-        SetupField {
-            id: userField
-            label: "USERNAME"
-            selected: setupRow === 3
-        }
-        SetupField {
-            id: passwordField
-            label: "PASSWORD"
-            selected: setupRow === 4
-            password: true
-        }
-
-        Rectangle {
-            id: connectButton
-            width: setupForm.width
-            height: root.menuRowHeight
-            color: setupRow === 5 ? root.accentColor : "transparent"
-            focus: setupRow === 5
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: root.sw * 0.009375
-                text: mounting ? "MOUNTING..." : "CONNECT"
-                color: setupRow === 5 ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                font.pixelSize: root.uiFont(0.05)
-            }
-
-            Keys.onUpPressed: setupPrevious()
-            Keys.onDownPressed: setupNext()
-            Keys.onReturnPressed: saveSetup()
-            Keys.onEnterPressed: saveSetup()
+    SectionPanel {
+        id: gamesPanel
+        active: (mode === "games" || showingTransfer) && focusedGame.rowType === "game"
+        opacity: showingTransfer ? 0.27 : 1
+        frame: chrome
+        section: "games"
+        fraction: .38
+        picture: cover
+        heading: focusedGame.systemName || selectedSystemTitle
+        title: focusedGame.title || ""
+        summaryLines: 6
+        summary: {
+            if (!active) return ""
+            const seconds = focusedGame.seconds || 0
+            const played = focusedGame.recent ? (seconds < 60 ? "<1m played" : Math.floor(seconds / 3600)
+                         + "h " + Math.floor(seconds / 60) % 60 + "m played") : "Not played yet"
+            return [[focusedGame.genre, focusedGame.year].filter(Boolean).join(" • "), played,
+                    focusedGame.description].filter(Boolean).join("\n")
         }
     }
 
     ListView {
         id: systemList
-        visible: mode === "systems"
+        objectName: "systemList"
+        visible: mode === "systems" || (showingLibrary && !scanningLibrary)
+        opacity: showingLibrary ? .23 : 1
+        interactive: mode === "systems"
         model: systems
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span
+        height: chrome.space
         clip: true
-        focus: visible
+        focus: mode === "systems"
         onCurrentIndexChanged: currentSystemIndex = currentIndex
-
-        delegate: Item {
-            width: systemList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: systemText
-                color: root.accentColor
-                visible: systemList.currentIndex === index
-            }
-
-            Text {
-                id: systemText
-                text: (modelData.label || "SYSTEM") + "  " + (modelData.gameCount || 0)
-                color: systemList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
-            }
+        delegate: RetroRow {
+            selected: systemList.currentIndex === index
+            label: modelData.label || "System"
+            detail: retroRoot.systemCount(modelData)
+            unit: chrome.unit; height: chrome.row
+            band: index % 2 === 0
         }
     }
 
     ListView {
         id: gameList
-        visible: mode === "games"
+        objectName: "gameList"
+        visible: mode === "games" || showingTransfer
+        opacity: showingTransfer ? 0.27 : 1
+        interactive: !showingTransfer
         model: gameRows
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
+        x: chrome.inset; y: chrome.bodyTop
+        width: gamesPanel.listWidth
+        height: chrome.space
         clip: true
-        focus: visible
+        focus: mode === "games"
         onCurrentIndexChanged: currentGameIndex = currentIndex
+        delegate: RetroRow {
+            selected: gameList.currentIndex === index
+            symbol: modelData.favorite ? "star" : modelData.rowType === "folder" ? "local" : ""
+            label: (modelData.title || "Game") + (modelData.status ? "  [" + modelData.status + "]" : "")
+            unit: chrome.unit; height: chrome.row
+            band: index % 2 === 0
+        }
+    }
 
-        delegate: Item {
-            width: gameList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: gameText
-                color: root.accentColor
-                visible: gameList.currentIndex === index
+    Loader {
+        active: showingLibrary && scanningLibrary && !!navParams.homeRows
+        anchors.fill: parent
+        opacity: .23
+        sourceComponent: Item {
+            Column {
+                x: chrome.inset; y: chrome.bodyTop
+                width: chrome.span * .52 - chrome.gap
+                height: chrome.space
+                clip: true
+                Repeater {
+                    model: retroRoot.navParams.homeRows || []
+                    RetroRow {
+                        required property var modelData
+                        selected: modelData.symbol === "games"
+                        label: modelData.label
+                        symbol: modelData.symbol
+                        arrow: true
+                        size: 4.66
+                        unit: chrome.unit
+                        width: parent.width; height: chrome.row
+                    }
+                }
             }
-
-            Text {
-                id: gameText
-                text: (modelData.title || "GAME")
-                      + (modelData.status ? "  [" + modelData.status + "]" : "")
-                color: gameList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
+            SectionArt {
+                section: "games"
+                decorative: true
+                x: chrome.inset + chrome.span * .52
+                y: chrome.bodyTop
+                width: chrome.span * .48
+                height: chrome.space * .74
             }
         }
     }
 
-    component SetupField: Item {
-        id: setupFieldControl
-        property alias text: fieldInput.text
-        property string label: ""
-        property bool selected: false
-        property bool password: false
+    Loader {
+        active: mode === "loading"
+        anchors.centerIn: parent
+        width: Math.round(Math.min(chrome.span * .92, chrome.unit * 108.5))
+        height: Math.round(chrome.unit * 63)
+        sourceComponent: preparingPort ? downloadPanel : libraryPanel
+    }
 
-        function forceInputFocus() {
-            fieldInput.forceActiveFocus()
+    Component {
+        id: libraryPanel
+        CartridgeLink {
+            statusText: retroRoot.statusText
+            primaryColor: root.primaryColor
+            secondaryColor: root.secondaryColor
+            accentColor: root.accentColor
+            surfaceColor: root.surfaceColor
+            fontFamily: root.globalFont
+            frame: root.menuAnimationsActive === false ? 8 : retroRoot.loadingFrame
         }
-
-        function openInputKeyboard() {
-            root.openTaterKeyboard(
-                        fieldInput, label, password,
-                        function() { setupNext() },
-                        function() { setupFieldControl.forceInputFocus() })
-        }
-
-        width: setupForm.width
-        height: root.sh * (root.handheldUi ? 0.10 : 0.076)
-
-        Rectangle {
-            anchors.fill: parent
-            color: selected ? root.accentColor : "transparent"
-        }
-
-        Text {
-            id: fieldLabel
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.leftMargin: root.sw * 0.009375
-            text: label
-            color: selected ? root.surfaceColor : root.secondaryColor
-            font.family: root.globalFont
-            font.capitalization: Font.AllUppercase
-            font.pixelSize: root.uiFont(0.026)
-        }
-
-        TextInput {
-            id: fieldInput
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: fieldLabel.bottom
-            anchors.leftMargin: root.sw * 0.009375
-            anchors.rightMargin: root.sw * 0.009375
-            height: root.sh * (root.handheldUi ? 0.0583333 : 0.044)
-            focus: selected
-            echoMode: password ? TextInput.Password : TextInput.Normal
-            color: selected ? root.surfaceColor : root.primaryColor
-            selectedTextColor: root.surfaceColor
-            selectionColor: root.tertiaryColor
-            font.family: root.globalFont
-            font.pixelSize: root.uiFont(0.038)
-            clip: true
-
-            Keys.onUpPressed: setupPrevious()
-            Keys.onDownPressed: setupNext()
-            Keys.onReturnPressed: setupFieldControl.openInputKeyboard()
-            Keys.onEnterPressed: setupFieldControl.openInputKeyboard()
-            Keys.onSpacePressed: setupFieldControl.openInputKeyboard()
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: setupFieldControl.openInputKeyboard()
+    }
+    Component {
+        id: downloadPanel
+        RomDownloadScreen {
+            gameTitle: retroRoot.downloadTitle
+            setupPhase: retroRoot.portSetupPhase
+            received: retroRoot.downloadReceived
+            total: retroRoot.downloadTotal
+            speed: retroRoot.downloadSpeed
+            downloading: retroRoot.downloadingRom
+            primaryColor: root.primaryColor
+            secondaryColor: root.secondaryColor
+            accentColor: root.accentColor
+            surfaceColor: root.surfaceColor
+            fontFamily: root.globalFont
+            frame: root.menuAnimationsActive === false ? 8 : retroRoot.loadingFrame
         }
     }
 }

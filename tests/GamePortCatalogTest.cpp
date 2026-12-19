@@ -19,6 +19,8 @@ private slots:
     void recognizesMultiPartRomExtensions();
     void indexesFlatAndManufacturerFoldersOncePerRefresh();
     void bundledPortsSupportFlatAndGroupedLibraries();
+    void managedPortsMatchAndStageUserRoms();
+    void managedPortSetupReportsProgressAndErrors();
     void detectsCompositeDisplayModes();
     void filenameMatchingSkipsHashesAndEngineValidation();
     void cancelledStagingDoesNotCreateACachedRom();
@@ -431,11 +433,13 @@ void GamePortCatalogTest::bundledPortsSupportFlatAndGroupedLibraries()
     const QList<GamePortDefinition> ports = GamePortCatalog::load(
         QStringLiteral(TATER_TUBE_TEST_APP_ROOT), &errors);
     QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QStringLiteral("; "))));
-    QCOMPARE(ports.size(), 6);
+    QCOMPARE(ports.size(), 12);
 
     for (const GamePortDefinition &port : ports) {
         QCOMPARE(port.romValidation, QStringLiteral("name"));
         QVERIFY(!port.romNameHints.isEmpty());
+        if (port.distribution == "arm64-on-demand")
+            continue;
         const bool gameCube = port.id == QLatin1String("dusklight");
         const QString expectedFlat = gameCube ? flatGameCube : flatN64;
         const QString expectedGrouped = gameCube ? groupedGameCube : groupedN64;
@@ -453,6 +457,95 @@ void GamePortCatalogTest::bundledPortsSupportFlatAndGroupedLibraries()
             port, gameCube ? QStringLiteral("nintendo/gamecube/Test.iso")
                            : QStringLiteral("nintendo/nintendo64/Test.z64")));
     }
+}
+
+void GamePortCatalogTest::managedPortsMatchAndStageUserRoms()
+{
+    const QString appRoot = QStringLiteral(TATER_TUBE_TEST_APP_ROOT);
+    const auto ports = GamePortCatalog::load(appRoot);
+    struct Example { QString flat, grouped, name, wrong, staged; };
+    const QMap<QString, Example> examples{
+        {"lighthouse", {"N64", "Nintendo/Nintendo64", "Banjo-Kazooie (USA).z64",
+                         "Banjo-Tooie.z64", "Banjo-Kazooie.z64"}},
+        {"paperboat", {"N64", "Nintendo/Nintendo64", "Paper Mario (USA).z64",
+                        "Super Mario 64.z64", "Paper Mario.z64"}},
+        {"perfectdark", {"N64", "Nintendo/Nintendo64", "Perfect Dark (USA) (Rev 1).z64",
+                          "GoldenEye 007.z64", "pd.ntsc-final.z64"}},
+        {"zelda3", {"SNES", "Nintendo/SNES", "Legend of Zelda, The - A Link to the Past (USA).smc",
+                     "Legend of Zelda, The.sfc", "zelda3.sfc"}},
+        {"sonic3air", {"Genesis", "Sega/MegaDrive", "Sonic & Knuckles + Sonic The Hedgehog 3 (World).md",
+                        "Sonic the Hedgehog 3.md", "Sonic_Knuckles_wSonic3.bin"}},
+        {"halo", {"Xbox", "Microsoft/Xbox", "Halo - Combat Evolved (USA).xiso.iso",
+                   "Halo 2 (USA).iso", ""}}
+    };
+    int checked = 0;
+    for (const auto &port : ports) {
+        if (port.distribution != "arm64-on-demand") continue;
+        QVERIFY2(examples.contains(port.id), qPrintable(port.id));
+        const auto item = examples.value(port.id);
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const QString data = temp.filePath("data");
+        for (const auto &folder : {item.flat, item.grouped}) {
+            const QString root = temp.filePath(folder == item.flat ? "flat" : "grouped");
+            const QString path = QDir(root).filePath(folder);
+            QVERIFY(QDir().mkpath(path));
+            for (const auto &name : {item.name, item.wrong}) {
+                QFile file(QDir(path).filePath(name));
+                QVERIFY(file.open(QIODevice::WriteOnly));
+                QVERIFY(file.write("dummy") > 0);
+            }
+            GamePortCatalog::refreshLibraryFolderIndex(root);
+            const QString expected = QDir(path).filePath(item.name);
+            const auto candidates = GamePortCatalog::findRomCandidates(port, root);
+            QHash<QString, QByteArray> hashes;
+            QCOMPARE(GamePortCatalog::findMatchingRom(port, candidates, nullptr, &hashes), expected);
+            QVERIFY(hashes.isEmpty());
+            QVERIFY(!GamePortCatalog::romMatches(port, QDir(path).filePath(item.wrong)));
+            QVERIFY(GamePortCatalog::remotePathCanProvideRom(port, folder + "/" + item.name));
+            QString staged, error;
+            QVERIFY2(GamePortCatalog::stageRom(port, expected, data, &staged, &error), qPrintable(error));
+            QCOMPARE(staged, item.staged.isEmpty() ? QFileInfo(expected).canonicalFilePath()
+                                                   : GamePortCatalog::stagedRomPath(data, port, item.staged));
+            QVERIFY(GamePortCatalog::romMatches(port, staged));
+        }
+        if (GamePortCatalog::currentPlatformKey() == "linux-arm64") {
+            const auto oldId = qgetenv("TATER_TUBE_DEVICE_ID");
+            qputenv("TATER_TUBE_DEVICE_ID", "rg40xxh");
+            const auto rg = GamePortCatalog::findEngine(port, appRoot, data);
+            qputenv("TATER_TUBE_DEVICE_ID", "tui-brick-pro");
+            const auto brick = GamePortCatalog::findEngine(port, appRoot, data);
+            if (oldId.isNull()) qunsetenv("TATER_TUBE_DEVICE_ID");
+            else qputenv("TATER_TUBE_DEVICE_ID", oldId);
+            QCOMPARE(rg, GamePortCatalog::managedLauncher(appRoot));
+            QCOMPARE(brick, port.id == "halo" ? QString() : rg);
+        }
+        ++checked;
+    }
+    QCOMPARE(checked, examples.size());
+}
+
+void GamePortCatalogTest::managedPortSetupReportsProgressAndErrors()
+{
+#ifdef Q_OS_LINUX
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    QFile script(temp.filePath("setup.py"));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("import os, sys\nassert sys.argv[1:] == ['--prepare']\n"
+                 "assert os.environ['TATER_TUBE_PORT_ROM'] == 'a b.z64'\n"
+                 "print('DOWNLOAD 2 4')\nprint('PREPARE')\nprint('EXTRACT 37')\n"
+                 "print('ERROR WRONG DISC')\nsys.exit(1)\n");
+    script.close();
+    QStringList phases;
+    const auto error = GamePortCatalog::prepareEngine(script.fileName(), "fixture", temp.path(),
+        "a b.z64", {}, [&phases](const QString &name, qint64 done, qint64 total) {
+            phases.append(QString("%1 %2/%3").arg(name).arg(done).arg(total));
+        });
+    QCOMPARE(error, QString("WRONG DISC"));
+    QCOMPARE(phases, QStringList({"DOWNLOADING PORT ENGINE 2/4", "PREPARING YOUR GAME 0/0",
+                                  "EXTRACTING GAME DATA 37/100"}));
+#endif
 }
 
 void GamePortCatalogTest::detectsCompositeDisplayModes()

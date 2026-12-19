@@ -6,15 +6,67 @@
 #include <QTemporaryDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QDir>
 #include <QSignalSpy>
 #include <QScopeGuard>
+#include <memory>
 #include "platform/DeviceSettingsBackend.h"
 #include "platform/FramebufferSession.h"
 
 class DeviceSettingsUiTest : public QObject {
     Q_OBJECT
 private slots:
+    void handheldVolume();
+
+    void displayStatePausesAnimationsDuringDimAndSleep() {
+        QTemporaryDir temporary;
+        const auto write = [](const QString &path) {
+            QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+            QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly)); file.write("1");
+        };
+        const QString helper = temporary.filePath("helper");
+        write(helper);
+        const auto previous = qgetenv("TATER_TUBE_DEVICE_HELPER");
+        const auto restore = qScopeGuard([previous] {
+            if (previous.isNull()) qunsetenv("TATER_TUBE_DEVICE_HELPER");
+            else qputenv("TATER_TUBE_DEVICE_HELPER", previous);
+        });
+        qputenv("TATER_TUBE_DEVICE_HELPER", helper.toUtf8());
+        const auto create = [&]() {
+            return std::make_unique<DeviceSettingsBackend>(nullptr,
+                temporary.filePath("leds"), temporary.filePath("blank"), temporary.path());
+        };
+        const auto backend = create();
+        QSignalSpy sleep(backend.get(), &DeviceSettingsBackend::systemSuspendChanged);
+        QVERIFY(backend->displayActive());
+        write(temporary.filePath("run/muos/is_idle"));
+        QTRY_VERIFY_WITH_TIMEOUT(!backend->displayActive(), 3000);
+        backend->noteActivity();
+        QVERIFY(backend->displayActive());
+        QCOMPARE(sleep.count(), 0);
+        QVERIFY(QFile::remove(temporary.filePath("run/muos/is_idle")));
+        write(temporary.filePath("blank"));
+        QTRY_VERIFY_WITH_TIMEOUT(!backend->displayActive(), 3000);
+        QVERIFY(backend->systemSuspended());
+        QCOMPARE(sleep.count(), 1);
+        QVERIFY(sleep.takeFirst().at(0).toBool());
+        backend->noteActivity();
+        QVERIFY(!backend->displayActive());
+        QVERIFY(QFile::remove(temporary.filePath("blank")));
+        QTRY_VERIFY_WITH_TIMEOUT(backend->displayActive(), 3000);
+        QVERIFY(!backend->systemSuspended());
+        QCOMPARE(sleep.count(), 1);
+        QVERIFY(!sleep.takeFirst().at(0).toBool());
+        // If Qt was frozen for the whole sleep cycle, only the new token remains.
+        write(temporary.filePath("run/muos/input_resume"));
+        QTRY_COMPARE_WITH_TIMEOUT(sleep.count(), 1, 3000);
+        QVERIFY(!sleep.takeFirst().at(0).toBool());
+        write(temporary.filePath("run/muos/is_idle"));
+        QTRY_VERIFY_WITH_TIMEOUT(!backend->displayActive(), 3000);
+        QCOMPARE(sleep.count(), 0);
+        QVERIFY(!create()->displayActive());
+    }
     void restoresIdleGovernorOnInputAndWakeWithoutWakingPhysicalSleep() {
         QTemporaryDir temporary;
         const auto write = [](const QString &path, const QByteArray &data) {
@@ -104,6 +156,7 @@ print(json.dumps({'ok':True}))
         qputenv("TATER_TUBE_DEVICE_HELPER", helper.toUtf8());
         DeviceSettingsBackend backend(nullptr, temporary.filePath("sys/class/led_anim"),
             temporary.filePath("tmp/mux_blank"), temporary.path());
+        QCOMPARE(backend.property("boardName").toString(), board);
         QVERIFY(backend.themeLightingAvailable());
         QVERIFY(backend.setThemeLighting("#00E5FF", true, 30));
         const auto read = [](const QString &path) {
@@ -135,6 +188,119 @@ print(json.dumps({'ok':True}))
         write(temporary.filePath("opt/muos/device/config/led/rgb"), "1");
         QVERIFY(QFile::remove(temporary.filePath(node)));
         QVERIFY(!backend.themeLightingAvailable());
+    }
+
+    void musicPulse_data() {
+        QTest::addColumn<QString>("board");
+        QTest::addColumn<QByteArray>("driver");
+        for (const auto *board : {"tui-brick", "tui-brick-pro", "tui-spoon"})
+            QTest::newRow(board) << QString(board) << QByteArray("sysfs");
+        for (const auto *board : {"rg40xx-h", "rg40xx-v", "rgcubexx-h"})
+            QTest::newRow(board) << QString(board) << QByteArray("serial");
+        QTest::newRow("rg-vita-pro") << QString("rg-vita-pro") << QByteArray("joypad");
+    }
+
+    void musicPulse() {
+        QFETCH(QString, board);
+        QFETCH(QByteArray, driver);
+        QTemporaryDir temporary;
+        const auto write = [&](const QString &path, const QByteArray &data) {
+            QFile file(temporary.filePath(path));
+            QVERIFY(QDir().mkpath(QFileInfo(file).absolutePath()));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(data), data.size());
+        };
+        const auto read = [&](const QString &path) {
+            QFile file(temporary.filePath(path));
+            return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed() : QByteArray();
+        };
+        write("opt/muos/device/config/led/rgb", "1");
+        write("opt/muos/device/config/board/name", board.toUtf8());
+        QVERIFY(QDir().mkpath(temporary.filePath("run/muos")));
+        if (driver == "sysfs") {
+            write("leds/max_scale", "17");
+            write("leds/effect_rgb_hex_m", "FF4A00");
+        } else if (driver == "serial") write("dev/ttyS5", "");
+        else write("sys/devices/platform/singleadc-joypad/led_set", "");
+        write("helper.py", R"PY(import json,sys
+from pathlib import Path
+params=json.load(sys.stdin)['params']
+with (Path(__file__).parent/'steady').open('a') as f:
+    print(params['color'],params['brightness'] if params['enabled'] else 0,file=f)
+)PY");
+        const QString native = "opt/muos/frontend/murgb";
+        write(native, R"SH(#!/bin/sh
+echo "$@" >> "$0.calls"
+if test -f "$0.fail"; then exit 1; fi
+)SH");
+        QVERIFY(QFile::setPermissions(temporary.filePath(native), QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto previous = qgetenv("TATER_TUBE_DEVICE_HELPER");
+        const auto restore = qScopeGuard([previous] {
+            if (previous.isNull()) qunsetenv("TATER_TUBE_DEVICE_HELPER");
+            else qputenv("TATER_TUBE_DEVICE_HELPER", previous);
+        });
+        qputenv("TATER_TUBE_DEVICE_HELPER", temporary.filePath("helper.py").toUtf8());
+        DeviceSettingsBackend backend(nullptr, temporary.filePath("leds"), temporary.filePath("blank"), temporary.path());
+        const auto calls = [&]() { return read(native + ".calls"); };
+        const QByteArray prefix = "-b " + driver + " 1 ";
+        const QByteArray rgb = driver == "serial" ? " 255 74 0 255 74 0" : " 255 74 0";
+        QVERIFY(backend.setThemeLighting("#FF4A00", false, 30));
+        backend.setMusicLevel(1);
+        QTRY_COMPARE(calls(), prefix + "0" + rgb);
+        QVERIFY(backend.setThemeLighting("#FF4A00", true, 0));
+        backend.setMusicLevel(1);
+        QTRY_COMPARE(calls().count('\n'), 1);
+        QVERIFY(calls().endsWith(prefix + "0" + rgb));
+
+        QVERIFY(backend.setThemeLighting("#FF4A00", true, 30));
+        QTRY_VERIFY(calls().endsWith(prefix + "76" + rgb));
+        backend.setMusicLevel(0.5);
+        QTRY_VERIFY(calls().endsWith(prefix + "17" + rgb));
+        for (int i = 0; i < 40; ++i) backend.setMusicLevel(1);
+        QTRY_VERIFY(calls().endsWith(prefix + "76" + rgb));
+        QCOMPARE(calls().count('\n'), 4);
+        QVERIFY(!backend.busy());
+        backend.stopMusicPulse();
+        QTRY_COMPARE(calls().count('\n'), 5);
+        QVERIFY(read("steady").isEmpty());
+        const auto stopped = calls();
+        write("run/muos/is_idle", "1");
+        backend.setMusicLevel(1);
+        QTest::qWait(160);
+        QCOMPARE(calls(), stopped);
+        // The first button press requests DISPLAY_ACTIVE. muOS then removes
+        // the idle marker, even on filesystems that coalesce short events.
+        backend.noteActivity();
+        QVERIFY(QFile::remove(temporary.filePath("run/muos/is_idle")));
+        // A dim/wake event should restore the theme before the 2s poll.
+        QTRY_VERIFY_WITH_TIMEOUT(calls() != stopped, 800);
+        QVERIFY(calls().endsWith(prefix + "76" + rgb));
+        const auto awake = calls();
+        backend.setMusicLevel(1);
+        QTRY_VERIFY(calls() != awake);
+        QVERIFY(backend.setThemeLighting("#FF4A00", false, 30));
+        backend.setMusicLevel(1);
+        QTRY_VERIFY(calls().endsWith(prefix + "0" + rgb));
+        QVERIFY(read("steady").isEmpty());
+
+        if (board == "rg40xx-h") {
+            QVERIFY(backend.setThemeLighting("#FF4A00", true, 30));
+            QTRY_VERIFY(calls().endsWith(prefix + "76" + rgb));
+            const auto before = calls();
+            backend.setMusicLevel(.8);
+            QTRY_VERIFY(calls() != before);
+            QTRY_VERIFY_WITH_TIMEOUT(calls().endsWith(prefix + "76" + rgb), 1700); // no more samples
+            write(native + ".fail", "1");
+            const auto count = calls().count('\n');
+            backend.setMusicLevel(1);
+            QTRY_COMPARE(calls().count('\n'), count + 1);
+            QTRY_COMPARE(read("steady"), QByteArray("#FF4A00 30"));
+            for (int i = 0; i < 6; ++i) {
+                backend.setMusicLevel(.6 + i * .05);
+                QTest::qWait(80);
+            }
+            QCOMPARE(calls().count('\n'), count + 1);
+        }
     }
 
     void themeLightingCoalescesChangesWithoutBlockingSettingsAndRestoresAfterSleep() {
@@ -170,6 +336,7 @@ print(json.dumps({'ok':True}))
         });
         qputenv("TATER_TUBE_DEVICE_HELPER", helper.toUtf8());
         DeviceSettingsBackend backend(nullptr, temporary.filePath("leds"), temporary.filePath("blank"), temporary.path());
+        QCOMPARE(backend.property("boardName").toString(), QStringLiteral("tui-brick-pro"));
         QVERIFY(backend.themeLightingAvailable());
         QVERIFY(!backend.setThemeLighting("not a color", true, 30));
         QVERIFY(!backend.setThemeLighting("#FF4A00", true, 101));
@@ -414,6 +581,119 @@ print(json.dumps(result))
         qunsetenv("TATER_TUBE_DEVICE_HELPER");
     }
 };
+
+void DeviceSettingsUiTest::handheldVolume() {
+    QTemporaryDir tmp;
+    const auto volume = tmp.filePath("opt/muos/config/settings/general/volume");
+    QVERIFY(QDir().mkpath(QFileInfo(volume).absolutePath()));
+    const auto save = [](const QString &path, const QByteArray &data) {
+        QSaveFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(data), data.size());
+        QVERIFY(file.commit());
+    };
+    save(volume, "24");
+    const auto old = qgetenv("TATER_TUBE_DEVICE_HELPER");
+    const auto restore = qScopeGuard([old] {
+        if (old.isNull()) qunsetenv("TATER_TUBE_DEVICE_HELPER");
+        else qputenv("TATER_TUBE_DEVICE_HELPER", old);
+    });
+    qputenv("TATER_TUBE_DEVICE_HELPER", tmp.filePath("helper").toUtf8());
+    save(tmp.filePath("helper"), "stub");
+    DeviceSettingsBackend backend(nullptr, tmp.filePath("leds"), tmp.filePath("blank"), tmp.path());
+    QSignalSpy changes(&backend, &DeviceSettingsBackend::deviceVolumeAdjusted);
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("deviceSettingsBackend", &backend);
+    engine.addImportPath(QStringLiteral(TATER_TUBE_TEST_APP_ROOT "/views"));
+    engine.loadData(R"QML(
+        import QtQuick
+        import QtQuick.Window
+        import Components
+        Window {
+            width: 640; height: 480; color: "#0f0f14"; visible: true
+            property bool video: false
+            property bool audio: false
+            property string message: ""
+            property string payload: ""
+            QtObject {
+                id: playback
+                property bool running: video || audio
+                function isAudioOnly() { return audio }
+                function sendScriptMessage(name, arg) { message = name; payload = arg }
+            }
+            VolumeMeter { objectName: "meter"; backend: deviceSettingsBackend; player: playback }
+        }
+    )QML");
+    QVERIFY(!engine.rootObjects().isEmpty());
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    QVERIFY(window);
+    auto *meter = window->findChild<QQuickItem *>("meter");
+    QVERIFY(meter);
+    const auto output = qEnvironmentVariable("TATER_UI_TEST_OUTPUT");
+    const auto snapshot = [&](const QString &name) {
+        if (output.isEmpty()) return;
+        QTest::qWait(80);
+        QVERIFY(window->grabWindow().save(output + "/volume-" + name + ".png"));
+    };
+    save(QFileInfo(volume).dir().filePath("brightness"), "90");
+    QTest::qWait(90);
+    QCOMPARE(changes.size(), 0);
+    QVERIFY(!meter->isVisible());
+    save(volume, "32\n");
+    QTRY_COMPARE(changes.size(), 1);
+    QTRY_VERIFY(meter->isVisible());
+    QCOMPARE(meter->property("level").toInt(), 32);
+    QVERIFY(!meter->hasActiveFocus());
+    snapshot("32");
+    save(volume, "bad");
+    QTest::qWait(80);
+    QCOMPARE(changes.size(), 1);
+    save(volume, "40");
+    save(volume, "48");
+    save(volume, "100");
+    QTRY_COMPARE(meter->property("level").toInt(), 100);
+    snapshot("100");
+    const auto atMax = changes.size();
+    save(volume, "100");
+    QTRY_COMPARE(changes.size(), atMax + 1);
+    save(QFileInfo(volume).dir().filePath("brightness"), "80");
+    QTest::qWait(100);
+    QCOMPARE(changes.size(), atMax + 1);
+    window->setProperty("audio", true);
+    save(volume, "0");
+    QTRY_COMPARE(meter->property("level").toInt(), 0);
+    QVERIFY(meter->isVisible());
+    QVERIFY(window->property("message").toString().isEmpty());
+    snapshot("muted");
+    const auto atMin = changes.size();
+    save(volume, "0");
+    QTRY_COMPARE(changes.size(), atMin + 1);
+    window->setProperty("audio", false);
+    window->setProperty("video", true);
+    save(volume, "8");
+    QTRY_COMPARE(window->property("message").toString(), "240mp-device-volume");
+    QTRY_VERIFY(!meter->isVisible());
+    auto payload = window->property("payload").toByteArray();
+    QVERIFY(!QJsonDocument::fromJson(payload).object()["layers"].toArray().isEmpty());
+    if (!output.isEmpty()) save(output + "/volume-video.json", payload);
+    window->setProperty("video", false);
+    window->resize(1024, 768);
+    meter->setProperty("accent", QColor("#ff7000"));
+    save(volume, "64");
+    QTRY_VERIFY(meter->isVisible());
+    snapshot("brick");
+    QTest::qWait(850);
+    save(volume, "72");
+    QTRY_COMPARE(meter->property("level").toInt(), 72);
+    QTest::qWait(800);
+    QVERIFY(meter->isVisible());
+    QTRY_VERIFY_WITH_TIMEOUT(!meter->isVisible(), 1800);
+    save(tmp.filePath("blank"), "1");
+    const auto count = changes.size();
+    save(volume, "80");
+    QTest::qWait(90);
+    QCOMPARE(changes.size(), count);
+}
 
 QTEST_MAIN(DeviceSettingsUiTest)
 #include "DeviceSettingsUiTest.moc"

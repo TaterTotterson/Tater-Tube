@@ -11,6 +11,7 @@ Window {
     readonly property bool failed: state.failed === true
     readonly property bool complete: state.complete === true
     readonly property bool updating: state.title === "TATER UPDATE"
+    VolumeMeter { backend: deviceSettingsBackend }
     BatteryInfo {
         anchors.top: parent.top; anchors.topMargin: 24
         anchors.right: parent.right; anchors.rightMargin: 24

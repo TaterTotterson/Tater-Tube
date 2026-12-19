@@ -21,7 +21,10 @@ FocusScope {
     property color surfaceColor: "#050505"
     property color accentColor: "#FF4A00"
     property string fontFamily: ""
-    property var keyRows: [
+    readonly property bool digitsOnly: !!target && target.digitsOnly === true
+    property var keyRows: digitsOnly ? [
+        ["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["BACK", "0", "DONE"]
+    ] : [
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
         ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
         ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
@@ -90,8 +93,16 @@ FocusScope {
         } else if (key === "CLEAR") {
             keyboard.target.text = ""
         } else {
-            keyboard.target.text += keyboard.uppercase
-                    ? key.toUpperCase() : key
+            appendCharacter(keyboard.uppercase ? key.toUpperCase() : key)
+        }
+    }
+
+    function appendCharacter(text) {
+        if (!keyboard.target || (digitsOnly && !/^[0-9]$/.test(text))) return
+        keyboard.target.text += text
+        if (digitsOnly && keyboard.target.text.length === 6) {
+            keyboard.currentRow = 3
+            keyboard.currentColumn = 2
         }
     }
 
@@ -112,7 +123,14 @@ FocusScope {
     }
 
     Keys.onPressed: function(event) {
-        if (event.key === Qt.Key_Left) {
+        if (keyboard.target && keyboard.target.featureEditor === true &&
+                event.text.length === 1 && event.text.charCodeAt(0) >= 32 && event.key < Qt.Key_Escape) {
+            keyboard.appendCharacter(event.text)
+            if (!keyboard.digitsOnly) {
+                keyboard.currentRow = keyboard.keyRows.length - 1
+                keyboard.currentColumn = keyboard.keyRows[keyboard.currentRow].length - 1
+            }
+        } else if (event.key === Qt.Key_Left) {
             keyboard.moveColumn(-1)
         } else if (event.key === Qt.Key_Right) {
             keyboard.moveColumn(1)
@@ -171,6 +189,7 @@ FocusScope {
                 anchors.leftMargin: keyboard.screenWidth * 0.012
                 anchors.rightMargin: keyboard.screenWidth * 0.012
                 verticalAlignment: Text.AlignVCenter
+                textFormat: Text.PlainText
                 text: keyboard.target
                       ? (keyboard.password
                          ? "\u2022".repeat(keyboard.target.text.length)

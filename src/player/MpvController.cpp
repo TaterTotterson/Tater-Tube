@@ -382,7 +382,9 @@ void MpvController::loadAndPlay(const QString &url, float startSeconds,
         }
     }
 #endif
-    const QString bin = QStandardPaths::findExecutable("mpv");
+    const QString bundled = QDir(m_appRoot).filePath("vendor/mpv/bin/mpv");
+    const QString bin = RuntimePlatform::steamBuild() && QFileInfo(bundled).isExecutable()
+        ? bundled : QStandardPaths::findExecutable("mpv");
     if (bin.isEmpty()) {
         qWarning("[MpvController] mpv not found in PATH");
         setVideoTransitionActive(false);
@@ -480,8 +482,18 @@ void MpvController::loadAndPlay(const QString &url, float startSeconds,
 
     const QString audioVuScript = m_appRoot + "/scripts/audio-vu.lua";
     if (audioOnly && QFile::exists(audioVuScript)) {
+        // Keep the stereo pair first. Only the analysis branch passes through
+        // the crossover. astats tags each frame with 2 + 14 RMS readings, then
+        // pan discards every analysis channel before the audio reaches the DAC.
+        const auto bands = QStringLiteral("[b0][b1][b2][b3][b4][b5][b6][b7][b8][b9][b10][b11][b12][b13]");
         args << QString("--script=%1").arg(audioVuScript)
-             << QStringLiteral("--af-add=@240mp_vu:lavfi=[astats=metadata=1:reset=0.08]");
+             << QStringLiteral("--af-add=@240mp_vu:lavfi=["
+                               "aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=2[aud][meter];"
+                               "[meter]pan=mono|c0=0.5*c0+0.5*c1,"
+                               "acrossover=split=55 90 140 220 350 550 900 1400 2200 3500 5500 8500 12500:order=4th%1;"
+                               "[aud]%1amerge=inputs=15,"
+                               "astats=metadata=1:reset=1:measure_perchannel=RMS_level:measure_overall=none,"
+                               "pan=stereo|c0=c0|c1=c1]").arg(bands);
     }
 
     if (playlistStart >= 0)

@@ -25,14 +25,12 @@ PI240_RUNTIME_PACKAGES=(
     python3-gi
     gir1.2-glib-2.0
     rfkill
-    cifs-utils
     ir-keytable
     mpv
     openssh-server
     plymouth
     plymouth-themes
     retroarch
-    yt-dlp
     libavcodec61
     libavutil59
     libasound2t64
@@ -98,6 +96,9 @@ PI240_OPTIONAL_RETRO_CORE_PACKAGES=(
 )
 
 PI240_RETRO_CORE_DOWNLOAD_BASE="${PI240_RETRO_CORE_DOWNLOAD_BASE:-https://buildbot.libretro.com/nightly/linux/aarch64/latest}"
+# The image builder, manual installer and previously installed OTA helpers
+# all source this file. Missing Debian packages alone don't cover new cores.
+PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS="${PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS:-1}"
 
 PI240_PSX_CORE_NAMES=(
     pcsx_rearmed_libretro.so
@@ -109,6 +110,19 @@ PI240_PSX_CORE_NAMES=(
 )
 
 PI240_RETRO_CORE_DOWNLOADS=(
+    opera_libretro.so
+    puae_libretro.so
+    cap32_libretro.so
+    hatari_libretro.so
+    virtualjaguar_libretro.so
+    vice_x64_libretro.so
+    flycast_libretro.so
+    neocd_libretro.so
+    desmume2015_libretro.so
+    mednafen_pcfx_libretro.so
+    yabasanshiro_libretro.so
+    ppsspp_libretro.so
+    fuse_libretro.so
     stella_libretro.so
     stella2014_libretro.so
     atari800_libretro.so
@@ -173,7 +187,6 @@ pi240_install_file_from_stdin() {
 pi240_install_runtime_dependencies() {
     pi240_root env DEBIAN_FRONTEND=noninteractive apt-get update -qq
     pi240_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "${PI240_RUNTIME_PACKAGES[@]}"
-    pi240_install_latest_ytdlp
     pi240_install_retro_core_dependencies
     pi240_install_moonlight_streaming
 }
@@ -197,7 +210,6 @@ pi240_install_missing_runtime_dependencies() {
     done
 
     if [ "${#missing[@]}" -eq 0 ]; then
-        pi240_install_latest_ytdlp
         pi240_install_missing_retro_core_dependencies
         pi240_install_moonlight_streaming
         return 0
@@ -205,40 +217,13 @@ pi240_install_missing_runtime_dependencies() {
 
     pi240_root env DEBIAN_FRONTEND=noninteractive apt-get update -qq
     pi240_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
-    pi240_install_latest_ytdlp
     pi240_install_missing_retro_core_dependencies no-update
     pi240_install_moonlight_streaming
 }
 
+# Retain the entry point for updates launched from an older Pi image.
 pi240_install_latest_ytdlp() {
-    if ! command -v curl >/dev/null 2>&1; then
-        return 0
-    fi
-
-    local asset
-    case "$(uname -m)" in
-        aarch64|arm64)
-            asset="yt-dlp_linux_aarch64"
-            ;;
-        x86_64|amd64)
-            asset="yt-dlp_linux"
-            ;;
-        *)
-            printf '[240mp-setup] Skipping yt-dlp binary refresh on unsupported arch: %s\n' "$(uname -m)" >&2
-            return 0
-            ;;
-    esac
-
-    local url="${PI240_YTDLP_URL:-https://github.com/yt-dlp/yt-dlp/releases/latest/download/${asset}}"
-    local tmp
-    tmp="$(mktemp)"
-    if curl -fsSL --retry 3 --connect-timeout 15 --max-time 180 -o "$tmp" "$url"; then
-        pi240_root install -m 0755 "$tmp" /usr/local/bin/yt-dlp
-        /usr/local/bin/yt-dlp --version >/dev/null 2>&1 || true
-    else
-        printf '[240mp-setup] Could not refresh yt-dlp from %s; keeping packaged copy\n' "$url" >&2
-    fi
-    rm -f "$tmp"
+    return 0
 }
 
 pi240_moonlight_binary_usable() {
@@ -332,7 +317,7 @@ pi240_install_retro_core_dependencies() {
             printf '[240mp-setup] Optional RetroArch core package unavailable: %s\n' "$pkg" >&2
         fi
     done
-    if [ "${PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS:-0}" = "1" ]; then
+    if [ "$PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS" = "1" ]; then
         pi240_install_retro_core_fallbacks
     else
         pi240_install_psx_core_fallback
@@ -353,6 +338,9 @@ pi240_install_missing_retro_core_dependencies() {
     done
 
     if [ "${#missing[@]}" -eq 0 ]; then
+        if [ "$PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS" = "1" ]; then
+            pi240_install_retro_core_fallbacks
+        fi
         return 0
     fi
 
@@ -367,7 +355,7 @@ pi240_install_missing_retro_core_dependencies() {
             printf '[240mp-setup] Optional RetroArch core package unavailable: %s\n' "$pkg" >&2
         fi
     done
-    if [ "${PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS:-0}" = "1" ]; then
+    if [ "$PI240_INSTALL_ALL_RETRO_CORE_FALLBACKS" = "1" ]; then
         pi240_install_retro_core_fallbacks
     else
         pi240_install_psx_core_fallback
@@ -455,12 +443,32 @@ PY
     rm -rf "$tmp"
 }
 
+pi240_install_ppsspp_assets() {
+    local target="/usr/local/share/tater-tube" tmp
+    local url="${PI240_PPSSPP_ASSETS_URL:-https://buildbot.libretro.com/assets/system/PPSSPP.zip}"
+    [ -s "$target/PPSSPP/ppge_atlas.zim" ] && [ -d "$target/PPSSPP/flash0" ] && return 0
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/240mp-ppsspp.XXXXXX")" || return 1
+    if ! curl -fsSL --retry 2 --connect-timeout 10 --max-time 120 "$url" -o "$tmp/assets.zip" ||
+       ! python3 -m zipfile -e "$tmp/assets.zip" "$tmp/assets" ||
+       [ ! -s "$tmp/assets/PPSSPP/ppge_atlas.zim" ] || [ ! -d "$tmp/assets/PPSSPP/flash0" ] ||
+       ! pi240_root install -d -m 0755 "$target/PPSSPP" ||
+       ! pi240_root cp -R "$tmp/assets/PPSSPP/." "$target/PPSSPP/"; then
+        printf '[240mp-setup] Warning: PSP support files unavailable. Install PPSSPP assets in the BIOS folder.\n' >&2
+        rm -rf "$tmp"
+        return 1
+    fi
+    rm -rf "$tmp"
+}
+
 pi240_install_retro_core_fallbacks() {
     local core_name
     for core_name in "${PI240_RETRO_CORE_DOWNLOADS[@]}"; do
         pi240_has_retro_core "$core_name" && continue
         pi240_install_retro_core_download "$core_name" || true
     done
+    if pi240_has_retro_core ppsspp_libretro.so; then
+        pi240_install_ppsspp_assets || true
+    fi
 }
 
 pi240_install_psx_core_fallback() {
@@ -772,24 +780,16 @@ pi240_install_boot_splash() {
         /usr/local/share/240mp/assets/images \
         /opt/240mp-src/assets/images \
         ./assets/images; do
-        if [ -f "$boot_image_candidate_dir/tater-tube-boot.png" ]; then
+        if [ -f "$boot_image_candidate_dir/startup/sunset-arcade-tv.png" ]; then
             boot_image_dir="$boot_image_candidate_dir"
             break
         fi
     done
 
     if [ -n "$boot_image_dir" ]; then
-        local boot_image_name
-        for boot_image_name in \
-            tater-tube-boot.png \
-            tater-tube-boot-hdmi.png \
-            tater-tube-boot-crt.png; do
-            if [ -f "$boot_image_dir/$boot_image_name" ]; then
-                pi240_root install -D -m 0644 \
-                    "$boot_image_dir/$boot_image_name" \
-                    "/usr/share/plymouth/themes/240mp/$boot_image_name"
-            fi
-        done
+        pi240_root install -D -m 0644 \
+            "$boot_image_dir/startup/sunset-arcade-tv.png" \
+            /usr/share/plymouth/themes/240mp/tater-tube-boot.png
     fi
 
     pi240_install_file_from_stdin /usr/share/plymouth/themes/240mp/240mp.plymouth 0644 <<'PLYMOUTH_THEME'
@@ -810,49 +810,27 @@ Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
 screen_width = Window.GetWidth();
 screen_height = Window.GetHeight();
 
-fun min(a, b) {
-    if (a < b) {
-        return a;
-    }
-    return b;
-}
-
 fun center_sprite(sprite, image) {
     sprite.SetX((screen_width - image.GetWidth()) / 2);
     sprite.SetY((screen_height - image.GetHeight()) / 2);
 }
 
-boot_image = Image("tater-tube-boot-hdmi.png");
-if (boot_image.GetWidth() < 1) {
-    boot_image = Image("tater-tube-boot.png");
-}
-
+boot_image = Image("tater-tube-boot.png");
 crt_layout = 0;
 if ((screen_width * 5) < (screen_height * 8)) {
-    crt_image = Image("tater-tube-boot-crt.png");
-    if (crt_image.GetWidth() > 0) {
-        if (crt_image.GetHeight() > 0) {
-            boot_image = crt_image;
-            crt_layout = 1;
-        }
-    }
+    crt_layout = 1;
 }
 
 boot_sprite = Sprite();
 
 if (boot_image.GetWidth() > 0 && boot_image.GetHeight() > 0) {
+    # The full title and mascot fit in the center 4:3 of the wide TV art.
+    # Composite modes have non-square pixels on a physical 4:3 television.
+    scaled_width = screen_height * 16 / 9;
     if (crt_layout == 1) {
-        # Composite modes use non-square pixels, so fitting the 4:3 artwork to
-        # the full framebuffer produces the correct physical television shape.
-        boot_image = boot_image.Scale(screen_width, screen_height);
-    } else {
-        fit_width = screen_width;
-        fit_height = screen_height;
-        scale = min((fit_width * 1.0) / boot_image.GetWidth(), (fit_height * 1.0) / boot_image.GetHeight());
-        scaled_width = boot_image.GetWidth() * scale;
-        scaled_height = boot_image.GetHeight() * scale;
-        boot_image = boot_image.Scale(scaled_width, scaled_height);
+        scaled_width = screen_width * 4 / 3;
     }
+    boot_image = boot_image.Scale(scaled_width, screen_height);
     boot_sprite.SetImage(boot_image);
     center_sprite(boot_sprite, boot_image);
 } else {
@@ -1068,7 +1046,6 @@ SUDOERS
     # Compatibility migration: older updater scripts already call this function
     # during OTA, but they do not know about newer system helpers yet.
     pi240_install_bluetooth_control "$service_user" /usr/local/sbin/240mp-bluetooth-control
-    pi240_install_retro_mount_helper "$service_user" /usr/local/sbin/240mp-retro-mount
     pi240_install_retro_core_control "$service_user" /usr/local/sbin/240mp-retro-core-control
     pi240_install_argon_fan_control "$service_user" /usr/local/sbin/240mp-argon-fan-control
     pi240_install_moonlight_control "$service_user" /usr/local/sbin/240mp-moonlight-control
@@ -2854,117 +2831,10 @@ SUDOERS
     fi
 }
 
+# Older 240mp-update scripts source this file from the incoming release and
+# call the mount installer under set -e. Let those updates finish safely.
 pi240_install_retro_mount_helper() {
-    local service_user="${1:-mp240}"
-    local helper="${2:-/usr/local/sbin/240mp-retro-mount}"
-
-    pi240_install_file_from_stdin "$helper" 0755 <<'HELPER'
-#!/usr/bin/env bash
-set -euo pipefail
-
-action="${1:-}"
-host="${2:-}"
-share="${3:-}"
-mountpoint_path="${4:-}"
-credentials="${5:-}"
-
-die() {
-    echo "$*" >&2
-    exit 1
-}
-
-valid_name() {
-    [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]
-}
-
-valid_mountpoint() {
-    case "$1" in
-        /var/lib/240mp/*|/home/*/.local/share/240-MP/*|/tmp/240mp-*|/private/tmp/240mp-*)
-            return 0
-            ;;
-        *)
-            return 1
-            ;;
-    esac
-}
-
-validate_target() {
-    valid_name "$host" || die "invalid RetroNAS host"
-    valid_name "$share" || die "invalid RetroNAS share"
-    [ -n "$mountpoint_path" ] || die "missing mount point"
-    valid_mountpoint "$mountpoint_path" || die "invalid mount point"
-}
-
-case "$action" in
-    mount)
-        validate_target
-        install -d -m 0755 "$mountpoint_path"
-
-        if mountpoint -q "$mountpoint_path"; then
-            current_source="$(findmnt -n -o SOURCE --target "$mountpoint_path" | head -n 1)"
-            desired_source="//$host/$share"
-            if [ "${current_source,,}" = "${desired_source,,}" ]; then
-                echo "mounted=1"
-                exit 0
-            fi
-
-            # The user changed the configured host or share. Replace the old
-            # mount so a successful reconnect cannot keep serving its files.
-            umount "$mountpoint_path"
-        fi
-
-        uid="${SUDO_UID:-1000}"
-        gid="${SUDO_GID:-1000}"
-        opts="rw,uid=${uid},gid=${gid},iocharset=utf8,noperm,serverino"
-        if [ -n "$credentials" ] && [ "$credentials" != "-" ]; then
-            case "$credentials" in
-                /var/lib/240mp/*|/home/*/.local/share/240-MP/*|/tmp/240mp-*|/private/tmp/240mp-*) ;;
-                *) die "invalid credentials path" ;;
-            esac
-            [ -f "$credentials" ] || die "credentials file not found"
-            opts="${opts},credentials=${credentials}"
-        else
-            opts="${opts},guest"
-        fi
-
-        if mount -t cifs "//$host/$share" "$mountpoint_path" -o "${opts},vers=3.0"; then
-            echo "mounted=1"
-            exit 0
-        fi
-        mount -t cifs "//$host/$share" "$mountpoint_path" -o "${opts},vers=2.1"
-        echo "mounted=1"
-        ;;
-    umount|unmount)
-        [ -n "$mountpoint_path" ] || die "missing mount point"
-        valid_mountpoint "$mountpoint_path" || die "invalid mount point"
-        if mountpoint -q "$mountpoint_path"; then
-            umount "$mountpoint_path"
-        fi
-        echo "mounted=0"
-        ;;
-    status)
-        [ -n "$mountpoint_path" ] || die "missing mount point"
-        valid_mountpoint "$mountpoint_path" || die "invalid mount point"
-        if mountpoint -q "$mountpoint_path"; then
-            echo "mounted=1"
-        else
-            echo "mounted=0"
-        fi
-        ;;
-    *)
-        echo "usage: $0 mount <host> <share> <mountpoint> <credentials|-|empty>" >&2
-        exit 2
-        ;;
-esac
-HELPER
-
-    pi240_install_file_from_stdin /etc/sudoers.d/240mp-retro-mount 0440 <<SUDOERS
-${service_user} ALL=(root) NOPASSWD: ${helper}
-SUDOERS
-
-    if command -v visudo >/dev/null 2>&1; then
-        pi240_root visudo -cf /etc/sudoers.d/240mp-retro-mount
-    fi
+    return 0
 }
 
 pi240_install_ir_support() {

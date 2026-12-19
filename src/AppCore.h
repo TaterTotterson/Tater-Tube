@@ -6,11 +6,14 @@
 #include <QJsonObject>
 #include <QMap>
 #include <QCoreApplication>
+#include <QStringList>
 #include "platform/RuntimePlatform.h"
 
+class QProcess;
 class QQmlContext;
 class QNetworkAccessManager;
 class QNetworkReply;
+class QTemporaryFile;
 class QTimer;
 
 struct ModuleEntry {
@@ -26,15 +29,19 @@ struct ModuleEntry {
 class AppCore : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
+    Q_PROPERTY(bool steamBuild READ isSteamBuild CONSTANT)
     Q_PROPERTY(bool handheldBuild READ handheldBuild CONSTANT)
+    Q_PROPERTY(QStringList menuSoundPacks READ menuSoundPacks CONSTANT)
     Q_PROPERTY(QVariantList taterRecommendations READ taterRecommendations NOTIFY taterRecommendationsChanged)
     Q_PROPERTY(QVariantMap taterRecommendationBatch READ taterRecommendationBatch NOTIFY taterRecommendationsChanged)
     Q_PROPERTY(QString taterPicksTitle READ taterPicksTitle NOTIFY taterRecommendationsChanged)
     Q_PROPERTY(bool taterNarrating READ taterNarrating NOTIFY taterNarratingChanged)
+    Q_PROPERTY(bool taterNarrationPending READ taterNarrationPending NOTIFY taterNarratingChanged)
 public:
     explicit AppCore(const QString &appRoot, const QString &dataRoot, QObject *parent = nullptr);
 
     QString appVersion() const { return QCoreApplication::applicationVersion(); }
+    bool isSteamBuild() const { return RuntimePlatform::steamBuild(); }
     bool handheldBuild() const { return RuntimePlatform::handheldBuild(); }
     QString appRoot() const { return m_appRoot; }
     QString dataRoot() const { return m_dataRoot; }
@@ -42,6 +49,7 @@ public:
     QVariantMap taterRecommendationBatch() const { return m_taterRecommendationBatch; }
     QString taterPicksTitle() const;
     bool taterNarrating() const { return m_taterNarrating; }
+    bool taterNarrationPending() const { return m_taterNarrationPending; }
 
     // True when launched by the autostart systemd service (which injects MP240_AUTOSTART=1).
     // Gates the quit overlay's "Exit to Terminal" option, which only makes sense on a
@@ -53,7 +61,11 @@ public:
     Q_INVOKABLE void scan_for_modules();
     Q_INVOKABLE QVariant get_settings();
     Q_INVOKABLE QVariant get_setting(const QString &moduleId, const QString &key);
-    Q_INVOKABLE void save_setting(const QString &moduleId, const QString &key, const QVariant &value);
+    static QStringList menuSoundPacks();
+    Q_INVOKABLE QString menuSoundPack() const;
+    Q_INVOKABLE bool needs_server_setup() const;
+    Q_INVOKABLE bool save_tater_pairing(const QString &url, const QString &token);
+    Q_INVOKABLE bool save_setting(const QString &moduleId, const QString &key, const QVariant &value);
     Q_INVOKABLE QVariant get_module_info(const QString &moduleId);
     Q_INVOKABLE QVariant get_module_settings_schema(const QString &moduleId);
     Q_INVOKABLE void invoke_module_action(const QString &moduleId, const QString &slotName);
@@ -81,10 +93,15 @@ public:
     Q_INVOKABLE QVariantMap getArgonFanInfo() const;
     Q_INVOKABLE QVariantMap setArgonFanMode(const QString &mode);
     Q_INVOKABLE void refreshTaterRecommendations();
+    Q_INVOKABLE void loadTaterPickArtwork(const QString &id, const QString &field);
+    Q_INVOKABLE void requestRetroPickArt(const QString &batchId, const QStringList &watches,
+                                        const QStringList &games, bool warm);
     Q_INVOKABLE void sendTaterRecommendationFeedback(const QString &recommendationId,
                                                      const QString &feedback);
     Q_INVOKABLE void speakTaterRecommendation(const QString &recommendationId);
     Q_INVOKABLE void speakTaterBriefing(const QString &batchId);
+    Q_INVOKABLE void speakWatchPlay(const QString &batchId, const QString &pickId,
+                                    const QString &gameId);
     Q_INVOKABLE void recordTaterActivity(const QString &source,
                                          const QString &mediaType,
                                          const QString &mediaId,
@@ -115,7 +132,12 @@ signals:
     void bluetoothScanFinished(const QVariantMap &result);
     void bluetoothActionFinished(const QString &action, const QVariantMap &result);
     void taterRecommendationsChanged();
+    void taterGamePicksReceived(const QVariant &rankedPicks);
+    void taterPickArtworkReady(const QString &url, const QString &localFile);
+    void retroPickArtReady(const QString &batch, const QString &watchId, const QString &gameId,
+                           const QString &watchArt, const QString &gameArt, bool pending);
     void taterNarratingChanged();
+    void taterNarrationFailed();
     void taterNarrationAudioReady(const QByteArray &wavData, quint64 generation);
     void taterNarrationStopRequested();
 
@@ -129,10 +151,17 @@ private slots:
 
 private:
     QJsonObject loadConfig() const;
-    void saveConfig(const QJsonObject &config) const;
+    bool saveConfig(const QJsonObject &config) const;
     QString moduleIdForBackend(QObject *backend) const;
     QString updateManifestUrl() const;
     bool canInstallUpdates() const;
+#ifdef TATER_TUBE_STEAM_BUILD
+    QString desktopUpdateInstallerPath() const;
+    QString desktopLauncherPath() const;
+    void installDesktopUpdate();
+    QProcess *m_updateInstallerProcess = nullptr;
+    QByteArray m_updateInstallerOutput;
+#endif
     QString handheldUpdateHelper() const;
     QJsonObject handheldReleaseInfo() const;
     void pollHandheldUpdate();
@@ -157,11 +186,15 @@ private:
     QTimer *m_handheldUpdateTimer = nullptr;
     QByteArray m_handheldUpdateState;
     QJsonObject m_checkedHandheldUpdate;
+    QJsonObject m_checkedDesktopUpdate;
     qint64 m_handheldUpdatePid = 0;
     QTimer *m_taterRecommendationsTimer = nullptr;
     QTimer *m_taterRecommendationsRetryTimer = nullptr;
     QTimer *m_taterNarrationPollTimer = nullptr;
     QNetworkReply *m_taterNarrationAudioReply = nullptr;
+    QNetworkReply *m_pickArtworkReply = nullptr;
+    QNetworkReply *m_retroArtReply = nullptr;
+    QTemporaryFile *m_pickArtworkFile = nullptr;
     QVariantList m_taterRecommendations;
     QVariantMap m_taterRecommendationBatch;
     QString m_taterNarrationRequestId;
@@ -170,6 +203,7 @@ private:
     int m_taterRecommendationsRetryAttempts = 0;
     bool m_taterRecommendationsRequestInFlight = false;
     bool m_taterNarrating = false;
+    bool m_taterNarrationPending = false;
     bool m_homeScreenActive = false;
     bool m_taterBootGreetingAttempted = false;
     bool m_taterBootNarrationActive = false;

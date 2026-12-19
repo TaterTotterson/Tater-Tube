@@ -10,7 +10,7 @@ import zipfile
 
 
 def build(source, output):
-    artwork_path = source / 'assets/images/tater-tube-boot-crt.png'
+    artwork_path = source / 'packaging/muos/branding/sunset-arcade-boot.png'
     artwork = artwork_path.read_bytes()
     if artwork[:16] != b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR':
         raise ValueError('Expected the existing PNG boot artwork')

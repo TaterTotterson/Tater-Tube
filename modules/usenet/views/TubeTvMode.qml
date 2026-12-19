@@ -10,35 +10,30 @@ FocusScope {
     signal goBack()
 
     property string tubeModuleId: "com.240mp.usenet"
-    property var sourceCategories: navParams.categories || []
     property var channels: []
-    property var commercialPool: []
-    property var tvLoadQueue: []
-    property var tvCurrentLoad: ({})
-    property var tvChannelMap: ({})
-    property var tvChannelOrder: []
     property int currentIndex: -1
     property int previousIndex: -1
-    property int currentScheduleIndex: -1
+    property double playingStartMs: 0
+    property double playingEndMs: 0
+    // Earliest position after finishing a segment or skipping a disabled bumper.
+    property double playbackFloorMs: 0
+    property string playingUrl: ""
+    property bool waitingForLineup: false
     property double startedAtMs: 0
     property bool loading: true
-    property bool loadingServerLineup: false
     property bool refreshingServerLineup: false
     property bool leaving: false
     property bool tuningStaticVisible: true
     property bool noSignalVisible: false
     property bool stoppingForTune: false
-    property bool stoppingForScheduleAdvance: false
     property bool streamStarted: false
     property bool transitionBlankVisible: false
     property bool showChannelLabelAfterTransition: false
     // Debounce channel surfing without making every cold tune wait a full second.
     property int tuneDelayMs: 700
-    property string statusText: "LOADING TV MODE"
+    property string statusText: "LOADING SERVER TV"
     property string streamInfoText: ""
     property bool currentStreamUsesServer: false
-    property double currentPlaybackOffsetSeconds: 0
-    property bool currentPlaybackUsesServerSeek: false
     property bool guideChannelVisible: false
     property var guideDisplayChannels: []
     property var guideLineupMetadata: ({})
@@ -55,31 +50,11 @@ FocusScope {
 
     focus: true
 
-    function padChannelNumber(value) {
-        var text = String(value)
-        return text.length < 2 ? "0" + text : text
-    }
-
-    function shuffleList(items) {
-        var shuffled = (items || []).slice()
-        for (var i = shuffled.length - 1; i > 0; i--) {
-            var j = Math.floor(Math.random() * (i + 1))
-            var tmp = shuffled[i]
-            shuffled[i] = shuffled[j]
-            shuffled[j] = tmp
-        }
-        return shuffled
-    }
-
     function settingEnabled(moduleId, key, fallback) {
         var value = appCore.get_setting(moduleId, key)
         if (value === undefined || value === null || value === "")
             return fallback
         return value === true || value === "ON" || value === "true" || value === "1"
-    }
-
-    function commercialsEnabled() {
-        return settingEnabled(tubeModuleId, "tube_tv_mode_commercials", true)
     }
 
     function guideServiceEnabled() {
@@ -88,33 +63,6 @@ FocusScope {
 
     function teletextServiceEnabled() {
         return settingEnabled(tubeModuleId, "tube_tv_teletext", true)
-    }
-
-    function midrollCommercialsEnabled() {
-        return settingEnabled(tubeModuleId, "tube_midroll_commercials", false)
-    }
-
-    function rawDurationSeconds(item) {
-        var raw = item ? item.durationSeconds : 0
-        if ((raw === undefined || raw === null || raw === "") && item)
-            raw = item.duration
-        var value = typeof raw === "number" ? raw : parseFloat(raw)
-        if (isNaN(value) || value <= 0)
-            return 0
-        if (value > 10000)
-            value = value / 1000.0
-        return value
-    }
-
-    function durationSeconds(item, fallback) {
-        var value = rawDurationSeconds(item)
-        if (value <= 0)
-            value = fallback
-        return Math.max(5, value)
-    }
-
-    function hasKnownDuration(item) {
-        return rawDurationSeconds(item) > 0
     }
 
     function channelLabel(channel) {
@@ -135,11 +83,6 @@ FocusScope {
             schedule: [],
             totalDuration: 3600
         }
-    }
-
-    function dateMs(value) {
-        var parsed = Date.parse(String(value || ""))
-        return isNaN(parsed) ? 0 : parsed
     }
 
     function formatShortDuration(seconds) {
@@ -187,11 +130,11 @@ FocusScope {
     function guideNextRows(channel, currentIndex, count) {
         if (!channel || !channel.schedule || channel.schedule.length === 0)
             return []
+        if (currentIndex < 0) return []
         var rows = []
-        var start = currentIndex >= 0 ? currentIndex + 1 : 0
-        var limit = Math.min(count, channel.schedule.length)
-        for (var i = 0; i < limit; i++)
-            rows.push(channel.schedule[(start + i) % channel.schedule.length])
+        var end = Math.min(channel.schedule.length, currentIndex + 1 + count)
+        for (var i = currentIndex + 1; i < end; i++)
+            rows.push(channel.schedule[i])
         return rows
     }
 
@@ -206,13 +149,6 @@ FocusScope {
 
     function guideScrollSpeed() {
         return guideRowPitch() / 14.0
-    }
-
-    function guideScrollBaseMs() {
-        var serverStartMs = dateMs(guideLineupMetadata.startedAt)
-        if (serverStartMs > 0)
-            return serverStartMs
-        return startedAtMs > 0 ? startedAtMs : Date.now()
     }
 
     function timelineNowMs() {
@@ -231,7 +167,7 @@ FocusScope {
         var cycleHeight = guideCycleHeight()
         if (cycleHeight <= 0)
             return 0
-        var elapsed = Math.max(0, (guideTimelineNowMs() - guideScrollBaseMs()) / 1000.0)
+        var elapsed = Math.max(0, (guideTimelineNowMs() - startedAtMs) / 1000.0)
         var offset = (elapsed * guideScrollSpeed()) % cycleHeight
         return offset
     }
@@ -370,10 +306,6 @@ FocusScope {
         return value
     }
 
-    function teletextBool(value) {
-        return value === true || value === "ON" || value === "true" || value === "1"
-    }
-
     function teletextSetupStatus() {
         var status = usenetBackend.get_setup_status()
         return status || ({})
@@ -410,6 +342,9 @@ FocusScope {
     function teletextStatusRows() {
         var status = teletextServerStatus || ({})
         var channelCount = teletextRealChannels().length
+        var settings = guideLineupMetadata.settings || ({})
+        var commercials = settings.commercials_enabled !== false
+        var autoChannels = settings.auto_channels !== false
         var mode = teletextClean(teletextSetting("tube_transcode_mode", "AUTO"), "AUTO")
         var quality = profileLabel(teletextSetting("tube_transcode_quality", "AUTO"))
         var rows = teletextHeader("101", "TATER TUBE STATUS", "#d60000")
@@ -419,8 +354,8 @@ FocusScope {
         rows.push(teletextLine("TUBE CHANNELS ... " + channelCount + "    TEXT " + teletextChannelCount(), "#ffffff"))
         rows.push(teletextLine("SCREEN .......... " + Math.round(root.sw) + "X" + Math.round(root.sh), "#ffffff"))
         rows.push(teletextLine("TRANSCODE ....... " + mode + " / " + (quality === "" ? "AUTO" : quality), "#00ffff"))
-        rows.push(teletextLine("COMMERCIALS ..... " + (commercialsEnabled() ? "ON" : "OFF"), commercialsEnabled() ? "#00ff00" : "#ffff00"))
-        rows.push(teletextLine("AUTO CHANNELS ... " + (autoChannelsEnabled() ? "ON" : "OFF"), autoChannelsEnabled() ? "#00ff00" : "#ffff00"))
+        rows.push(teletextLine("COMMERCIALS ..... " + (commercials ? "ON" : "OFF"), commercials ? "#00ff00" : "#ffff00"))
+        rows.push(teletextLine("AUTO CHANNELS ... " + (autoChannels ? "ON" : "OFF"), autoChannels ? "#00ff00" : "#ffff00"))
         rows = rows.concat(teletextArtDish("#00ffff"))
         return teletextAddFooter(rows)
     }
@@ -544,14 +479,6 @@ FocusScope {
         return teletextIndexRows()
     }
 
-    function mediaKind(row) {
-        return String((row && (row.mediaType || row.type)) || "").toLowerCase()
-    }
-
-    function rowType(row) {
-        return String((row && row.type) || "").toLowerCase()
-    }
-
     function asList(value) {
         if (!value)
             return []
@@ -577,35 +504,6 @@ FocusScope {
             }
         }
         return []
-    }
-
-    function intOrDefault(value, fallback) {
-        if (value === undefined || value === null || value === "")
-            return fallback
-        var parsed = parseInt(value)
-        return isNaN(parsed) ? fallback : parsed
-    }
-
-    function localCategoryRows() {
-        var categories = asList(sourceCategories)
-        for (var i = 0; i < categories.length; i++) {
-            var row = categories[i] || ({})
-            if (rowType(row) === "localroot")
-                return asList(row.children).filter(function(child) { return rowType(child) === "local" })
-        }
-        return []
-    }
-
-    function savedCustomChannels() {
-        var saved = appCore.get_setting(tubeModuleId, "tube_custom_tv_channels")
-        return asList(saved)
-    }
-
-    function autoChannelsEnabled() {
-        var value = appCore.get_setting(tubeModuleId, "tube_auto_channels")
-        if (value === undefined || value === null || value === "")
-            return true
-        return value === true || value === "ON" || value === "true" || value === "1"
     }
 
     function cleanUpper(value) {
@@ -708,846 +606,67 @@ FocusScope {
         usenetBackend.load_active_streams()
     }
 
-    function sourceSearchText(item) {
-        if (!item)
-            return ""
-        var parts = [
-            item.title || "",
-            item.name || "",
-            item.detail || "",
-            item.description || "",
-            item.category || "",
-            item.path || "",
-            item.date || "",
-            item.year || "",
-            item.mediaType || "",
-            item.type || ""
-        ]
-        var genres = item.genres || item.genre || []
-        if (Array.isArray(genres))
-            parts.push(genres.join(" "))
-        else
-            parts.push(genres)
-        return parts.join(" ").toLowerCase()
-    }
-
-    function itemYear(item) {
-        var candidates = [
-            item ? item.year : "",
-            item ? item.date : "",
-            item ? item.title : "",
-            item ? item.path : ""
-        ]
-        for (var i = 0; i < candidates.length; i++) {
-            var match = String(candidates[i] || "").match(/(19[0-9]{2}|20[0-9]{2})/)
-            if (match)
-                return parseInt(match[1])
-        }
-        return 0
-    }
-
-    function textHasAnyTerm(text, terms) {
-        var haystack = String(text || "").toLowerCase()
-        for (var i = 0; i < terms.length; i++) {
-            if (haystack.indexOf(String(terms[i]).toLowerCase()) >= 0)
-                return true
-        }
-        return false
-    }
-
-    function programHasAnyTerm(program, terms) {
-        return textHasAnyTerm(sourceSearchText(program), terms)
-    }
-
-    function groupHasAnyTerm(group, terms) {
-        if (textHasAnyTerm(group ? group.title : "", terms))
-            return true
-        var episodes = group ? (group.episodes || []) : []
-        for (var i = 0; i < episodes.length; i++) {
-            if (programHasAnyTerm(episodes[i], terms))
-                return true
-        }
-        return false
-    }
-
-    function groupYear(group) {
-        var episodes = group ? (group.episodes || []) : []
-        for (var i = 0; i < episodes.length; i++) {
-            var year = itemYear(episodes[i])
-            if (year > 0)
-                return year
-        }
-        var match = String(group ? group.title : "").match(/(19[0-9]{2}|20[0-9]{2})/)
-        return match ? parseInt(match[1]) : 0
-    }
-
-    function filteredPrograms(programs, predicate) {
-        var rows = []
-        for (var i = 0; i < (programs || []).length; i++) {
-            var program = programs[i] || ({})
-            if (predicate(program))
-                rows.push(program)
-        }
-        return rows
-    }
-
-    function filteredGroups(groups, predicate) {
-        var rows = []
-        for (var i = 0; i < (groups || []).length; i++) {
-            var group = groups[i] || ({})
-            if (predicate(group))
-                rows.push(group)
-        }
-        return rows
-    }
-
-    function decadeLabel(decade) {
-        return decade >= 2000 ? (String(decade) + "S") : (String(decade).slice(2) + "S")
-    }
-
-    function themedTitle(sourceTitle, channelTitle) {
-        var source = cleanUpper(sourceTitle)
-        var title = cleanUpper(channelTitle)
-        var generic = ["", "LOCAL", "MOVIES", "MOVIE", "TV", "TELEVISION", "SHOWS", "SERIES", "VIDEO"]
-        for (var i = 0; i < generic.length; i++) {
-            if (source === generic[i])
-                return title
-        }
-        if (title.indexOf(source) === 0)
-            return title
-        return source + " " + title
-    }
-
-    function channelSignature(programs, groups) {
-        var keys = []
-        for (var i = 0; i < (programs || []).length; i++) {
-            var program = programs[i] || ({})
-            keys.push("p:" + (mediaItemKey(program) || i))
-        }
-        for (var g = 0; g < (groups || []).length; g++) {
-            var group = groups[g] || ({})
-            keys.push("g:" + (group.title || g))
-        }
-        keys.sort()
-        return keys.join("|")
-    }
-
-    function appendThemedSource(rows, signatures, title, sourceType, programs, groups, minCount, commercialCategory) {
-        var programRows = programs || []
-        var groupRows = groups || []
-        var count = sourceType === "tv" ? groupRows.length : programRows.length
-        if (count < minCount)
-            return
-        var signature = sourceType + ":" + channelSignature(programRows, groupRows)
-        if (signature === sourceType + ":" || signatures[signature])
-            return
-        signatures[signature] = true
-        rows.push({
-            title: title,
-            sourceType: "auto_theme",
-            commercialCategory: commercialCategory || "",
-            programs: programRows,
-            groups: groupRows
-        })
-    }
-
-    function themedSourcesFor(source) {
-        var rows = []
-        var signatures = ({})
-        var programs = source.programs || []
-        var groups = source.groups || []
-        var baseTitle = source.title || "LOCAL"
-        var commercialCategory = source.commercialCategory || ""
-        var movieRules = [
-            { title: "ACTION MOVIES", terms: ["action", "adventure", "thriller"], min: 2 },
-            { title: "COMEDY MOVIES", terms: ["comedy"], min: 2 },
-            { title: "HORROR MOVIES", terms: ["horror"], min: 2 },
-            { title: "SCI-FI MOVIES", terms: ["science fiction", "sci-fi", "sci fi", "scifi"], min: 2 },
-            { title: "FANTASY MOVIES", terms: ["fantasy"], min: 2 },
-            { title: "FAMILY MOVIES", terms: ["family", "children", "kids", "disney", "pixar"], min: 2 },
-            { title: "CARTOON MOVIES", terms: ["animation", "animated", "anime", "cartoon"], min: 2 },
-            { title: "DOCUMENTARY MOVIES", terms: ["documentary", "docu"], min: 2 },
-            { title: "DRAMA MOVIES", terms: ["drama"], min: 2 },
-            { title: "CRIME MOVIES", terms: ["crime", "mystery"], min: 2 }
-        ]
-        for (var i = 0; i < movieRules.length; i++) {
-            var rule = movieRules[i]
-            appendThemedSource(rows, signatures, themedTitle(baseTitle, rule.title), "movie",
-                               filteredPrograms(programs, function(program) { return programHasAnyTerm(program, rule.terms) }),
-                               [], rule.min, commercialCategory)
-        }
-
-        appendThemedSource(rows, signatures, themedTitle(baseTitle, "CLASSIC MOVIES"), "movie",
-                           filteredPrograms(programs, function(program) {
-                               var year = itemYear(program)
-                               return year > 0 && year <= 1979
-                           }), [], 2, commercialCategory)
-
-        var decades = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]
-        for (var d = 0; d < decades.length; d++) {
-            var decade = decades[d]
-            appendThemedSource(rows, signatures, themedTitle(baseTitle, decadeLabel(decade) + " MOVIES"), "movie",
-                               filteredPrograms(programs, function(program) {
-                                   var year = itemYear(program)
-                                   return year >= decade && year < decade + 10
-                               }), [], 2, commercialCategory)
-        }
-
-        var tvRules = [
-            { title: "CARTOON CHANNEL", terms: ["animation", "animated", "anime", "cartoon", "children", "kids"], min: 1 },
-            { title: "COMEDY CHANNEL", terms: ["comedy"], min: 1 },
-            { title: "DRAMA CHANNEL", terms: ["drama"], min: 1 },
-            { title: "SCI-FI CHANNEL", terms: ["science fiction", "sci-fi", "sci fi", "scifi"], min: 1 },
-            { title: "ACTION CHANNEL", terms: ["action", "adventure"], min: 1 },
-            { title: "CRIME CHANNEL", terms: ["crime", "mystery"], min: 1 },
-            { title: "REALITY CHANNEL", terms: ["reality"], min: 1 },
-            { title: "DOCUMENTARY CHANNEL", terms: ["documentary", "docu"], min: 1 }
-        ]
-        for (var r = 0; r < tvRules.length; r++) {
-            var tvRule = tvRules[r]
-            appendThemedSource(rows, signatures, themedTitle(baseTitle, tvRule.title), "tv",
-                               [], filteredGroups(groups, function(group) { return groupHasAnyTerm(group, tvRule.terms) }),
-                               tvRule.min, commercialCategory)
-        }
-
-        appendThemedSource(rows, signatures, themedTitle(baseTitle, "CLASSIC TV"), "tv", [],
-                           filteredGroups(groups, function(group) {
-                               var year = groupYear(group)
-                               return year > 0 && year <= 1979
-                           }), 1, commercialCategory)
-
-        for (var td = 0; td < decades.length; td++) {
-            var tvDecade = decades[td]
-            appendThemedSource(rows, signatures, themedTitle(baseTitle, decadeLabel(tvDecade) + " TV"), "tv", [],
-                               filteredGroups(groups, function(group) {
-                                   var year = groupYear(group)
-                                   return year >= tvDecade && year < tvDecade + 10
-                               }), 1, commercialCategory)
-        }
-        return rows
-    }
-
-    function mediaItemKey(item) {
-        if (!item)
-            return ""
-        return String(item.streamUrl || item.url || item.ratingKey || item.key ||
-                      item.partKey || item.path || item.title || "").trim()
-    }
-
-    function lastProgramKey(schedule) {
-        for (var i = (schedule || []).length - 1; i >= 0; i--) {
-            var item = schedule[i] || ({})
-            if (!isInterstitialItem(item)) {
-                var key = mediaItemKey(item)
-                if (key !== "")
-                    return key
-            }
-        }
-        return ""
-    }
-
-    function stateCanAvoidRepeat(state, previousKey) {
-        if (!state || previousKey === "")
-            return true
-        var episodes = state.episodes || []
-        if (episodes.length === 0)
-            return false
-        if (mediaItemKey(episodes[state.nextIndex % episodes.length]) !== previousKey)
-            return true
-        return episodes.length > 1
-    }
-
-    function chooseStateIndex(states, previousState, stickiness, previousKey) {
-        if (!states || states.length === 0)
-            return -1
-        var stateIndex = Math.floor(Math.random() * states.length)
-        if (previousState >= 0 && Math.random() < stickiness)
-            stateIndex = previousState
-        if (stateCanAvoidRepeat(states[stateIndex], previousKey))
-            return stateIndex
-        for (var i = 0; i < states.length; i++) {
-            if (stateCanAvoidRepeat(states[i], previousKey))
-                return i
-        }
-        return stateIndex
-    }
-
-    function nextEpisodeForState(state, previousKey) {
-        if (!state)
-            return null
-        var episodes = state.episodes || []
-        if (episodes.length === 0)
-            return null
-        for (var i = 0; i < episodes.length; i++) {
-            var episode = episodes[state.nextIndex % episodes.length]
-            state.nextIndex++
-            if (mediaItemKey(episode) !== previousKey || episodes.length === 1)
-                return episode
-        }
-        return episodes[(state.nextIndex - 1 + episodes.length) % episodes.length]
-    }
-
-    function takeNextMovie(movies, movieIndex, previousKey) {
-        if (!movies || movieIndex >= movies.length)
-            return null
-        if (previousKey !== "" && mediaItemKey(movies[movieIndex]) === previousKey) {
-            for (var i = movieIndex + 1; i < movies.length; i++) {
-                if (mediaItemKey(movies[i]) !== previousKey) {
-                    var tmp = movies[movieIndex]
-                    movies[movieIndex] = movies[i]
-                    movies[i] = tmp
-                    break
-                }
-            }
-        }
-        return movies[movieIndex]
-    }
-
-    function commercialStatePool(state) {
-        return state && state.pool ? state.pool : []
-    }
-
-    function randomCommercialFromState(state) {
-        var pool = commercialStatePool(state)
-        if (pool.length === 0)
-            return null
-        var deck = state.deck || []
-        if (deck.length === 0)
-            deck = shuffleList(pool)
-        var previousKey = state.lastKey || ""
-        for (var attempt = 0; attempt < Math.max(2, pool.length + 1); attempt++) {
-            if (deck.length === 0)
-                deck = shuffleList(pool)
-            var commercial = deck.shift()
-            var key = mediaItemKey(commercial)
-            if (pool.length > 1 && key !== "" && key === previousKey) {
-                deck.push(commercial)
-                continue
-            }
-            state.deck = deck
-            state.lastKey = key
-            return commercial
-        }
-        var fallback = deck.length > 0 ? deck.shift() : pool[0]
-        state.deck = deck
-        state.lastKey = mediaItemKey(fallback)
-        return fallback
-    }
-
-    function commercialStateForChannel(channelSource, states) {
-        var category = String((channelSource && channelSource.commercialCategory) || "").trim()
-        var key = category === "" ? "__global__" : ("category:" + category)
-        if (!states[key]) {
-            states[key] = {
-                pool: category === ""
-                      ? commercialPool
-                      : usenetBackend.get_commercial_videos_for_category(category),
-                deck: []
-            }
-        }
-        return states[key]
-    }
-
-    function appendScheduleItem(schedule, source, kind, startAt, segmentDuration, mediaOffset, forceAdvance) {
-        if (!source)
-            return startAt
-        if (kind === "commercial") {
-            if (!source.url)
-                return startAt
-        } else if (!source.streamUrl) {
-            return startAt
-        }
-
-        var fallback = kind === "commercial" ? 30 : (kind === "movie" ? 5400 : 600)
-        var knownDuration = hasKnownDuration(source)
-        var fullDuration = durationSeconds(source, fallback)
-        var duration = segmentDuration === undefined || segmentDuration === null
-                       ? fullDuration
-                       : Math.max(5, segmentDuration)
-        var item = Object.assign({}, source)
-        item.kind = kind
-        item.duration = duration
-        item.durationKnown = knownDuration
-        item.fullDuration = fullDuration
-        item.mediaOffset = Math.max(0, mediaOffset || 0)
-        item.forceAdvance = forceAdvance === true
-        item.start = startAt
-        item.end = startAt + duration
-        schedule.push(item)
-        return item.end
-    }
-
-    function appendCommercialBreak(schedule, startAt, commercialState) {
-        var pool = commercialStatePool(commercialState)
-        if (!commercialsEnabled() || pool.length === 0)
-            return startAt
-
-        var total = startAt
-        var targetCount = 2 + Math.floor(Math.random() * 3)
-        var added = 0
-        var attempts = 0
-        var maxAttempts = Math.max(targetCount * 3, pool.length * 2)
-        while (added < targetCount && attempts < maxAttempts) {
-            attempts++
-            var commercial = randomCommercialFromState(commercialState)
-            if (commercial) {
-                var before = total
-                total = appendScheduleItem(schedule, commercial, "commercial", total)
-                if (total > before)
-                    added++
-            }
-        }
-        return total
-    }
-
-    function midrollOffsetsFor(kind, duration, commercialState) {
-        if (!midrollCommercialsEnabled() || !commercialsEnabled() ||
-                commercialStatePool(commercialState).length === 0)
-            return []
-        if (kind !== "movie" && kind !== "episode")
-            return []
-        if (duration < 1200)
-            return []
-
-        var count = kind === "movie"
-            ? (duration >= 7200 ? 3 : (duration >= 3600 ? 2 : 1))
-            : (duration >= 2700 ? 2 : 1)
-        var guard = Math.min(900, Math.max(420, duration * 0.15))
-        var jitter = Math.min(360, Math.max(90, duration * 0.06))
-        var minGap = Math.min(900, Math.max(420, duration / (count + 2)))
-        var offsets = []
-        for (var i = 1; i <= count; i++) {
-            var center = duration * (i / (count + 1))
-            var offset = center + ((Math.random() * 2.0 - 1.0) * jitter)
-            offset = Math.max(guard, Math.min(duration - guard, offset))
-            if (offsets.length > 0 && offset - offsets[offsets.length - 1] < minGap)
-                offset = offsets[offsets.length - 1] + minGap
-            if (offset > guard && offset < duration - guard)
-                offsets.push(offset)
-        }
-        return offsets
-    }
-
-    function appendProgramWithMidroll(schedule, source, kind, startAt, commercialState) {
-        var fallback = kind === "movie" ? 5400 : 600
-        var fullDuration = durationSeconds(source, fallback)
-        var offsets = midrollOffsetsFor(kind, fullDuration, commercialState)
-        if (offsets.length === 0)
-            return appendScheduleItem(schedule, source, kind, startAt)
-
-        var total = startAt
-        var cursor = 0
-        for (var i = 0; i < offsets.length; i++) {
-            var offset = Math.max(cursor + 5, Math.min(fullDuration - 5, offsets[i]))
-            total = appendScheduleItem(schedule, source, kind, total,
-                                       offset - cursor, cursor, true)
-            total = appendCommercialBreak(schedule, total, commercialState)
-            cursor = offset
-        }
-        if (fullDuration - cursor >= 5)
-            total = appendScheduleItem(schedule, source, kind, total,
-                                       fullDuration - cursor, cursor, false)
-        return total
-    }
-
-    function buildMovieSchedule(programs, commercialState) {
-        var schedule = []
-        var total = 0
-        var movies = shuffleList(programs || [])
-        for (var i = 0; i < movies.length; i++) {
-            total = appendProgramWithMidroll(schedule, movies[i], "movie", total, commercialState)
-            total = appendCommercialBreak(schedule, total, commercialState)
-        }
-        return { schedule: schedule, totalDuration: total }
-    }
-
-    function buildTvSchedule(groups, commercialState) {
-        var schedule = []
-        var total = 0
-        var states = []
-        var totalEpisodes = 0
-
-        for (var i = 0; i < (groups || []).length; i++) {
-            var group = groups[i] || ({})
-            var episodes = group.episodes || []
-            if (episodes.length === 0)
-                continue
-            states.push({
-                group: group,
-                episodes: episodes,
-                nextIndex: Math.floor(Math.random() * episodes.length)
-            })
-            totalEpisodes += episodes.length
-        }
-
-        if (states.length === 0 || totalEpisodes <= 0)
-            return { schedule: [], totalDuration: 0 }
-
-        var previousState = -1
-        for (var slot = 0; slot < totalEpisodes; slot++) {
-            var stateIndex = chooseStateIndex(states, previousState, 0.28,
-                                             lastProgramKey(schedule))
-
-            var state = states[stateIndex]
-            var episode = nextEpisodeForState(state, lastProgramKey(schedule))
-            if (!episode)
-                continue
-            total = appendProgramWithMidroll(schedule, episode, "episode", total, commercialState)
-            total = appendCommercialBreak(schedule, total, commercialState)
-            previousState = stateIndex
-        }
-
-        return { schedule: schedule, totalDuration: total }
-    }
-
-    function buildMixedSchedule(programs, groups, commercialState) {
-        var schedule = []
-        var total = 0
-        var movies = shuffleList(programs || [])
-        var states = []
-        var totalSlots = movies.length
-
-        for (var i = 0; i < (groups || []).length; i++) {
-            var group = groups[i] || ({})
-            var episodes = group.episodes || []
-            if (episodes.length > 0) {
-                states.push({
-                    group: group,
-                    episodes: episodes,
-                    nextIndex: Math.floor(Math.random() * episodes.length)
-                })
-                totalSlots += episodes.length
-            }
-        }
-
-        var movieIndex = 0
-        var previousState = -1
-        for (var slot = 0; slot < totalSlots; slot++) {
-            var useSeries = states.length > 0 && (movieIndex >= movies.length || Math.random() < 0.55)
-            if (useSeries) {
-                var stateIndex = chooseStateIndex(states, previousState, 0.34,
-                                                 lastProgramKey(schedule))
-                var state = states[stateIndex]
-                var episode = nextEpisodeForState(state, lastProgramKey(schedule))
-                if (!episode)
-                    continue
-                total = appendProgramWithMidroll(schedule, episode, "episode", total, commercialState)
-                total = appendCommercialBreak(schedule, total, commercialState)
-                previousState = stateIndex
-            } else if (movieIndex < movies.length) {
-                var movie = takeNextMovie(movies, movieIndex, lastProgramKey(schedule))
-                total = appendProgramWithMidroll(schedule, movie, "movie", total, commercialState)
-                total = appendCommercialBreak(schedule, total, commercialState)
-                movieIndex++
-                previousState = -1
-            }
-        }
-        return { schedule: schedule, totalDuration: total }
-    }
-
-    function ensureChannel(load) {
-        var key = load.channelKey || load.categoryId || load.title || "local"
-        if (!tvChannelMap[key]) {
-            tvChannelMap[key] = {
-                key: key,
-                title: load.channelTitle || load.title || "LOCAL",
-                sourceType: load.sourceType || "auto",
-                commercialCategory: load.commercialCategory || "",
-                programs: [],
-                groups: [],
-                seenKeys: ({})
-            }
-            tvChannelOrder.push(key)
-        }
-        return tvChannelMap[key]
-    }
-
-    function addFileToChannel(load, row) {
-        if (!row || !row.streamUrl)
-            return
-        var channel = ensureChannel(load)
-        var item = Object.assign({}, row)
-        item.title = row.title || "LOCAL"
-        var itemKey = mediaItemKey(item)
-        if (itemKey !== "") {
-            if (channel.seenKeys && channel.seenKeys[itemKey])
-                return
-            channel.seenKeys[itemKey] = true
-        }
-        var kind = mediaKind(row)
-        if (kind === "episode") {
-            var showTitle = load.showTitle || channel.title || "TV"
-            var group = null
-            for (var i = 0; i < channel.groups.length; i++) {
-                if (channel.groups[i].title === showTitle) {
-                    group = channel.groups[i]
-                    break
-                }
-            }
-            if (!group) {
-                group = { title: showTitle, episodes: [] }
-                channel.groups.push(group)
-            }
-            group.episodes.push(item)
-        } else {
-            channel.programs.push(item)
-        }
-    }
-
-    function enqueueLoad(load) {
-        if (!load || !load.categoryId)
-            return
-        tvLoadQueue.push(load)
-    }
-
-    function enqueueFolder(load, row) {
-        var kind = mediaKind(row)
-        var next = Object.assign({}, load, {
-            title: row.title || load.title,
-            path: row.path || "",
-            sourceIndex: intOrDefault(row.sourceIndex, intOrDefault(load.sourceIndex, -1))
-        })
-        if (kind === "show")
-            next.showTitle = row.title || load.showTitle || load.title
-        enqueueLoad(next)
-    }
-
-    function processLoadedRows(rows) {
-        var load = tvCurrentLoad || ({})
-        var loadedRows = asList(rows)
-        for (var i = 0; i < loadedRows.length; i++) {
-            var row = loadedRows[i] || ({})
-            if (rowType(row) === "localfile")
-                addFileToChannel(load, row)
-            else if (rowType(row) === "localfolder")
-                enqueueFolder(load, row)
-        }
-    }
-
-    function loadNextLocalBatch() {
-        if (tvLoadQueue.length === 0) {
-            buildReadyChannels()
-            return
-        }
-        tvCurrentLoad = tvLoadQueue.shift()
-        statusText = "SCANNING " + (tvCurrentLoad.title || tvCurrentLoad.channelTitle || "LOCAL")
-        usenetBackend.load_local_items(tvCurrentLoad.categoryId || "",
-                                       tvCurrentLoad.path || "",
-                                       intOrDefault(tvCurrentLoad.sourceIndex, -1),
-                                       tvCurrentLoad.title || tvCurrentLoad.channelTitle || "LOCAL")
-    }
-
-    function queueCustomChannels() {
-        var custom = savedCustomChannels()
-        for (var i = 0; i < custom.length; i++) {
-            var channel = custom[i] || ({})
-            var channelKey = "custom:" + (channel.id || channel.title || i)
-            var items = asList(channel.items)
-            ensureChannel({
-                channelKey: channelKey,
-                channelTitle: channel.title || "CUSTOM",
-                sourceType: "custom",
-                commercialCategory: channel.commercialCategory || ""
-            })
-            for (var j = 0; j < items.length; j++) {
-                var item = items[j] || ({})
-                var load = {
-                    channelKey: channelKey,
-                    channelTitle: channel.title || "CUSTOM",
-                    sourceType: "custom",
-                    commercialCategory: channel.commercialCategory || "",
-                    categoryId: item.categoryId || item.id || "",
-                    path: item.path || "",
-                    sourceIndex: intOrDefault(item.sourceIndex, -1),
-                    title: item.title || channel.title || "CUSTOM",
-                    showTitle: mediaKind(item) === "show" ? item.title : ""
-                }
-                if (rowType(item) === "localfile" && item.streamUrl)
-                    addFileToChannel(load, item)
-                else
-                    enqueueLoad(load)
-            }
-        }
-    }
-
-    function startLocalLoad() {
-        loading = true
-        noSignalVisible = false
-        tuningStaticVisible = true
-        statusText = "SCANNING LOCAL"
-        tvLoadQueue = []
-        tvCurrentLoad = ({})
-        tvChannelMap = ({})
-        tvChannelOrder = []
-        channels = []
-
-        queueCustomChannels()
-
-        if (autoChannelsEnabled()) {
-            var localRows = localCategoryRows()
-            for (var i = 0; i < localRows.length; i++) {
-                var row = localRows[i] || ({})
-                enqueueLoad({
-                    channelKey: "auto:" + (row.id || row.categoryId || row.title || i),
-                    channelTitle: row.title || "LOCAL",
-                    sourceType: "auto",
-                    categoryId: row.id || row.categoryId || "",
-                    path: "",
-                    sourceIndex: -1,
-                    title: row.title || "LOCAL"
-                })
-            }
-        }
-
-        if (tvLoadQueue.length === 0 && tvChannelOrder.length === 0) {
-            loading = false
-            tuningStaticVisible = false
-            noSignalVisible = true
-            statusText = "NO CHANNELS AVAILABLE"
-            return
-        }
-        loadNextLocalBatch()
-    }
-
-    function buildReadyChannels() {
-        var ready = []
-        var commercialStates = ({})
-        var orderedSources = []
-        for (var i = 0; i < tvChannelOrder.length; i++) {
-            var source = tvChannelMap[tvChannelOrder[i]]
-            if (source) {
-                orderedSources.push(source)
-                if (source.sourceType !== "custom") {
-                    var themed = themedSourcesFor(source)
-                    for (var t = 0; t < themed.length; t++)
-                        orderedSources.push(themed[t])
-                }
-            }
-        }
-
-        for (var s = 0; s < orderedSources.length; s++) {
-            var channelSource = orderedSources[s] || ({})
-            var commercialState = commercialStateForChannel(channelSource, commercialStates)
-            var groups = channelSource.groups || []
-            var programs = channelSource.programs || []
-            var scheduleData = groups.length > 0 && programs.length === 0
-                ? buildTvSchedule(groups, commercialState)
-                : (groups.length > 0
-                   ? buildMixedSchedule(programs, groups, commercialState)
-                   : buildMovieSchedule(programs, commercialState))
-            if (!scheduleData.schedule || scheduleData.schedule.length === 0 ||
-                    scheduleData.totalDuration <= 0) {
-                continue
-            }
-            ready.push({
-                number: padChannelNumber(ready.length + 2),
-                title: channelSource.title || "LOCAL",
-                schedule: scheduleData.schedule,
-                totalDuration: scheduleData.totalDuration
-            })
-        }
-
-        channels = ready
-        loading = false
-        currentScheduleIndex = -1
-        previousIndex = -1
-        startedAtMs = Date.now()
-
-        if (channels.length === 0) {
-            tuningStaticVisible = false
-            noSignalVisible = true
-            statusText = "NO CHANNELS AVAILABLE"
-            return
-        }
-
-        tuneIndex(0, false)
-    }
-
-    function startCommercialLoad() {
-        commercialPool = commercialsEnabled()
-            ? usenetBackend.get_commercial_videos_for_setting("tube_commercial_categories")
-            : []
-        startLocalLoad()
-    }
-
-    function startServerLineupLoad() {
-        loading = true
-        loadingServerLineup = true
-        noSignalVisible = false
-        tuningStaticVisible = true
-        transitionBlankVisible = false
-        stoppingForTune = false
-        stoppingForScheduleAdvance = false
-        streamStarted = false
-        showChannelLabelAfterTransition = false
-        currentIndex = -1
-        previousIndex = -1
-        currentScheduleIndex = -1
-        channels = []
-        statusText = "LOADING SERVER TV"
-        usenetBackend.load_tube_tv_lineup()
-    }
-
     function refreshServerLineup() {
-        if (loading || refreshingServerLineup || leaving) return
+        if (refreshingServerLineup || leaving) return
+        lineupRefreshTimer.stop()
         refreshingServerLineup = true
         usenetBackend.load_tube_tv_lineup()
     }
 
-    function applyServerLineup(rows, metadata, refreshing) {
-        var oldChannel = selectedChannel() || ({})
-        var oldNumber = String(oldChannel.number || "")
-        var oldPreviousNumber = previousIndex >= 0 && channels[previousIndex]
-            ? String(channels[previousIndex].number || "") : ""
-        var oldItem = currentScheduleIndex >= 0 && oldChannel.schedule
-            ? oldChannel.schedule[currentScheduleIndex] : null
+    function scheduleRefresh(delayMs) {
+        lineupRefreshTimer.interval = Math.max(1000, Math.round(delayMs))
+        lineupRefreshTimer.restart()
+    }
+
+    function scheduleWindowRefresh(rows) {
+        // Short clips can exhaust the four-program server window in minutes.
+        // Refresh before the shortest window ends, even while viewing TaterText.
+        var now = timelineNowMs()
+        var delay = 240000
+        for (var i = 0; i < rows.length; i++) {
+            var schedule = rows[i].schedule || []
+            if (!schedule.length) continue
+            var remaining = startedAtMs + Number(schedule[schedule.length - 1].end) * 1000 - now
+            if (isFinite(remaining))
+                delay = Math.min(delay, Math.max(15000, remaining - 30000))
+        }
+        scheduleRefresh(delay)
+    }
+
+    function channelIndex(number) {
+        for (var i = 0; i < channels.length; i++)
+            if (String(channels[i].number) === number) return i
+        return -1
+    }
+
+    function applyServerLineup(rows, metadata) {
+        var oldNumber = String((selectedChannel() || {}).number || "")
+        var previousNumber = previousIndex >= 0 ? String(channels[previousIndex].number) : ""
         var realChannels = asList(rows)
-        if (refreshing && realChannels.length === 0) return
+        var sameGuide = startedAtMs === Number(metadata.startedAtMs)
+        guideLineupMetadata = metadata
+        guideServerClockOffsetMs = Number(metadata.serverClockOffsetMs || 0)
+        startedAtMs = Number(metadata.startedAtMs)
         guideDisplayChannels = realChannels
-        guideLineupMetadata = metadata || ({})
-        var serverNowMs = dateMs(guideLineupMetadata.serverNow)
-        if (serverNowMs <= 0)
-            serverNowMs = dateMs(guideLineupMetadata.updatedAt)
-        if (serverNowMs <= 0)
-            serverNowMs = dateMs(guideLineupMetadata.generatedAt)
-        guideServerClockOffsetMs = serverNowMs > 0 ? (serverNowMs - Date.now()) : 0
         channels = serviceChannels(realChannels)
         loading = false
-        loadingServerLineup = false
-        currentScheduleIndex = -1
-        if (!refreshing) previousIndex = -1
-        var serverStartMs = dateMs(guideLineupMetadata.startedAt)
-        startedAtMs = serverStartMs > 0 ? serverStartMs : Date.now()
+        scheduleWindowRefresh(realChannels)
 
-        if (channels.length === 0) {
-            tuningStaticVisible = false
-            noSignalVisible = true
-            statusText = "NO CHANNELS AVAILABLE"
+        currentIndex = channelIndex(oldNumber)
+        previousIndex = channelIndex(previousNumber)
+        if (!channels.length) {
+            showLineupError("NO CHANNELS AVAILABLE")
             return
         }
-
-        if (refreshing) {
-            previousIndex = -1
-            for (var p = 0; p < channels.length; p++)
-                if (String(channels[p].number || "") === oldPreviousNumber) previousIndex = p
-            for (var i = 0; i < channels.length; i++) {
-                if (String(channels[i].number || "") !== oldNumber) continue
-                currentIndex = i
-                var schedule = channels[i].schedule || []
-                for (var j = 0; oldItem && j < schedule.length; j++) {
-                    if (schedule[j].start === oldItem.start) {
-                        currentScheduleIndex = j
-                        break
-                    }
-                }
-                if (currentScheduleIndex < 0 && schedule.length > 0) {
-                    var live = findScheduleItem(channels[i])
-                    if (live) currentScheduleIndex = live.index
-                }
-                return
-            }
+        if (currentIndex < 0) {
+            tuneIndex(startupChannelIndex(realChannels), false)
+            return
         }
-        tuneIndex(startupChannelIndex(realChannels), false)
+        if (!sameGuide)
+            playbackFloorMs = 0
+        // Service pages redraw from guideDisplayChannels without retuning.
+        if (!tuneTimer.running && (waitingForLineup || streamStarted))
+            requestSelectedStream(true)
     }
 
     function selectedChannel() {
@@ -1556,91 +675,24 @@ FocusScope {
         return channels[currentIndex]
     }
 
-    function findScheduleItem(channel) {
-        if (!channel || !channel.schedule || channel.schedule.length === 0 ||
-                channel.totalDuration <= 0) {
+    function findScheduleItem(channel, nowMs) {
+        if (!channel || !channel.schedule)
             return null
-        }
-
-        var nowMs = arguments.length > 1 && arguments[1] > 0 ? arguments[1] : timelineNowMs()
-        var elapsed = Math.max(0, (nowMs - startedAtMs) / 1000.0)
-        var position = elapsed % channel.totalDuration
-        for (var i = 0; i < channel.schedule.length; i++) {
-            var item = channel.schedule[i]
-            if (position >= item.start && position < item.end) {
-                var segmentOffset = Math.max(0, position - item.start)
-                var mediaOffset = Math.max(0, item.mediaOffset || 0)
+        var elapsed = (nowMs === undefined ? timelineNowMs() : nowMs) - startedAtMs
+        var schedule = channel.schedule
+        for (var i = 0; i < schedule.length; i++) {
+            var item = schedule[i]
+            var start = Math.round(item.start * 1000)
+            if (elapsed >= start && elapsed < Math.round(item.end * 1000)) {
                 return {
                     item: item,
                     index: i,
-                    offset: mediaOffset + segmentOffset,
-                    segmentRemaining: Math.max(0, item.duration - segmentOffset)
+                    offset: Number(item.mediaOffset || 0) + (elapsed - start) / 1000
                 }
             }
         }
-
-        return { item: channel.schedule[0], index: 0, offset: channel.schedule[0].mediaOffset || 0,
-                 segmentRemaining: channel.schedule[0].duration || 0 }
-    }
-
-    function applyObservedScheduleDuration(channel, index, observedFullDuration) {
-        if (!channel || !channel.schedule || index < 0 || index >= channel.schedule.length)
-            return
-        if (!observedFullDuration || observedFullDuration <= 1.0)
-            return
-
-        var item = channel.schedule[index]
-        if (!item)
-            return
-
-        var oldDuration = Math.max(0, Number(item.duration || 0))
-        var mediaOffset = Math.max(0, Number(item.mediaOffset || 0))
-        var newDuration = isInterstitialItem(item)
-            ? observedFullDuration
-            : Math.max(5, observedFullDuration - mediaOffset)
-
-        if (item.forceAdvance === true && oldDuration > 0 && newDuration > oldDuration)
-            return
-
-        if (oldDuration <= 0 || Math.abs(newDuration - oldDuration) < 1.0)
-            return
-
-        var delta = newDuration - oldDuration
-        item.duration = newDuration
-        item.fullDuration = observedFullDuration
-        item.durationKnown = true
-        item.end = item.start + newDuration
-
-        for (var i = index + 1; i < channel.schedule.length; i++) {
-            var row = channel.schedule[i]
-            row.start = Math.max(0, Number(row.start || 0) + delta)
-            row.end = Math.max(row.start, Number(row.end || 0) + delta)
-        }
-        channel.totalDuration = Math.max(1, Number(channel.totalDuration || 0) + delta)
-    }
-
-    function learnCurrentPlaybackDuration(finalPositionMs, finalDurationMs) {
-        // A window retains the server's absolute timeline, including omitted
-        // rows. Local duration estimates must not shift that timeline.
-        if (guideLineupMetadata.windowedSchedules === true) return
-        var channel = selectedChannel()
-        if (!channel || currentScheduleIndex < 0)
-            return
-
-        var finalPositionSeconds = Math.max(0, Number(finalPositionMs || 0) / 1000.0)
-        var finalDurationSeconds = Math.max(0, Number(finalDurationMs || 0) / 1000.0)
-        var observedFullDuration = finalDurationSeconds
-        if (currentPlaybackUsesServerSeek) {
-            observedFullDuration = currentPlaybackOffsetSeconds + Math.max(finalPositionSeconds,
-                                                                           finalDurationSeconds)
-        }
-        applyObservedScheduleDuration(channel, currentScheduleIndex, observedFullDuration)
-    }
-
-    function usesServerSeek(item) {
-        if (!item)
-            return false
-        return item.serverSeek === true || String(item.seekMode || "").toLowerCase() === "server"
+        // A player window is a slice of an absolute timeline, never a loop.
+        return null
     }
 
     function urlWithStartOffset(url, offset) {
@@ -1662,7 +714,6 @@ FocusScope {
         noSignalVisible = false
         streamStarted = false
         showChannelLabelAfterTransition = true
-        stoppingForScheduleAdvance = false
         statusText = channelLabel(channel)
 
         if (mpvController.running) {
@@ -1670,54 +721,27 @@ FocusScope {
         }
     }
 
-    function requestScheduleItem(channel, item, index, offset, segmentRemaining) {
-        if (!channel || !item ||
-                (isInterstitialItem(item) ? !item.url : !item.streamUrl)) {
-            transitionBlankVisible = false
-            tuningStaticVisible = false
-            noSignalVisible = true
-            statusText = "LOCAL TV CHANNEL EMPTY"
-            if (mpvController.running) {
-                stoppingForTune = true
-                mpvController.stop()
-            }
-            return
+    function showLineupError(message) {
+        scheduleAdvanceTimer.stop()
+        tuneTimer.stop()
+        streamStarted = false
+        currentStreamUsesServer = false
+        guideChannelVisible = false
+        teletextVisible = false
+        transitionBlankVisible = false
+        tuningStaticVisible = false
+        showChannelLabelAfterTransition = false
+        noSignalVisible = true
+        statusText = message
+        if (mpvController.running) {
+            stoppingForTune = true
+            mpvController.stop()
         }
-
-        currentScheduleIndex = index
-        if (String(item.kind || "").toLowerCase() === "tater_bumper" &&
-                !TaterBumpers.enabledByDefault(
-                    appCore.get_setting("", "tater_bumpers_live_tv"))) {
-            playNextScheduleItem()
-            return
-        }
-        if (String(item.kind || "").toLowerCase() === "tater_bumper") {
-            // Keep the server-provided item URL. Server Live TV streams Tater
-            // bumpers through the same schedule endpoint as commercials.
-            TaterBumpers.recordScheduled(appCore, item, "server-live-tv")
-        }
-        var label = channelLabel(channel)
-        statusText = label
-        var url = isInterstitialItem(item)
-            ? item.url
-            : item.streamUrl
-        var startOffset = offset || 0.0
-        if (isInterstitialItem(item) && item.local === true)
-            startOffset = 0.0
-        var useServerSeek = !isInterstitialItem(item) && usenetBackend.uses_server_seek()
-        var timelineOffset = startOffset
-        if (useServerSeek) {
-            url = urlWithStartOffset(url, startOffset)
-            startOffset = 0.0
-        }
-        launchPlayback(url, startOffset, label, segmentRemaining || 0.0, item,
-                       timelineOffset, useServerSeek)
     }
 
-    function requestSelectedStream() {
+    function requestSelectedStream(fromRefresh) {
         tuneTimer.stop()
-        if (loading || channels.length === 0)
-            return
+        if (loading || leaving || !channels.length) return
 
         var channel = selectedChannel()
         if (isGuideChannel(channel)) {
@@ -1728,14 +752,53 @@ FocusScope {
             showTeletextChannel(channel)
             return
         }
-        var resolved = findScheduleItem(channel)
+
+        var resolved = findScheduleItem(channel, Math.max(timelineNowMs(), playbackFloorMs))
+        if (resolved && String(resolved.item.kind).toLowerCase() === "tater_bumper" &&
+                !TaterBumpers.enabledByDefault(appCore.get_setting("", "tater_bumpers_live_tv"))) {
+            // Honor Retro's bumper preference without recursing or wrapping.
+            var i = resolved.index
+            while (i < channel.schedule.length && String(channel.schedule[i].kind).toLowerCase() === "tater_bumper")
+                i++
+            playbackFloorMs = startedAtMs + Math.round(channel.schedule[i - 1].end * 1000)
+            resolved = findScheduleItem(channel, playbackFloorMs)
+        }
         if (!resolved) {
-            requestScheduleItem(channel, null, -1, 0.0, 0.0)
+            waitingForLineup = true
+            showLineupError("WAITING FOR TUBE TV SCHEDULE")
+            if (fromRefresh) scheduleRefresh(15000)
+            else refreshServerLineup()
             return
         }
-        requestScheduleItem(channel, resolved.item, resolved.index,
-                            resolved.offset || 0.0,
-                            resolved.segmentRemaining || 0.0)
+
+        waitingForLineup = false
+        var item = resolved.item
+        var url = isInterstitialItem(item) ? item.url : item.streamUrl
+        if (!url) {
+            showLineupError("TV CHANNEL EMPTY")
+            return
+        }
+        var slotStart = startedAtMs + Math.round(item.start * 1000)
+        var continuing = fromRefresh && streamStarted && slotStart === playingStartMs && url === playingUrl
+        playingStartMs = slotStart
+        playingEndMs = startedAtMs + Math.round(item.end * 1000)
+        playingUrl = url
+        // A refreshed window can renumber every row. Keep an unchanged stream
+        // running, but always recalculate its end against the server clock.
+        scheduleAdvanceTimer.interval = Math.max(1, Math.ceil(playingEndMs - timelineNowMs()))
+        scheduleAdvanceTimer.restart()
+        if (continuing) return
+
+        transitionBlankVisible = true
+        if (String(item.kind || "").toLowerCase() === "tater_bumper")
+            TaterBumpers.recordScheduled(appCore, item, "server-live-tv")
+        statusText = channelLabel(channel)
+        var offset = resolved.offset
+        if (!isInterstitialItem(item) && usenetBackend.uses_server_seek()) {
+            url = urlWithStartOffset(url, offset)
+            offset = 0
+        }
+        launchPlayback(url, offset, statusText, item)
     }
 
     function showGuideChannel() {
@@ -1746,7 +809,6 @@ FocusScope {
         noSignalVisible = false
         streamStarted = false
         currentStreamUsesServer = false
-        currentScheduleIndex = -1
         statusText = channelLabel(selectedChannel())
         if (mpvController.running) {
             stoppingForTune = true
@@ -1765,7 +827,6 @@ FocusScope {
         noSignalVisible = false
         streamStarted = false
         currentStreamUsesServer = false
-        currentScheduleIndex = -1
         guideChannelVisible = false
         teletextPage = String(channel.teletextPage || "100")
         teletextTitle = String(channel.title || "TATERTEXT")
@@ -1778,31 +839,14 @@ FocusScope {
         teletextRefreshData()
     }
 
-    function launchPlayback(url, offset, label, segmentRemaining, item, timelineOffset, useServerSeek) {
-        if (!url) {
-            transitionBlankVisible = false
-            noSignalVisible = true
-            tuningStaticVisible = false
-            statusText = "LOCAL TV PLAYBACK FAILED"
-            if (mpvController.running) {
-                stoppingForTune = true
-                mpvController.stop()
-            }
-            return
-        }
-
+    function launchPlayback(url, offset, label, item) {
         streamStarted = true
         stoppingForTune = false
-        stoppingForScheduleAdvance = false
         noSignalVisible = false
         var playbackUrl = usenetBackend.playback_url(url, Math.round(root.sw), Math.round(root.sh))
         currentStreamUsesServer = true
-        currentPlaybackOffsetSeconds = Math.max(0, Number(timelineOffset || offset || 0))
-        currentPlaybackUsesServerSeek = useServerSeek === true
         updateStreamOverlayInfo(plannedStreamInfo(playbackUrl, item))
-        var oscMode = showChannelLabelAfterTransition
-            ? "ota-tune"
-            : (transitionBlankVisible ? "ota-quiet" : "ota")
+        var oscMode = showChannelLabelAfterTransition ? "ota-tune" : "ota-quiet"
         var channel = selectedChannel()
         mpvController.setViewingContext(
             isInterstitialItem(item)
@@ -1822,38 +866,18 @@ FocusScope {
                 }))
         mpvController.loadAndPlay(playbackUrl, offset || 0.0, 0, -1, [], false, -1, 0.0,
                                   "", false, oscMode, false, label || statusText)
-
-        scheduleAdvanceTimer.stop()
-        if (item && item.forceAdvance === true && (segmentRemaining || 0) > 1.0) {
-            scheduleAdvanceTimer.interval = Math.max(1000, Math.round(segmentRemaining * 1000))
-            scheduleAdvanceTimer.restart()
-        }
     }
 
     function playNextScheduleItem() {
+        if (leaving || !streamStarted) return
         scheduleAdvanceTimer.stop()
-        if (channels.length === 0)
-            return
-
-        var channel = selectedChannel()
-        if (!channel || !channel.schedule || channel.schedule.length === 0) {
-            requestSelectedStream()
-            return
-        }
-
-        var nextIndex = currentScheduleIndex + 1
-        if (nextIndex < 0 || nextIndex >= channel.schedule.length)
-            nextIndex = 0
-
-        var nextItem = channel.schedule[nextIndex]
+        // EOF can arrive just before a boundary. Never replay that same slot.
+        // A late handoff instead seeks into the live item on the server clock.
+        playbackFloorMs = playingEndMs
         transitionBlankVisible = true
         showChannelLabelAfterTransition = false
-        tuningStaticVisible = false
-        noSignalVisible = false
         streamStarted = false
-        requestScheduleItem(channel, nextItem, nextIndex,
-                            nextItem.mediaOffset || 0.0,
-                            nextItem.duration || 0.0)
+        requestSelectedStream()
     }
 
     function tuneIndex(index, immediate) {
@@ -1867,7 +891,8 @@ FocusScope {
             previousIndex = currentIndex
 
         currentIndex = index
-        currentScheduleIndex = -1
+        waitingForLineup = false
+        playbackFloorMs = 0
         showStaticForChannel(channels[currentIndex])
         if (immediate)
             requestSelectedStream()
@@ -1894,6 +919,7 @@ FocusScope {
 
     function exitTvMode() {
         leaving = true
+        lineupRefreshTimer.stop()
         tuneTimer.stop()
         scheduleAdvanceTimer.stop()
         if (mpvController.running)
@@ -1952,10 +978,8 @@ FocusScope {
     }
 
     Timer {
-        interval: 240000
-        repeat: true
-        running: !tvRoot.loading && !tvRoot.leaving
-                 && tvRoot.guideLineupMetadata.windowedSchedules === true
+        id: lineupRefreshTimer
+        repeat: false
         onTriggered: tvRoot.refreshServerLineup()
     }
 
@@ -1982,44 +1006,20 @@ FocusScope {
     Connections {
         target: usenetBackend
 
-        function onItemsLoaded(categoryTitle, rows) {
-            if (!tvRoot.loading)
-                return
-            tvRoot.processLoadedRows(rows || [])
-            tvRoot.loadNextLocalBatch()
-        }
-
-        function onErrorOccurred(message) {
-            if (tvRoot.refreshingServerLineup) {
-                tvRoot.refreshingServerLineup = false
-                return
-            }
-            if (!tvRoot.loading)
-                return
-            if (tvRoot.loadingServerLineup) {
+        function onTubeTvLineupFailed(message) {
+            if (!tvRoot.refreshingServerLineup || tvRoot.leaving) return
+            tvRoot.refreshingServerLineup = false
+            if (tvRoot.loading || tvRoot.waitingForLineup) {
                 tvRoot.loading = false
-                tvRoot.loadingServerLineup = false
-                tvRoot.transitionBlankVisible = false
-                tvRoot.tuningStaticVisible = false
-                tvRoot.noSignalVisible = true
-                tvRoot.statusText = String(message || "TV LINEUP FAILED").toUpperCase()
-                return
+                tvRoot.showLineupError(String(message || "TV LINEUP FAILED").toUpperCase())
             }
-            if (tvRoot.tvLoadQueue.length > 0) {
-                tvRoot.loadNextLocalBatch()
-                return
-            }
-            tvRoot.buildReadyChannels()
+            // Keep the usable part of the current schedule on a transient error.
+            tvRoot.scheduleRefresh(15000)
         }
 
         function onTubeTvLineupLoaded(rows, metadata) {
-            if (tvRoot.refreshingServerLineup) {
-                tvRoot.refreshingServerLineup = false
-                tvRoot.applyServerLineup(rows || [], metadata || ({}), true)
-                return
-            }
-            if (!tvRoot.loadingServerLineup)
-                return
+            if (!tvRoot.refreshingServerLineup || tvRoot.leaving) return
+            tvRoot.refreshingServerLineup = false
             tvRoot.applyServerLineup(rows || [], metadata || ({}))
         }
 
@@ -2044,19 +1044,12 @@ FocusScope {
         }
 
         function onPlaybackFinishedNaturally(finalPositionMs, finalDurationMs) {
-            if (tvRoot.leaving)
-                return
-            scheduleAdvanceTimer.stop()
-            tvRoot.learnCurrentPlaybackDuration(finalPositionMs, finalDurationMs)
-            tvRoot.playNextScheduleItem()
+            // A deadline can replace the file before mpv reports the old EOF.
+            if (!tvRoot.transitionBlankVisible)
+                tvRoot.playNextScheduleItem()
         }
 
         function onPlaybackFinished(finalPositionMs, finalDurationMs) {
-            if (tvRoot.stoppingForScheduleAdvance) {
-                tvRoot.stoppingForScheduleAdvance = false
-                tvRoot.playNextScheduleItem()
-                return
-            }
             if (tvRoot.stoppingForTune) {
                 tvRoot.stoppingForTune = false
                 return
@@ -2070,23 +1063,14 @@ FocusScope {
                 tvRoot.stoppingForTune = false
                 return
             }
-            scheduleAdvanceTimer.stop()
-            tvRoot.streamStarted = false
-            tvRoot.transitionBlankVisible = false
-            tvRoot.tuningStaticVisible = false
-            tvRoot.noSignalVisible = true
-            tvRoot.statusText = "LOCAL TV PLAYBACK FAILED"
-            if (mpvController.running) {
-                tvRoot.stoppingForTune = true
-                mpvController.stop()
-            }
+            tvRoot.showLineupError("TUBE TV PLAYBACK FAILED")
         }
 
         function onScriptMessageReceived(message, arg) {
             if (message === "240mp-ota-file-loaded") {
+                if (!tvRoot.streamStarted || tvRoot.leaving) return
                 tvRoot.transitionBlankVisible = false
                 tvRoot.tuningStaticVisible = false
-                tvRoot.streamStarted = true
                 tvRoot.updateStreamOverlayInfo(tvRoot.streamInfoText)
                 if (tvRoot.showChannelLabelAfterTransition) {
                     tvRoot.showChannelLabelAfterTransition = false
@@ -2119,7 +1103,7 @@ FocusScope {
     Component.onCompleted: {
         if (menuSoundPlayer)
             menuSoundPlayer.setContextActive("qml:tube-tv", true)
-        startServerLineupLoad()
+        refreshServerLineup()
     }
 
     Component.onDestruction: {
@@ -2151,7 +1135,7 @@ FocusScope {
         id: guideScreen
         anchors.fill: parent
         visible: tvRoot.guideChannelVisible && !tvRoot.loading
-        color: "#050403"
+        color: root.surfaceColor
         z: 4
 
         Rectangle {
@@ -2160,7 +1144,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             height: root.sh * 0.19
-            color: "#14100c"
+            color: Qt.tint(root.surfaceColor,"#229993aa")
             border.color: root.primaryColor
             border.width: Math.max(1, root.sh * 0.003)
 
@@ -2207,8 +1191,8 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             height: root.sh * 0.072
-            color: "#0b0806"
-            border.color: "#55ff7a00"
+            color: root.surfaceColor
+            border.color: root.accentColor
             border.width: Math.max(1, root.sh * 0.002)
 
             Text {
@@ -2263,8 +1247,8 @@ FocusScope {
                     Rectangle {
                         width: guideViewport.width
                         height: root.sh * 0.14
-                        color: modelData.stripe % 2 === 0 ? "#15110d" : "#0d0a07"
-                        border.color: "#33ff7a00"
+                        color: modelData.stripe % 2 === 0 ? Qt.tint(root.surfaceColor,"#1d9b9ba0") : root.surfaceColor
+                        border.color: Qt.tint(root.surfaceColor,"#359b9ba0")
                         border.width: Math.max(1, root.sh * 0.0018)
 
                         property var channel: modelData.channel || ({})
@@ -2298,7 +1282,7 @@ FocusScope {
                             Text {
                                 width: parent.width
                                 text: tvRoot.scheduleTitle(currentItem)
-                                color: "#f4efe7"
+                                color: root.primaryColor
                                 font.family: root.globalFont
                                 font.pixelSize: root.uiFont(0.04)
                                 elide: Text.ElideRight
@@ -2307,7 +1291,7 @@ FocusScope {
                             Text {
                                 width: parent.width
                                 text: tvRoot.scheduleKindLabel(currentItem) + " / " + tvRoot.formatShortDuration(currentItem.duration || 0)
-                                color: "#9f9488"
+                                color: root.secondaryColor
                                 font.family: root.globalFont
                                 font.pixelSize: root.uiFont(0.026)
                                 elide: Text.ElideRight
@@ -2327,7 +1311,7 @@ FocusScope {
                                 Text {
                                     width: parent.width
                                     text: tvRoot.scheduleTitle(modelData)
-                                    color: index === 0 ? root.secondaryColor : "#8f8377"
+                                    color: index === 0 ? root.secondaryColor : root.tertiaryColor
                                     font.family: root.globalFont
                                     font.pixelSize: index === 0 ? root.sh * 0.032 : root.sh * 0.026
                                     elide: Text.ElideRight

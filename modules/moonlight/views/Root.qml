@@ -401,6 +401,7 @@ FocusScope {
     }
 
     AppBar {
+        visible: !appList.visible
         iconSource: moduleIcon
         iconHeight: root.sh * 0.075
         title: moduleName
@@ -519,43 +520,26 @@ FocusScope {
         }
     }
 
+    RetroFrame {
+        id: chrome
+        visible: appList.visible
+        title: moduleName; subtitle: settingValue("sunshine_host", "Sunshine")
+        action: "Connect"
+    }
     ListView {
         id: appList
         visible: mode === "apps"
         model: apps
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop
-        anchors.leftMargin: root.contentLeft
-        width: root.contentWidth
-        height: root.contentHeight
-        clip: true
-        focus: visible
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
+        clip: true; focus: visible
         onCurrentIndexChanged: currentAppIndex = currentIndex
-
-        delegate: Item {
-            width: appList.width
-            height: root.menuRowHeight
-
-            Rectangle {
-                anchors.fill: appText
-                color: root.accentColor
-                visible: appList.currentIndex === index
-            }
-
-            Text {
-                id: appText
-                text: modelData.title || modelData.name || "PC APP"
-                color: appList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                font.family: root.globalFont
-                font.capitalization: Font.AllUppercase
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                elide: Text.ElideRight
-                leftPadding: root.sw * 0.009375
-                rightPadding: root.sw * 0.009375
-                font.pixelSize: root.uiFont(0.05)
-            }
+        delegate: RetroRow {
+            band: index%2 === 0
+            unit: chrome.unit; height: chrome.row
+            selected: appList.currentIndex === index
+            symbol: "pc"; label: modelData.title || modelData.name || "PC app"
+            arrow: true
         }
     }
 

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "perfectdark",
+  "title": "Perfect Dark",
+  "sourceUrl": "https://github.com/perfect-dark-pc-port/perfect_dark",
+  "distribution": "arm64-on-demand",
+  "engineEnvironment": "TATER_TUBE_PERFECTDARK",
+  "romFolders": [
+    "nintendo/nintendo64",
+    "N64",
+    "Nintendo64",
+    "Nintendo 64"
+  ],
+  "romExtensions": [
+    "z64"
+  ],
+  "romRequirements": [
+    {
+      "label": "Perfect Dark (USA Rev 1)",
+      "fileName": "pd.ntsc-final.z64"
+    }
+  ],
+  "romValidation": "name",
+  "romNameHints": [
+    "perfect dark",
+    "pd.ntsc-final"
+  ],
+  "executables": {
+    "linux-arm64": [
+      "tater-perfectdark"
+    ]
+  },
+  "launchArguments": []
+}

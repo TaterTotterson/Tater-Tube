@@ -19,6 +19,11 @@
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <algorithm>
+#ifdef Q_OS_LINUX
+#include <signal.h>
+#include <sys/prctl.h>
+#include <unistd.h>
+#endif
 
 namespace {
 constexpr qint64 kMaximumManifestBytes = 256 * 1024;
@@ -246,7 +251,7 @@ QString engineValidationFailure(const GamePortDefinition &port,
             return QStringLiteral("DUSKLIGHT SUPPORTS GAMECUBE USA OR EUR RELEASES");
         if (output.contains("TATER_DUSKLIGHT_ERROR=disc-filesystem-open-failed")) {
             return QStringLiteral(
-                "DUSKLIGHT COULD NOT OPEN THE DISC FILESYSTEM. CHECK THE IMAGE OR RETRONAS CONNECTION");
+                "DUSKLIGHT COULD NOT OPEN THE DISC FILESYSTEM. CHECK THE DOWNLOADED IMAGE");
         }
     }
     return QStringLiteral("THE SELECTED ROM IS NOT A SUPPORTED ORIGINAL DUMP");
@@ -300,7 +305,7 @@ bool engineValidatesRom(const GamePortDefinition &port, const QString &enginePat
         qWarning("[game-port] %s disc validation timed out: %s",
                  qPrintable(port.id), qPrintable(romInfo.absoluteFilePath()));
         if (validationError)
-            *validationError = QStringLiteral("DISC VALIDATION TIMED OUT. CHECK THE RETRONAS CONNECTION");
+            *validationError = QStringLiteral("DISC VALIDATION TIMED OUT. CHECK THE DOWNLOADED IMAGE");
         return false;
     }
     const bool valid = validator.exitStatus() == QProcess::NormalExit
@@ -382,6 +387,7 @@ QList<GamePortDefinition> GamePortCatalog::load(const QString &appRoot,
         port.sourceUrl = object.value(QStringLiteral("sourceUrl")).toString().trimmed();
         port.engineEnvironment = object.value(QStringLiteral("engineEnvironment")).toString().trimmed();
         port.distribution = object.value(QStringLiteral("distribution")).toString().trimmed();
+        port.deviceIds = jsonStringList(object.value(QStringLiteral("deviceIds")));
         port.romValidation = object.value(QStringLiteral("romValidation"))
                                  .toString(QStringLiteral("hash")).trimmed().toLower();
         port.romAccess = object.value(QStringLiteral("romAccess"))
@@ -471,7 +477,79 @@ QString GamePortCatalog::currentPlatformKey()
 
 QStringList GamePortCatalog::executableNames(const GamePortDefinition &port)
 {
+    if (!port.deviceIds.isEmpty()) {
+        QString device = qEnvironmentVariable("TATER_TUBE_DEVICE_ID");
+        // The first RG40XX H image predates the device-profile launcher.
+        if (device.isEmpty()) {
+            QFile board(QStringLiteral("/opt/muos/device/config/board/name"));
+            if (board.open(QIODevice::ReadOnly) && board.read(64).trimmed() == "rg40xx-h")
+                device = QStringLiteral("rg40xxh");
+        }
+        if (!port.deviceIds.contains(device))
+            return {};
+    }
     return port.executables.value(currentPlatformKey());
+}
+
+QString GamePortCatalog::managedLauncher(const QString &appRoot)
+{
+    return QDir(appRoot).absoluteFilePath(QStringLiteral("scripts/arm64-ports/launcher.py"));
+}
+
+QString GamePortCatalog::prepareEngine(const QString &launcher, const QString &portId,
+                                       const QString &userRoot, const QString &rom,
+                                       const GamePortCancelCheck &cancelled,
+                                       const InstallProgress &progress)
+{
+    QProcess helper;
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.remove(QStringLiteral("LD_LIBRARY_PATH"));
+    env.insert(QStringLiteral("TATER_TUBE_PORT_ID"), portId);
+    env.insert(QStringLiteral("TATER_TUBE_PORT_USER_ROOT"), userRoot);
+    env.insert(QStringLiteral("TATER_TUBE_PORT_ROM"), rom);
+    helper.setProcessEnvironment(env);
+#ifdef Q_OS_LINUX
+    helper.setChildProcessModifier([]() {
+        ::setpgid(0, 0);
+        ::prctl(PR_SET_PDEATHSIG, SIGTERM);
+    });
+#endif
+    helper.start(QStringLiteral("/usr/bin/python3"),
+                 {QStringLiteral("-I"), launcher, QStringLiteral("--prepare")});
+    if (!helper.waitForStarted(5000))
+        return QStringLiteral("COULD NOT START PORT SETUP");
+    QElapsedTimer timer;
+    timer.start();
+    QString failure;
+    while (helper.state() != QProcess::NotRunning) {
+        if ((cancelled && cancelled()) || timer.elapsed() > 20 * 60 * 1000) {
+#ifdef Q_OS_LINUX
+            const auto pid = static_cast<pid_t>(helper.processId());
+            if (pid > 0) ::kill(-pid, SIGKILL);
+#endif
+            helper.kill();
+            helper.waitForFinished(2000);
+            return QStringLiteral("PORT SETUP CANCELLED OR TIMED OUT");
+        }
+        helper.waitForFinished(100);
+        while (helper.canReadLine()) {
+            const QByteArray line = helper.readLine().trimmed();
+            const auto parts = line.split(' ');
+            if (line.startsWith("ERROR "))
+                failure = QString::fromUtf8(line.mid(6, 160));
+            else if (!progress)
+                continue;
+            else if (line.startsWith("DOWNLOAD ") && parts.size() == 3)
+                progress(QStringLiteral("DOWNLOADING PORT ENGINE"), parts[1].toLongLong(), parts[2].toLongLong());
+            else if (line.startsWith("EXTRACT ") && parts.size() == 2)
+                progress(QStringLiteral("EXTRACTING GAME DATA"), parts[1].toLongLong(), 100);
+            else if (line == "PREPARE")
+                progress(QStringLiteral("PREPARING YOUR GAME"), 0, 0);
+        }
+    }
+    if (helper.exitStatus() != QProcess::NormalExit || helper.exitCode() != 0)
+        return failure.isEmpty() ? QStringLiteral("PORT SETUP FAILED. CHECK WI-FI AND FREE SPACE") : failure;
+    return {};
 }
 
 QString GamePortCatalog::findEngine(const GamePortDefinition &port,
@@ -509,6 +587,13 @@ QString GamePortCatalog::findEngine(const GamePortDefinition &port,
         const QString found = QStandardPaths::findExecutable(name);
         if (!found.isEmpty())
             return found;
+    }
+    if (port.distribution == QLatin1String("arm64-on-demand")
+        && currentPlatformKey() == QLatin1String("linux-arm64")) {
+        const QString launcher = managedLauncher(appRoot);
+        if (QFileInfo(launcher).isFile()
+            && QFileInfo(QFileInfo(launcher).dir(), QStringLiteral("engines.json")).isFile())
+            return launcher;
     }
     return {};
 }
@@ -669,6 +754,34 @@ bool GamePortCatalog::remotePathCanProvideRom(const GamePortDefinition &port,
         && extensionMatches(port, normalized);
 }
 
+bool GamePortCatalog::matchesRomFileName(const GamePortDefinition &port, const QString &path,
+                                         QString *stagedFileName)
+{
+    if (!extensionMatches(port, path)) return false;
+    const QFileInfo info(path);
+    if (info.fileName().startsWith(QLatin1Char('.'))) return false;
+    const auto normalized = [](QString name) {
+        return name.toLower().remove(QRegularExpression(QStringLiteral("[^a-z0-9]")));
+    };
+    const QString name = normalized(info.fileName());
+    bool match = false;
+    for (const auto &requirement : port.romRequirements) {
+        if (info.fileName().compare(requirement.fileName, Qt::CaseInsensitive) == 0) {
+            match = true;
+            break;
+        }
+    }
+    for (const QString &hint : port.romNameHints) {
+        const QString key = normalized(hint);
+        if (!key.isEmpty() && name.contains(key)) { match = true; break; }
+    }
+    if (!match) return false;
+    if (stagedFileName)
+        *stagedFileName = port.romRequirements.isEmpty()
+            ? info.fileName() : port.romRequirements.first().fileName;
+    return true;
+}
+
 bool GamePortCatalog::romMatches(const GamePortDefinition &port,
                                  const QString &path,
                                  QString *stagedFileName,
@@ -679,35 +792,18 @@ bool GamePortCatalog::romMatches(const GamePortDefinition &port,
 {
     if (cancelled && cancelled()) return false;
     const QFileInfo info(path);
-    if (!info.isFile() || !info.isReadable() || info.size() <= 0
-        || !extensionMatches(port, path))
+    if (!extensionMatches(port, path))
         return false;
 
     // Filename discovery intentionally never opens the ROM. The selected
     // engine handles compatibility; neither discovery nor staging hashes it.
     if (port.romValidation == QLatin1String("name")) {
-        const auto normalized = [](QString name) {
-            return name.toLower().remove(QRegularExpression(QStringLiteral("[^a-z0-9]")));
-        };
-        const QString name = normalized(info.fileName());
-        bool match = false;
-        for (const auto &requirement : port.romRequirements) {
-            if (info.fileName().compare(requirement.fileName, Qt::CaseInsensitive) == 0) {
-                match = true;
-                break;
-            }
-        }
-        for (const QString &hint : port.romNameHints) {
-            const QString key = normalized(hint);
-            if (!key.isEmpty() && name.contains(key)) { match = true; break; }
-        }
-        if (!match) return false;
-        if (stagedFileName)
-            *stagedFileName = port.romRequirements.isEmpty()
-                ? info.fileName() : port.romRequirements.first().fileName;
-        return true;
+        return matchesRomFileName(port, path, stagedFileName)
+            && info.isFile() && info.isReadable() && info.size() > 0;
     }
 
+    if (!info.isFile() || !info.isReadable() || info.size() <= 0)
+        return false;
     QHash<QString, QByteArray> localHashCache;
     QHash<QString, QByteArray> *cache = hashCache ? hashCache : &localHashCache;
 
@@ -785,7 +881,7 @@ QString GamePortCatalog::portUserRoot(const QString &dataRoot,
                                       const GamePortDefinition &port)
 {
     return QDir(dataRoot).absoluteFilePath(
-        QStringLiteral("ports/%1/user").arg(port.id));
+        QStringLiteral("ports/%1/user").arg(port.storageId.isEmpty() ? port.id : port.storageId));
 }
 
 QString GamePortCatalog::stagedRomPath(const QString &dataRoot,

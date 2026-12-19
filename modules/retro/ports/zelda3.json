@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "zelda3",
+  "title": "Zelda: A Link to the Past (Zelda3)",
+  "sourceUrl": "https://github.com/snesrev/zelda3",
+  "distribution": "arm64-on-demand",
+  "engineEnvironment": "TATER_TUBE_ZELDA3",
+  "romFolders": [
+    "nintendo/snes",
+    "nintendo/supernintendo",
+    "SNES",
+    "SuperNintendo",
+    "Super Nintendo",
+    "Super Nintendo Entertainment System",
+    "SFC"
+  ],
+  "romExtensions": [
+    "sfc",
+    "smc"
+  ],
+  "romRequirements": [
+    {
+      "label": "The Legend of Zelda: A Link to the Past (USA 1.0)",
+      "fileName": "zelda3.sfc"
+    }
+  ],
+  "romValidation": "name",
+  "romNameHints": [
+    "a link to the past",
+    "zelda3"
+  ],
+  "executables": {
+    "linux-arm64": [
+      "tater-zelda3"
+    ]
+  },
+  "launchArguments": []
+}

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "paperboat",
+  "title": "Paper Mario 64 (PaperBoat)",
+  "sourceUrl": "https://github.com/HarbourMasters/PaperBoat",
+  "distribution": "arm64-on-demand",
+  "engineEnvironment": "TATER_TUBE_PAPERBOAT",
+  "romFolders": [
+    "nintendo/nintendo64",
+    "N64",
+    "Nintendo64",
+    "Nintendo 64"
+  ],
+  "romExtensions": [
+    "z64"
+  ],
+  "romRequirements": [
+    {
+      "label": "Paper Mario (USA)",
+      "fileName": "Paper Mario.z64"
+    }
+  ],
+  "romValidation": "name",
+  "romNameHints": [
+    "paper mario",
+    "papermario64",
+    "baserom.pm64"
+  ],
+  "executables": {
+    "linux-arm64": [
+      "tater-paperboat"
+    ]
+  },
+  "launchArguments": []
+}

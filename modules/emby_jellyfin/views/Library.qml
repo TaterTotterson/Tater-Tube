@@ -53,17 +53,11 @@ FocusScope {
     // ---
 
     // Header
-    AppBar {
-        iconSource: moduleRoot.moduleIcon
-        iconHeight: root.sh * 0.075
+    RetroFrame {
+        id: chrome
         title: moduleRoot.moduleName
         subtitle: libraryName
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.headerTop //60
-        anchors.leftMargin: root.headerLeft //80
     }
-
     // Loading Indicator
     Text {
         visible: menuItems.length === 0
@@ -78,12 +72,8 @@ FocusScope {
     ListView {
         id: menuList
         model: menuItems
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: root.contentTop //120
-        anchors.leftMargin: root.contentLeft //74
-        width: root.contentWidth //492
-        height: root.contentHeight //252
+        x: chrome.inset; y: chrome.bodyTop
+        width: chrome.span; height: chrome.space
         clip: true
         focus: true
 
@@ -111,38 +101,14 @@ FocusScope {
             }
         }
 
-        delegate: Item {
-            width: menuList.width
-            height: root.menuRowHeight //28
-
-            Item {
-                id: textClip
-                width: Math.min(rowText.implicitWidth, menuList.width)
-                height: parent.height
-                clip: true
-
-                Rectangle {
-                    color: root.accentColor
-                    anchors.fill: rowText
-                    visible: menuList.currentIndex === index
-                }
-
-                Text {
-                    id: rowText
-                    text: modelData.label || ""
-                    color: menuList.currentIndex === index ? root.surfaceColor : root.primaryColor
-                    font.family: root.globalFont
-                    font.capitalization: Font.AllUppercase
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 0
-                    topPadding: root.sh * 0.0041667 //2
-                    leftPadding: root.sw * 0.009375 //6
-                    rightPadding: root.sw * 0.009375 //6
-                    bottomPadding: root.sh * 0.00625 //3
-                    font.pixelSize: root.uiFont(0.05) //24
-                }
-            }
+        delegate: RetroRow {
+            band: index%2 === 0
+            unit: chrome.unit; height: chrome.row
+            selected: menuList.currentIndex === index
+            symbol: "vod"
+            label: modelData.label || ""
+            detail: modelData.detail || modelData.description || ""
+            arrow: true
         }
     }
-
 }

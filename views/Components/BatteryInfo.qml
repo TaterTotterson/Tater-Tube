@@ -10,11 +10,18 @@ Row {
     property color lowColor: "#ff6050"
     property string fontFamily: "DejaVu Sans"
     property int fontSize: 24
+    property var wifiStatus: typeof systemToolsBackend !== "undefined" && systemToolsBackend ? systemToolsBackend.wifi : ({})
+    readonly property bool batteryAvailable: percent >= 0 && percent <= 100
     readonly property color statusColor: percent <= 15 && !charging ? lowColor : foreground
-    visible: percent >= 0 && percent <= 100
+    visible: batteryAvailable || wifiStatus.available === true
     spacing: fontSize * 0.25
     height: fontSize * 1.25
+    WifiInfo {
+        status: battery.wifiStatus
+        foreground: battery.foreground; accent: battery.accent; fontSize: battery.fontSize
+    }
     Item {
+        visible: battery.batteryAvailable
         width: battery.fontSize * 1.3; height: battery.height
         Rectangle {
             id: outline
@@ -34,6 +41,7 @@ Row {
         }
     }
     Text {
+        visible: battery.batteryAvailable
         anchors.verticalCenter: parent.verticalCenter
         text: battery.percent + "%"
         font.family: battery.fontFamily; font.pixelSize: battery.fontSize
@@ -42,7 +50,7 @@ Row {
     Canvas {
         id: chargeIcon
         anchors.verticalCenter: parent.verticalCenter
-        visible: battery.charging
+        visible: battery.batteryAvailable && battery.charging
         width: battery.fontSize * 0.5; height: battery.fontSize * 0.8
         property color fillColor: battery.accent
         onFillColorChanged: requestPaint()

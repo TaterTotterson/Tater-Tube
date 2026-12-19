@@ -91,7 +91,7 @@ def build(source, work, output, release=False, player=None, features=None, devic
     if release:
         if player is None or not (player / 'bin/mpv.bin').is_file():
             raise RuntimeError('Release packaging requires the private Lua-enabled player')
-        if features is None or not (features / 'handheld/bin/yt-dlp').is_file():
+        if features is None or not (features / 'moonlight-sdl/bin/moonlight').is_file():
             raise RuntimeError('Release packaging requires the complete handheld module runtimes')
         shutil.copytree(player, app / 'player')
     else:
@@ -105,14 +105,8 @@ def build(source, work, output, release=False, player=None, features=None, devic
                 raise RuntimeError('Feature runtime checksum differs: ' + name)
         vendor = app / 'usr/share/240mp/vendor'
         vendor.mkdir(parents=True, exist_ok=True)
-        for name in ('handheld', 'moonlight-sdl'):
-            shutil.copytree(features / name, vendor / name)
-        # Source-owned adapters follow the app even when native runtimes are reused.
-        for source_name, installed_name in (('retro-mount.py', 'retro-mount'),
-                                             ('nas_dns.py', 'nas_dns.py')):
-            adapter = vendor / 'handheld/libexec' / installed_name
-            shutil.copyfile(source / 'packaging/muos' / source_name, adapter)
-            adapter.chmod(0o755)
+        # Exclude the obsolete local YouTube and NAS runtimes in older OTA packages.
+        shutil.copytree(features / 'moonlight-sdl', vendor / 'moonlight-sdl')
         if (features / 'ports').is_dir():
             shutil.copytree(features / 'ports', vendor / 'ports')
             shutil.copyfile(source / 'packaging/muos/port-launch.py', vendor / 'ports/launch.py')

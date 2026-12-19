@@ -12,34 +12,28 @@
       "default": "ON"
     },
     {
-      "key": "retronas_host",
-      "label": "RETRONAS ADDRESS",
-      "type": "text",
-      "default": ""
+      "key": "game_sync",
+      "label": "SERVER SAVE SYNC",
+      "type": "toggle",
+      "default": "ON"
     },
     {
-      "key": "retronas_share",
-      "label": "RETRONAS SHARE",
-      "type": "text",
-      "default": "retronas"
+      "key": "backup_game_controller",
+      "label": "BACK UP CONTROLLER TO SERVER",
+      "type": "action",
+      "action_slot": "backup_game_controller"
     },
     {
-      "key": "retronas_path",
-      "label": "RETRONAS ROM PATH",
-      "type": "text",
-      "default": "roms"
+      "key": "restore_game_controller",
+      "label": "RESTORE CONTROLLER FROM SERVER",
+      "type": "action",
+      "action_slot": "restore_game_controller"
     },
     {
       "key": "keep_directory_structure",
       "label": "KEEP ROM FOLDERS",
       "type": "toggle",
       "default": "OFF"
-    },
-    {
-      "key": "local_path",
-      "label": "LOCAL ROM PATH",
-      "type": "directory_browser",
-      "default": ""
     },
     {
       "key": "ports_path",

@@ -111,8 +111,7 @@ def patch_splash_theme(text):
 
 def validate_module_runtimes(app):
     vendor = app / 'usr/share/240mp/vendor'
-    required = ('handheld/bin/yt-dlp', 'handheld/bin/qjs', 'handheld/bin/deno', 'handheld/bin/rclone',
-                'handheld/libexec/retro-mount', 'handheld/libexec/nas_dns.py', 'moonlight-sdl/bin/moonlight',
+    required = ('moonlight-sdl/bin/moonlight',
                 'moonlight-sdl/bin/moonlight.bin', 'ports/sm64coopdx/sm64coopdx',
                 'ports/shipwright/soh.elf', 'ports/2ship2harkinian/2s2h.elf',
                 'ports/starship/starship', 'ports/spaghettikart/Spaghettify',
@@ -290,6 +289,28 @@ def install_through_kernel(rootfs, overlay, work, audit=False):
     return count
 
 
+def firmware_splash(source, size, *, reboot=False):
+    """Select native handheld artwork and keep the logo and credit in view."""
+    from PIL import Image, ImageOps
+
+    width, height = size
+    branding = source / 'packaging/muos/branding'
+    wide = not reboot and width * 3 > height * 4
+    if reboot:
+        path = source / 'assets/images/startup/sunset-arcade-reboot.png'
+    elif wide:
+        path = branding / 'sunset-arcade-wide.png'
+    else:
+        path = branding / 'sunset-arcade-boot.png'
+    with Image.open(path) as image:
+        art = image.convert('RGB')
+    if wide and width * 9 <= height * 16:
+        # A 3:2 panel crops only the extra skyline beside the 16:9 composition.
+        return ImageOps.fit(art, size, Image.Resampling.LANCZOS)
+    # Square screens and the original 4:3 restart illustration need the full frame.
+    return ImageOps.pad(art, size, Image.Resampling.LANCZOS, color='black')
+
+
 def build(source, base, application, work, output, boot_mode='native', filesystem_writer='kernel', release_tag=None, device='rg40xxh', base_layout=None):
 
     profile_spec = importlib.util.spec_from_file_location('muos_profiles', source / 'packaging/muos/profiles.py')
@@ -452,16 +473,9 @@ def build(source, base, application, work, output, boot_mode='native', filesyste
     if boot_mode == 'tater':
         from PIL import Image
 
-        from PIL import ImageOps
         width, height = profile['display']['width'], profile['display']['height']
         size = (width, height)
-        def fitted(path):
-            art = Image.open(path).convert('RGB')
-            canvas = Image.new('RGB', size, 'black')
-            foreground = ImageOps.contain(art, size, Image.Resampling.LANCZOS)
-            canvas.paste(foreground, ((width - foreground.width) // 2, (height - foreground.height) // 2))
-            return canvas
-        artwork = fitted(source / 'assets/images/tater-tube-boot-handheld.png')
+        artwork = firmware_splash(source, size)
         bootlogo = work / 'tater-bootlogo.bmp'
         if profile['id'] == 'rg40xxh':
             # Preserve the working RG40XX H's exact boot bitmap header/format.
@@ -488,7 +502,7 @@ def build(source, base, application, work, output, boot_mode='native', filesyste
         splash_dir.mkdir(parents=True, exist_ok=True)
         for role in ('bootlogo', 'shutdown', 'reset', 'load'):
             artwork.save(splash_dir / (role + '.png'))
-        fitted(source / 'assets/images/tater-tube-reboot.png').save(splash_dir / 'reboot.png')
+        firmware_splash(source, size, reboot=True).save(splash_dir / 'reboot.png')
         if resource_partition:
             resource_logo = work / 'tater-resource-logo.bmp'
             artwork.transpose(Image.Transpose.ROTATE_90).save(resource_logo, format='BMP')

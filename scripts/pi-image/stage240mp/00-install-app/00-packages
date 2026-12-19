@@ -4,7 +4,6 @@ bluez
 bluetooth
 cage
 ca-certificates
-cifs-utils
 cmake
 seatd
 curl
@@ -74,7 +73,6 @@ qt6-wayland
 retroarch
 sudo
 wayland-protocols
-yt-dlp
 zlib1g-dev
 zipcmp
 zipmerge

@@ -20,6 +20,7 @@ Window {
     readonly property color primaryColor: "#ffffff"
     readonly property color secondaryColor: "#cccccc"
     readonly property color accentColor: "#ff4a00"
+    VolumeMeter { backend: deviceSettingsBackend }
     readonly property bool recoveryScreen: true
     property string pendingAction: ""
     property int confirmationChoice: 0
