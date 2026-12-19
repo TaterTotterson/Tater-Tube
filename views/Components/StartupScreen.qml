@@ -6,7 +6,6 @@ Rectangle {
     anchors.fill: parent
     z: 20000
     color: "black"
-    clip: true
     visible: false
     enabled: visible
 
@@ -27,15 +26,14 @@ Rectangle {
 
     Image {
         objectName: "startupArt"
-        // The logo is centered at (48%, 45%) in the transparent 16:9 canvas.
-        // Only transparent margins extend past the edges on narrow screens.
-        width: Math.min(screen.width * 4 / 3, screen.height * 16 / 9)
-        height: width * 9 / 16
-        x: Math.round(screen.width / 2 - width * 0.48)
-        y: Math.round(screen.height / 2 - height * 0.45)
+        // Only the skyline extends beyond the center 4:3 of the TV artwork.
+        anchors.centerIn: parent
+        width: Math.min(screen.width, screen.height * 16 / 9)
+        height: Math.min(screen.height, screen.width * 3 / 4)
+        clip: true
         cache: false
-        fillMode: Image.PreserveAspectFit
-        source: screen.visible ? Qt.resolvedUrl("../../assets/images/startup/tater-tube-retro.png") : ""
+        fillMode: Image.PreserveAspectCrop
+        source: screen.visible ? Qt.resolvedUrl("../../assets/images/startup/sunset-arcade-tv.png") : ""
     }
 
     Timer { id: end; interval: 1850; onTriggered: screen.dismiss() }

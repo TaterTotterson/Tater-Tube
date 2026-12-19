@@ -298,8 +298,9 @@ Item {
         auto *bootArt = page->findChild<QQuickItem *>("startupArt");
         QVERIFY(bootArt);
         QTRY_COMPARE(bootArt->property("status").toInt(), 1);
-        QVERIFY(bootArt->property("source").toUrl().path().endsWith("/startup/tater-tube-retro.png"));
-        QCOMPARE(page->property("color").value<QColor>(), QColor(Qt::black));
+        QVERIFY(bootArt->property("source").toUrl().path().endsWith("/startup/sunset-arcade-tv.png"));
+        QVERIFY(bootArt->property("paintedWidth").toReal() >= size.width() - 1);
+        QVERIFY(bootArt->property("paintedHeight").toReal() >= size.height() - 1);
         shot("startup-tv");
         key(Qt::Key_Return);
         // Neither legacy preference should hide or replace the pixel artwork.

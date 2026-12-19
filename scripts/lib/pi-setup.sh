@@ -780,7 +780,7 @@ pi240_install_boot_splash() {
         /usr/local/share/240mp/assets/images \
         /opt/240mp-src/assets/images \
         ./assets/images; do
-        if [ -f "$boot_image_candidate_dir/startup/tater-tube-retro.png" ]; then
+        if [ -f "$boot_image_candidate_dir/startup/sunset-arcade-tv.png" ]; then
             boot_image_dir="$boot_image_candidate_dir"
             break
         fi
@@ -788,7 +788,7 @@ pi240_install_boot_splash() {
 
     if [ -n "$boot_image_dir" ]; then
         pi240_root install -D -m 0644 \
-            "$boot_image_dir/startup/tater-tube-retro.png" \
+            "$boot_image_dir/startup/sunset-arcade-tv.png" \
             /usr/share/plymouth/themes/240mp/tater-tube-boot.png
     fi
 
@@ -810,6 +810,11 @@ Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
 screen_width = Window.GetWidth();
 screen_height = Window.GetHeight();
 
+fun center_sprite(sprite, image) {
+    sprite.SetX((screen_width - image.GetWidth()) / 2);
+    sprite.SetY((screen_height - image.GetHeight()) / 2);
+}
+
 boot_image = Image("tater-tube-boot.png");
 crt_layout = 0;
 if ((screen_width * 5) < (screen_height * 8)) {
@@ -819,6 +824,7 @@ if ((screen_width * 5) < (screen_height * 8)) {
 boot_sprite = Sprite();
 
 if (boot_image.GetWidth() > 0 && boot_image.GetHeight() > 0) {
+    # The full title and mascot fit in the center 4:3 of the wide TV art.
     # Composite modes have non-square pixels on a physical 4:3 television.
     scaled_width = screen_height * 16 / 9;
     if (crt_layout == 1) {
@@ -826,14 +832,11 @@ if (boot_image.GetWidth() > 0 && boot_image.GetHeight() > 0) {
     }
     boot_image = boot_image.Scale(scaled_width, screen_height);
     boot_sprite.SetImage(boot_image);
-    # Center the visible logo within its transparent canvas, as in StartupScreen.qml.
-    boot_sprite.SetX(screen_width / 2 - boot_image.GetWidth() * 0.48);
-    boot_sprite.SetY(screen_height / 2 - boot_image.GetHeight() * 0.45);
+    center_sprite(boot_sprite, boot_image);
 } else {
     boot_image = Image.Text("TATER TUBE", 1.0, 1.0, 1.0);
     boot_sprite.SetImage(boot_image);
-    boot_sprite.SetX((screen_width - boot_image.GetWidth()) / 2);
-    boot_sprite.SetY((screen_height - boot_image.GetHeight()) / 2);
+    center_sprite(boot_sprite, boot_image);
 }
 
 line_y = screen_height * 0.92;

@@ -35,7 +35,7 @@ fi
 require_executable "launch-tater-tube.sh"
 require_executable "usr/bin/tater-tube"
 require_file "usr/share/240mp/Main.qml"
-require_file "usr/share/240mp/assets/images/startup/tater-tube-retro.png"
+require_file "usr/share/240mp/assets/images/startup/sunset-arcade-tv.png"
 require_file "usr/share/240mp/views/TaterPicks.qml"
 require_file "usr/share/240mp/modules/shared/TaterBumpers.js"
 require_executable "usr/share/240mp/scripts/install-steam-deck.sh"

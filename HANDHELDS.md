@@ -57,8 +57,9 @@ saves and the ROM cache. A base OS change requires a migration or fresh image.
 
 ### Startup
 
-The Tater Tube Retro logo appears on black with a small **Powered by muOS**
-credit. Startup is silent and takes you straight to setup or your home menu.
+The Tater Tube Retro logo appears against the Sunset Arcade skyline with a
+small **Powered by muOS** credit. Startup is silent and takes you straight
+to setup or your home menu.
 
 Already running Tater? Keep your handheld powered on while the update finishes.
 The new boot logo installs after the updated menu opens. You'll see it the

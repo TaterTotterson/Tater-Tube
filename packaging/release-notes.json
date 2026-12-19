@@ -1,8 +1,7 @@
 {
-  "version": "2.0.2",
+  "version": "2.0.3",
   "notes": [
-    "Movies, shows and games now use their regular library artwork. Tater’s Picks can still show its optional pixel illustrations.",
-    "The spoken Startup greeting suggests something to watch and a game to play when both are available. A games-only library can get a Play suggestion on its own.",
-    "Update Tater Tube Server and Tater Tube Core for the new greeting. Select Make Fresh Picks in Core to generate it right away."
+    "The Sunset Arcade skyline is back behind the Tater Tube Retro logo on Raspberry Pi, handhelds, Steam Deck and Linux PCs.",
+    "On handhelds, let the menu open after updating. The sunset will appear the next time you turn on your device."
   ]
 }

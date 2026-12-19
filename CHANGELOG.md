@@ -1,5 +1,10 @@
 # Changes
 
+## 2.0.3 — December 19, 2026
+
+- The Sunset Arcade skyline is back on the startup screen across all
+  devices and in the README.
+
 ## 2.0.2 — December 19, 2026
 
 - Movies, shows and games now display their regular artwork throughout

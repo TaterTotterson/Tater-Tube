@@ -47,11 +47,11 @@ launched before the factory wrapper. Boot and reboot use matching Tater artwork
 with a small **Powered by muOS** footer. The native splash renderer selects
 Tater's bundled assets before the active SD theme, without theme recolouring.
 The original hardware initialization and shutdown/reboot sequence remain.
-The image, OTA and standalone artwork builders render the shared
-`assets/images/startup/tater-tube-retro.png` logo on black with the muOS
-credit. The image and OTA builders fit the separate restart illustration
-to each display. The app opens the menu or first-time setup directly
-without playing a startup cue.
+The image and OTA builders select the 4:3 or widescreen Sunset Arcade
+artwork in `packaging/muos/branding/` to keep the logo and muOS credit
+visible. The standalone artwork package uses the 4:3 version. The restart
+illustration comes from `assets/images/startup/`. The app opens the menu
+or first-time setup directly without playing a startup cue.
 
 The setup display can be previewed independently of storage preparation.
 Previewing its storage/runtime/complete states never invokes the reset script.

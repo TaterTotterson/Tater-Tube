@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/images/startup/tater-tube-retro.png" alt="Tater Tube Retro" width="380">
+  <img src="assets/images/startup/sunset-arcade-tv.png" alt="Tater Tube Retro" width="380">
 </p>
 
 # Tater Tube Retro
