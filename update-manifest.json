@@ -1,21 +1,16 @@
 {
-  "version": "v2.0.1",
-  "app_version": "2.0.1",
+  "version": "v2.0.2",
+  "app_version": "2.0.2",
   "channel": "stable",
   "repo": "https://github.com/TaterTotterson/Tater-Tube-Retro",
   "manifest_url": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/pi-stable/update-manifest.json",
-  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/v2.0.1/Tater-Tube-v2.0.1-linux-arm64.tar.gz",
-  "source_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/archive/refs/tags/v2.0.1.tar.gz",
+  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/v2.0.2/Tater-Tube-v2.0.2-linux-arm64.tar.gz",
+  "source_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/archive/refs/tags/v2.0.2.tar.gz",
   "notes": [
-    "Move with the D-pad or left stick by default on PlayStation and classic digital systems. Choose DualShock for PlayStation games that support analog controls.",
-    "In Game Center, highlight a system or game and press the button beside Controls. Save a movement setting for the whole system or just one game.",
-    "Fixed double presses in Controller Setup. Remap Buttons opens on D-pad Up, and emulators follow your saved face-button positions.",
-    "Controller assignments refresh when another player disconnects.",
-    "On 16:10 and wider screens, Home has larger menu entries, movie shelves show five covers per row and the menus use more of the screen.",
-    "Startup is silent and shows the Tater Tube Retro logo on black. Your menu sound settings stay the same.",
-    "Handheld updates now install boot and restart artwork without reflashing. Let the menu open after updating. The new logo appears on your next boot.",
-    "Upgrading from 1.x? Set up your libraries and YouTube playlists on Tater Tube Server first. Older saves stay on the device and do not transfer automatically."
+    "Movies, shows and games now use their regular library artwork. Tater\u2019s Picks can still show its optional pixel illustrations.",
+    "The spoken Startup greeting suggests something to watch and a game to play when both are available. A games-only library can get a Play suggestion on its own.",
+    "Update Tater Tube Server and Tater Tube Core for the new greeting. Select Make Fresh Picks in Core to generate it right away."
   ],
-  "binary_sha256": "790b1ccd7763846bc786fa19e829597614d9b45e390a27c3bcfa6c702a9bb3cc",
-  "binary_bytes": 192730220
+  "binary_sha256": "4556c7db58ab9cf7baf0091b6387ffea70a60b42b70b2249debeb3ef8517c5d2",
+  "binary_bytes": 192734199
 }
