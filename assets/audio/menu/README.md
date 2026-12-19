@@ -13,7 +13,7 @@ The original three packs can be regenerated with `tools/generate-menu-sounds.sh`
 - `haunted-tape`: worn heads, pitch flutter, and cassette noise
 
 Each pack contains `move.wav`, `page.wav`, `back.wav`, and `select.wav`.
-The boot and restart sounds always come from `assets/audio/startup/sunset-arcade/`.
+Startup is silent regardless of the selected pack.
 
 The optional Game Center sound is shared across packs. Regenerate
 `dial-up.wav` with `python3 tools/generate-dial-up.py`.

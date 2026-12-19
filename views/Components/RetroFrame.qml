@@ -20,9 +20,12 @@ Item {
     property string yAction
     property string notice
     property bool transparent: false
-    readonly property real safeY: root.handheldUi ? 0 : height * .067
+    // Start at 16:10 so 3:2 handhelds and 720x480 composite output keep their margins.
+    readonly property bool wide: height > 0 && width * 10 >= height * 16
+    readonly property real safeY: root.handheldUi ? 0 : height * (wide ? .027 : .067)
     readonly property real unit: Math.min((height - 2 * safeY) / 100, width / 125)
-    readonly property real inset: root.handheldUi ? unit * 4.4 : Math.max(root.contentLeft * .78, unit * 4.4)
+    readonly property real inset: root.handheldUi ? unit * 4.4
+                              : wide ? width * .032 : Math.max(root.contentLeft * .78, unit * 4.4)
     readonly property real span: width - 2 * inset
     readonly property real bodyTop: safeY + 14.65 * unit
     readonly property real space: height - bodyTop - safeY - 13.85 * unit

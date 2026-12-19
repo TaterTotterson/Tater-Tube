@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""Package existing boot artwork for muOS; never accesses cards or devices."""
+"""Package the 4:3 muOS boot logo using Pillow, without accessing cards or devices."""
 
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
-import struct
+import runpy
 import zipfile
 
 
 def build(source, output):
-    artwork_path = source / 'packaging/muos/branding/sunset-arcade-boot.png'
-    artwork = artwork_path.read_bytes()
-    if artwork[:16] != b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR':
-        raise ValueError('Expected the existing PNG boot artwork')
-    width, height = struct.unpack_from('>II', artwork, 16)
-    if width * 3 != height * 4:
-        raise ValueError('Expected 4:3 artwork for the RG40XX H')
+    renderer = runpy.run_path(str(source / 'packaging/muos/assemble-image.py'))
+    artwork_path = source / renderer['BOOT_LOGO']
+    logo = renderer['firmware_splash'](source, (640, 480))
+    buffer = io.BytesIO()
+    logo.save(buffer, format='PNG')
+    artwork = buffer.getvalue()
 
     metadata = {
         'name': 'Tater Tube muOS boot artwork',
         'kind': 'artwork-only',
         'source': artwork_path.relative_to(source).as_posix(),
-        'source_sha256': hashlib.sha256(artwork).hexdigest(),
-        'dimensions': [width, height],
-        'image_modified': False,
+        'source_sha256': hashlib.sha256(artwork_path.read_bytes()).hexdigest(),
+        'dimensions': list(logo.size),
+        'image_modified': True,
         'installed_muos_release': None,
         'requires': 'Installed muOS release with the MUOS/logo boot image picker',
         'documentation': 'https://muos.dev/tour/modules/muxlogo',
@@ -37,10 +37,10 @@ def build(source, output):
         'Check that your muOS release has the custom Boot Logo picker.\n'
         'Copy MUOS/logo/Tater Tube.png into MUOS/logo on your selected storage.\n'
         'Select it in Configuration > Customisation > Boot Logo.\n'
-        'muOS converts the original 4:3 artwork for your screen.\n'
+        'muOS scales the 640x480 artwork for your screen.\n'
         'Installing a theme can replace your chosen boot logo.\n\n'
         'This package does not install Tater Tube, change startup/settings,\n'
-        'or contain muOS firmware. It reuses the repository artwork unchanged.\n'
+        'or contain muOS firmware.\n'
         'muOS documentation: https://muos.dev/tour/modules/muxlogo\n'
     )
     files = {
@@ -75,7 +75,7 @@ def build(source, output):
         f'{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n'
     )
     print(archive)
-    print('Verified unchanged 4:3 artwork, archive contents and checksums.')
+    print('Verified 4:3 artwork, archive contents and checksums.')
 
 
 if __name__ == '__main__':

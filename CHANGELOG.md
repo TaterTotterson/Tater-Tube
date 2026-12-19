@@ -1,5 +1,26 @@
 # Changes
 
+## 2.0.1 — December 19, 2026
+
+- In **Game Center**, highlight a system or game and press **Controls**
+  (X on Xbox or keyboard). Save a movement setting for the whole system or
+  just that game. Choose **Use System Setting** to remove an exception.
+- PlayStation and classic digital systems now accept both the D-pad and
+  left stick by default. Choose **DualShock** for compatible PlayStation
+  games or **Both as Stick** on systems with stick-only games.
+- Emulators now follow the face-button positions in Controller Setup and
+  refresh player assignments when a second controller disconnects.
+- Fixed double button presses after opening Controller Setup on upgraded
+  systems. Remap Buttons now starts on D-pad Up, with Test and Save above it.
+- On 16:10 and wider screens, Home has larger menu entries and the movie
+  shelf shows five covers per page. Widescreen TVs and Steam Deck also get
+  smaller margins.
+- The Tater Tube Retro logo now appears on a black background at startup
+  on all devices. On handhelds, the app update installs the boot and
+  restart artwork after the menu opens. The new logo appears on the next
+  boot without reflashing the card.
+- Startup is silent. Your menu sound preferences stay the same.
+
 ## 2.0.0 — December 19, 2026
 
 Tater Tube Retro now brings the same menus, libraries and controls to

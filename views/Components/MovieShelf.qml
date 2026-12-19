@@ -10,6 +10,7 @@ Item {
     property string metadata
     property real progress: -1
     readonly property alias list: films
+    readonly property int columns: frame.wide ? 5 : 4
     readonly property real u: frame.unit
     x: frame.inset; y: frame.bodyTop
     width: frame.span; height: frame.space
@@ -38,7 +39,7 @@ Item {
             readonly property bool selected: films.currentIndex === index
             readonly property string name: modelData.title || modelData.name || ""
             height: films.height
-            width: (films.width-3*films.spacing)/4
+            width: (films.width - (shelf.columns - 1) * films.spacing) / shelf.columns
             color: selected ? root.accentColor : Qt.tint(root.surfaceColor,"#529595a5")
             Rectangle {
                 anchors.fill: parent; anchors.margins: Math.max(1,shelf.u*.72)

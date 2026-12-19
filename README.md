@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/images/tater-tube-readme.png" alt="Tater Tube" width="380">
+  <img src="assets/images/startup/tater-tube-retro.png" alt="Tater Tube Retro" width="380">
 </p>
 
 # Tater Tube Retro
@@ -121,11 +121,13 @@ On the home screen, highlight **The Tube** and press **X** to jump to TV shows.
 | Exit a game or cancel a game download | **Home** or the button shown on screen |
 | See your own button layout | **Settings → System → Quick Controls Guide** |
 
-- Go to **Settings → Menu Sounds → Sound Pack** and press left or right to
-  hear each pack. New installs start with **Sunset Arcade**. Changing packs
-  keeps the startup chime. Turn **Menu Sounds** off to silence both.
+- Startup is silent. Go to **Settings → Menu Sounds → Sound Pack** and
+  press left or right to preview the navigation sounds. New installs use
+  **Sunset Arcade**. Turn **Menu Sounds** off for a quiet menu.
 - **Show or hide features** in **Settings → Features** with left or right.
 - **Test or remap a controller** in **Settings → Gamepad → Controller Setup**.
+- **Change game controls** in Game Center. Highlight a system or game and
+  press the button beside **Controls** (X on Xbox or keyboard).
   Confirm the new layout within 15 seconds or Retro restores the previous one.
 - **On handhelds**, open **Settings → System → Device Settings** for Wi-Fi,
   Bluetooth, brightness, sound, and power. Tap Power to sleep or wake.
@@ -160,6 +162,19 @@ Your saves and the originals on the server stay in place.
 normally, and wait for **Syncing saves** to finish. Use in-game saves across
 devices. Save states need identical emulator builds. Paired players share
 favorites, recent games, and playtime.
+
+**D-pad or stick?** PlayStation and classic digital systems let you move with
+either by default. In **Game Center → Controls**, save a setting for a whole
+system or just one game. Choose **Use System Setting** to remove a game's
+exception. Choices stay on this device. Standalone ports use their own controls.
+
+| If you want to… | Choose |
+| --- | --- |
+| Play a classic game with either control | **Both as D-pad** |
+| Use true analog sticks in a compatible PlayStation game | **DualShock** |
+| Let the emulator decide when to use analog movement | **Automatic** |
+| Move in a stick-only game using the D-pad at full speed | **Both as Stick**. This takes over the D-pad's other actions. |
+| Keep the D-pad and sticks independent | **Separate** |
 
 **Controller backups** — Use **Settings → Features → Game Center → More options**
 to back up or restore this player's controls. Restart Retro after restoring.

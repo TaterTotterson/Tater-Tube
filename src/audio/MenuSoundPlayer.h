@@ -21,8 +21,6 @@ public:
     void setPlaybackActive(bool active);
     void setSystemSuspended(bool suspended);
     bool playDownloadCue();
-    Q_INVOKABLE int playStartupCue(bool reboot);
-    Q_INVOKABLE void stopStartupCue();
     Q_INVOKABLE void setContextActive(const QString &context, bool active);
 
 public slots:
@@ -74,7 +72,6 @@ private:
     QByteArray m_selectSound;
     QByteArray m_dialupSound;
     bool m_downloadAudio = false;
-    bool m_startupAudio = false;
     QByteArray m_activeCueSound;
     QByteArray m_narrationSound;
     qsizetype m_activeCueOffset = 0;

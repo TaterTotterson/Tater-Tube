@@ -57,6 +57,8 @@ public:
     Q_INVOKABLE QVariantMap get_setup_status();
     Q_INVOKABLE void load_systems();
     Q_INVOKABLE void load_games(const QString &systemId);
+    Q_INVOKABLE QVariantMap movementOptions(const QString &system, const QString &game) const;
+    Q_INVOKABLE bool saveMovement(const QString &system, const QString &game, const QString &mode);
     Q_INVOKABLE void launch_game(const QString &systemId, const QString &path);
     Q_INVOKABLE void launch_port(const QString &portId, const QString &romPath);
     Q_INVOKABLE void stop_game();
@@ -114,7 +116,7 @@ private:
     QList<SystemDef> systemDefinitions() const;
     QString localBiosRoot() const;
     bool checkFirmware(const QString &system, const QString &game, QVariantList *downloads = nullptr);
-    QString writeRetroarchConfig(const QString &system);
+    QString writeRetroarchConfig(const QString &system, const QString &core);
     void launchLocalGame(const QString &systemId, const QString &path);
     void launchLocalPort(const QString &portId, const QString &romPath);
     RomCache::Progress preparationProgress(const std::shared_ptr<std::atomic_bool> &cancelled,

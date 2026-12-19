@@ -289,26 +289,29 @@ def install_through_kernel(rootfs, overlay, work, audit=False):
     return count
 
 
+BOOT_LOGO = 'assets/images/startup/tater-tube-retro.png'
+
+
 def firmware_splash(source, size, *, reboot=False):
-    """Select native handheld artwork and keep the logo and credit in view."""
-    from PIL import Image, ImageOps
+    """Render the shared logo on black for the firmware's opaque PNG and BMP slots."""
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+    if reboot:
+        with Image.open(source / 'assets/images/startup/sunset-arcade-reboot.png') as image:
+            return ImageOps.pad(image.convert('RGB'), size, Image.Resampling.LANCZOS, color='black')
 
     width, height = size
-    branding = source / 'packaging/muos/branding'
-    wide = not reboot and width * 3 > height * 4
-    if reboot:
-        path = source / 'assets/images/startup/sunset-arcade-reboot.png'
-    elif wide:
-        path = branding / 'sunset-arcade-wide.png'
-    else:
-        path = branding / 'sunset-arcade-boot.png'
-    with Image.open(path) as image:
-        art = image.convert('RGB')
-    if wide and width * 9 <= height * 16:
-        # A 3:2 panel crops only the extra skyline beside the 16:9 composition.
-        return ImageOps.fit(art, size, Image.Resampling.LANCZOS)
-    # Square screens and the original 4:3 restart illustration need the full frame.
-    return ImageOps.pad(art, size, Image.Resampling.LANCZOS, color='black')
+    frame = Image.new('RGB', size, 'black')
+    # Match StartupScreen.qml, including the transparent margins on the master.
+    h = min(height, round(width * 3 / 4))
+    w = round(h * 16 / 9)
+    with Image.open(source / BOOT_LOGO) as image:
+        logo = image.resize((w, h), Image.Resampling.LANCZOS)
+    frame.paste(logo, (round(width / 2 - w * 0.48), round(height / 2 - h * 0.45)), logo)
+    font = ImageFont.truetype(str(source / 'assets/fonts/VCR_OSD_MONO_1.001.ttf'), round(h / 30))
+    ImageDraw.Draw(frame).text((width // 2, round(height * 0.94)), 'Powered by muOS',
+                               font=font, fill='#cccccc', anchor='mm')
+    return frame
 
 
 def build(source, base, application, work, output, boot_mode='native', filesystem_writer='kernel', release_tag=None, device='rg40xxh', base_layout=None):

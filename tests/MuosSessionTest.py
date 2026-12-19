@@ -7,6 +7,7 @@ import signal
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('tater_session', ROOT / 'packaging/muos/tater-session.py')
@@ -55,6 +56,28 @@ else:
     def test_selected_recovery_boot_starts_recovery_first(self):
         session = self.session("assert os.environ['TATER_TUBE_RECOVERY'] == '1'\n(run/'session-action').write_text('shutdown')\n", start_in_recovery=True)
         self.assertEqual(session.run_session(), MODULE.POWER_OFF)
+
+    def test_artwork_waits_for_normal_ui_and_retries_after_updater_unlocks(self):
+        session = self.session("""
+(run/'ui-ready').write_text(str(os.getpid()))
+time.sleep(.3 if os.environ['TATER_TUBE_RECOVERY'] == '1' else 1.5)
+""")
+        sync = session.sync_artwork = Mock(side_effect=[False, True])
+        self.assertEqual(session.launch(True), (0, True))
+        sync.assert_not_called()
+        self.assertEqual(session.launch(False), (0, True))
+        self.assertEqual(sync.call_count, 2)
+        self.assertIsNone(session.sync_artwork)
+
+    def test_artwork_failure_does_not_interrupt_the_menu(self):
+        session = self.session("""
+(run/'ui-ready').write_text(str(os.getpid()))
+time.sleep(.3)
+(run/'session-action').write_text('shutdown')
+""")
+        session.sync_artwork = Mock(side_effect=OSError('read-only'))
+        self.assertEqual(session.run_session(), MODULE.POWER_OFF)
+        self.assertIn('artwork-deferred', (self.data / 'session.log').read_text())
 
     def test_hung_startup_is_bounded(self):
         session = self.session('''

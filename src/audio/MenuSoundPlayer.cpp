@@ -196,36 +196,6 @@ void MenuSoundPlayer::setContextActive(const QString &context, bool active)
         closeAudioDevice();
 }
 
-// Independent of navigation sounds, but always respect mute, volume and
-// exclusive use of the speakers by a game or media player.
-int MenuSoundPlayer::playStartupCue(bool reboot)
-{
-    stopStartupCue();
-    if (!m_enabled || m_systemSuspended || !m_activeContexts.isEmpty()
-            || m_narrationMuted || m_narrationGain <= 0) return 0;
-    const auto sound = loadWave(m_appRoot + "/assets/audio/startup/sunset-arcade"
-                                + (reboot ? "/reboot.wav" : "/boot.wav"));
-    if (sound.isEmpty() || !openAudioDevice()) return 0;
-    SDL_LockAudioDevice(m_audioDevice);
-    m_activeCueSound = MenuCue::transition(m_activeCueSound, m_activeCueOffset, sound, kSampleRate);
-    m_activeCueOffset = 0;
-    m_startupAudio = true;
-    SDL_UnlockAudioDevice(m_audioDevice);
-    return int(sound.size() * 1000 / (kSampleRate * kOutputChannels * sizeof(qint16)));
-}
-
-void MenuSoundPlayer::stopStartupCue()
-{
-    if (!m_audioDevice) return;
-    SDL_LockAudioDevice(m_audioDevice);
-    if (m_startupAudio) {
-        m_activeCueSound.clear();
-        m_activeCueOffset = 0;
-        m_startupAudio = false;
-    }
-    SDL_UnlockAudioDevice(m_audioDevice);
-}
-
 bool MenuSoundPlayer::playDownloadCue()
 {
     // Only the file-transfer portion of a Retro session may briefly reopen
@@ -446,7 +416,6 @@ void MenuSoundPlayer::closeAudioDevice()
     SDL_PauseAudioDevice(device, 1);
     SDL_CloseAudioDevice(device);
     m_downloadAudio = false;
-    m_startupAudio = false;
     const quint64 generation = m_narrationGeneration;
     m_activeCueSound.clear();
     m_narrationSound.clear();
@@ -464,7 +433,6 @@ void MenuSoundPlayer::play(Cue cue)
         return;
 
     SDL_LockAudioDevice(m_audioDevice);
-    m_startupAudio = false;
     m_activeCueSound = MenuCue::transition(m_activeCueSound, m_activeCueOffset,
                                            sound, kSampleRate);
     m_activeCueOffset = 0;
@@ -480,7 +448,6 @@ void MenuSoundPlayer::playNarration(const QByteArray &wavData, quint64 generatio
         return;
     }
 
-    stopStartupCue();
     SDL_LockAudioDevice(m_audioDevice);
     m_narrationSound = sound;
     m_narrationOffset = 0;
@@ -529,7 +496,7 @@ void MenuSoundPlayer::mixAudio(Uint8 *stream, int length)
     mixBuffer(m_narrationSound, m_narrationOffset, stream, length,
               m_narrationMuted ? 0.0 : m_narrationGain);
     mixBuffer(m_activeCueSound, m_activeCueOffset, stream, length,
-              (m_downloadAudio || m_startupAudio) ? (m_narrationMuted ? 0.0 : m_narrationGain) : 1.0);
+              m_downloadAudio ? (m_narrationMuted ? 0.0 : m_narrationGain) : 1.0);
 
     if (!m_narrationSound.isEmpty()
             && m_narrationOffset >= m_narrationSound.size()) {
@@ -545,7 +512,6 @@ void MenuSoundPlayer::mixAudio(Uint8 *stream, int length)
     }
     if (!m_activeCueSound.isEmpty()
             && m_activeCueOffset >= m_activeCueSound.size()) {
-        m_startupAudio = false;
         m_activeCueSound.clear();
         m_activeCueOffset = 0;
     }

@@ -402,12 +402,10 @@ Window {
         loadSleepTimer(cfg)
 
         // Handheld and Pi firmware already display the boot artwork.
-        if (appCore.steamBuild || Qt.platform.os === "osx") {
-            startupScreen.present(false)
-        } else {
-            if (menuSoundPlayer) menuSoundPlayer.playStartupCue(false)
+        if (appCore.steamBuild || Qt.platform.os === "osx")
+            startupScreen.present()
+        else
             moduleLoader.openFirstPage()
-        }
 
         // Break declarative bindings on macOS so the C++ NSWindow override
         // in forceWindowFullScreen() isn't immediately re-fought by QML.

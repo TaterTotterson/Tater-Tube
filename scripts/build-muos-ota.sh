@@ -14,7 +14,7 @@ device=$(python3 "$root/packaging/muos/profiles.py" --device "$device" | python3
 base_output=$root/out/muos
 [[ "$device" = rg40xxh ]] || base_output=$root/out/muos/devices/$device
 repository=${MUOS_OTA_REPOSITORY:-${GITHUB_REPOSITORY:-TaterTotterson/Tater-Tube-Retro}}
-builder=${MUOS_SDK_IMAGE:-tater-tube-rg40xxh-release-builder:debian13}
+builder=${MUOS_SDK_IMAGE:-tater-tube-muos-image-builder:debian13}
 output=${MUOS_OTA_OUTPUT_DIR:-$base_output/ota}
 app_output=${MUOS_APP_OUTPUT_DIR:-$base_output/app-ota}
 player=${MUOS_PLAYER_DIR:-$base_output/playback/runtime}
@@ -29,8 +29,12 @@ if [[ -n ${MUOS_OTA_RUNTIME_PACKAGE:-} ]]; then
     features=$base_output/ota-reused-runtimes/features
 fi
 [[ -f "$player/bin/mpv.bin" && -f "$features/SHA256SUMS" ]] || { echo 'Complete handheld native runtimes are required.' >&2; exit 1; }
-docker image inspect "$builder" >/dev/null 2>&1 || \
-    docker build --platform linux/arm64 -t "$builder" -f "$root/packaging/rg40xxh/Dockerfile.release" "$root/packaging/rg40xxh"
+if ! docker image inspect "$builder" >/dev/null 2>&1; then
+    base=tater-tube-rg40xxh-release-builder:debian13
+    docker image inspect "$base" >/dev/null 2>&1 || \
+        docker build --platform linux/arm64 -t "$base" -f "$root/packaging/rg40xxh/Dockerfile.release" "$root/packaging/rg40xxh"
+    docker build --platform linux/arm64 -t "$builder" -f "$root/packaging/muos/Dockerfile.image" "$root/packaging/muos"
+fi
 docker volume create tater-tube-rg40xxh-release-work >/dev/null
 docker run --rm --init --platform linux/arm64 --network none \
     --env QT_QPA_PLATFORM=offscreen --env QT_QUICK_BACKEND=software --env QSG_RENDER_LOOP=basic \

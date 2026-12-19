@@ -104,7 +104,7 @@ docker run "${COMMON[@]}" \
     --mount "type=bind,source=$OUTPUT/playback/runtime,target=/player,readonly" \
     --mount "type=bind,source=$FEATURES,target=/features,readonly" \
     --mount "type=bind,source=$OUTPUT/app-complete,target=/output" \
-    --entrypoint python3 tater-tube-rg40xxh-release-builder:debian13 \
+    --entrypoint python3 tater-tube-muos-image-builder:debian13 \
     /src/packaging/muos/build-app.py --source /src --work /work/muos-release-"$DEVICE" \
     --output /output --release --player /player --features /features --device "$DEVICE" --repository "${GITHUB_REPOSITORY:-TaterTotterson/Tater-Tube-Retro}"
 RELEASE_ARGS=()

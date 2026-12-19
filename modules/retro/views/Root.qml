@@ -20,6 +20,40 @@ FocusScope {
     property string serverNotice: ""
     property var requestedGame: navParams.recommendation || null
     property var focusedGame: gameRows[gameList.currentIndex] || ({})
+    readonly property var focusedSystem: systems[systemList.currentIndex] || ({})
+    readonly property bool canSetControls: mode === "systems"
+        ? !!focusedSystem.id && ["recent", "favorites", "ports"].indexOf(focusedSystem.id) === -1
+        : mode === "games" && focusedGame.rowType === "game" && !!focusedGame.id && !focusedGame.portId
+    property var controls: ({})
+    property int controlIndex: 0
+    property string controlError: ""
+
+    function openControls() {
+        const system = mode === "games" ? focusedGame.system || selectedSystemId : focusedSystem.id
+        const game = mode === "games" ? focusedGame.id : ""
+        const options = retroBackend.movementOptions(system, game)
+        if (!options.choices) return
+        controls = {system: system, game: game, name: game ? focusedGame.title : focusedSystem.label,
+                    choices: options.choices, selected: options.selected, systemMode: options.systemMode}
+        controlIndex = options.choices.indexOf(options.selected)
+        controlError = ""
+        mode = "controls"
+    }
+
+    function controlName(key) {
+        const labels = {auto: "Automatic", dpad: "Both as D-pad", stick: "Both as Stick",
+                        separate: "Separate", dualshock: "DualShock"}
+        return key === "inherit" ? "Use System Setting" : labels[key] || ""
+    }
+
+    function controlHelp(key) {
+        if (key === "inherit") return "Follow the system setting, currently " + controlName(controls.systemMode) + "."
+        if (key === "dpad") return "Move with the D-pad or left stick. Both send digital directions."
+        if (key === "stick") return "Use either control for stick movement. The D-pad moves at full speed and loses its separate actions."
+        if (key === "dualshock") return "Keep both sticks analog and the D-pad separate. For older games, try Both as D-pad."
+        if (key === "separate") return "Keep the D-pad and sticks independent. Each game decides what they do."
+        return "Use the left stick for D-pad games and keep analog movement when the emulator requests it."
+    }
     property string cover: ""
     onFocusedGameChanged: {
         cover = ""
@@ -308,6 +342,23 @@ FocusScope {
     }
 
     Keys.onPressed: function(event) {
+        if (mode === "controls") {
+            event.accepted = true
+            if (event.key === Qt.Key_Up) controlIndex = Math.max(0, controlIndex - 1)
+            else if (event.key === Qt.Key_Down) controlIndex = Math.min(controls.choices.length - 1, controlIndex + 1)
+            else if (!event.isAutoRepeat && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
+                if (retroBackend.saveMovement(controls.system, controls.game, controls.choices[controlIndex]))
+                    mode = controls.game ? "games" : "systems"
+                else controlError = "Could not save controls. Check device storage."
+            } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back || event.key === Qt.Key_Backspace)
+                mode = controls.game ? "games" : "systems"
+            return
+        }
+        if (canSetControls && event.key === Qt.Key_X) {
+            if (!event.isAutoRepeat) openControls()
+            event.accepted = true
+            return
+        }
         if (mode === "loading" && !preparingPort
                 && (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back)) {
             if (!scanningLibrary && !gameSessionActive && systems.length > 0) {
@@ -568,7 +619,7 @@ FocusScope {
     }
 
     AppBar {
-        visible: !chrome.visible
+        visible: !chrome.visible && mode !== "controls"
         iconSource: moduleIcon
         iconHeight: root.sh * 0.075
         title: moduleName
@@ -613,6 +664,38 @@ FocusScope {
         notice: mode === "loading" ? "Tater Tube Server" : serverNotice
         extraButton: "Menu / F"
         extraAction: mode === "games" && focusedGame.rowType === "game" ? "Favorite" : ""
+        xAction: canSetControls ? "Controls" : ""
+    }
+
+    RetroFrame {
+        id: controlFrame
+        visible: mode === "controls"
+        title: controls.game ? "Game Controls" : "System Controls"
+        subtitle: controls.name || ""
+        action: "Save"
+        back: "Cancel"
+        Column {
+            x: controlFrame.inset; y: controlFrame.bodyTop
+            width: controlFrame.span
+            Repeater {
+                model: controls.choices || []
+                RetroRow {
+                    width: controlFrame.span; height: controlFrame.row
+                    unit: controlFrame.unit
+                    selected: index === controlIndex
+                    label: controlName(modelData)
+                    detail: modelData === controls.selected ? "Active" : ""
+                    band: index % 2 === 0
+                }
+            }
+            Item { width: 1; height: controlFrame.unit * 3 }
+            RetroText {
+                width: parent.width; wrapMode: Text.WordWrap
+                color: root.secondaryColor
+                font.pixelSize: Math.round(controlFrame.unit * 3.52)
+                text: controlError || (controls.choices ? controlHelp(controls.choices[controlIndex]) : "")
+            }
+        }
     }
 
     SectionPanel {

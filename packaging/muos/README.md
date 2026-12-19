@@ -47,10 +47,11 @@ launched before the factory wrapper. Boot and reboot use matching Tater artwork
 with a small **Powered by muOS** footer. The native splash renderer selects
 Tater's bundled assets before the active SD theme, without theme recolouring.
 The original hardware initialization and shutdown/reboot sequence remain.
-The image builder fits the Sunset Arcade boot bitmap and restart screen to
-each device's display. The boot source is in `packaging/muos/branding/` and
-the restart source is in `assets/images/startup/`. The app opens the menu
-or first-time setup directly. App updates leave the native boot files intact.
+The image, OTA and standalone artwork builders render the shared
+`assets/images/startup/tater-tube-retro.png` logo on black with the muOS
+credit. The image and OTA builders fit the separate restart illustration
+to each display. The app opens the menu or first-time setup directly
+without playing a startup cue.
 
 The setup display can be previewed independently of storage preparation.
 Previewing its storage/runtime/complete states never invokes the reset script.
@@ -261,7 +262,12 @@ normal UI has rendered and stayed alive for eight seconds. A failed start rolls
 back automatically. A persistent, fsynced transaction journal and an independent
 boot recovery helper also restore the previous app after interrupted activation.
 Orphan extraction/download folders are reclaimed on boot or the next attempt.
-The scope is Tater and its private runtimes; base-firmware changes use an image.
+After the updater commits the new app, the normal session checks the device
+profile and artwork checksums before refreshing the native splash files.
+It keeps a copy of the original boot bitmap before replacing it. RG Vita Pro
+uses the firmware's own resource logo installer and backup instead. If the
+storage is unavailable, the session logs `artwork-deferred` and retries on the
+next launch. Base OS changes still require an image.
 
 Older images need the one-time bootstrap (app, startup hook and standalone
 `/usr/bin/tater-muos-update-recover`) or a fresh v18+ image. App packages alone

@@ -80,7 +80,12 @@ FocusScope {
         rows = items
         list.currentIndex = Math.max(0, Math.min(keep, rows.length - 1))
     }
-    function setMode(next) { mode = next; list.currentIndex = 0; rebuild() }
+    function setMode(next) {
+        mode = next
+        rebuild()
+        // Open Remap on the first binding. Test and Save stays one row above.
+        list.currentIndex = next === "edit" ? 1 : 0
+    }
     function adjust(delta) {
         var row = rows[list.currentIndex]
         if (!row) return
@@ -228,7 +233,9 @@ FocusScope {
             else if (event.key === Qt.Key_Down) currentIndex = Math.min(count - 1, currentIndex + 1)
             else if (event.key === Qt.Key_Left) page.adjust(-1)
             else if (event.key === Qt.Key_Right) page.adjust(1)
-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) page.activate()
+            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                if (!event.isAutoRepeat) page.activate()
+            }
             else return
             event.accepted = true
         }

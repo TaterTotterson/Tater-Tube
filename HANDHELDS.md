@@ -53,21 +53,20 @@ image to flash. Do not flash an individual part.
 For later Tater updates, use **Settings → System → Check For Updates**. Each
 model has its own update target and channel. The app and installer both reject
 packages for a different model or firmware base. OTA updates preserve settings,
-saves and ROM cache; they update Tater and private runtimes rather than replacing
-the base firmware. A base OS change requires an explicit migration or fresh image.
+saves and the ROM cache. A base OS change requires a migration or fresh image.
 
 ### Startup
 
-Fresh images show Tater leaning on a TV at sunset. Wide displays show more
-of the skyline. Tater opens directly to setup or your home menu. The chime
-plays when audio is ready.
+The Tater Tube Retro logo appears on black with a small **Powered by muOS**
+credit. Startup is silent and takes you straight to setup or your home menu.
+
+Already running Tater? Keep your handheld powered on while the update finishes.
+The new boot logo installs after the updated menu opens. You'll see it the
+next time you turn on the handheld.
 
 Use **Settings → Menu Sounds → Sound Pack** to try **Sunset Arcade**,
 **Channel 03**, **Star Cadet**, or one of the three original packs. New
-installs use Sunset Arcade. The startup chime stays the same for every pack.
-Turn off **Menu Sounds** to silence both the chime and navigation sounds.
-
-An app update keeps the boot artwork already on your card.
+installs use Sunset Arcade. Turn off **Menu Sounds** to silence navigation sounds.
 
 ### Volume
 

@@ -1,5 +1,6 @@
 #include "modules/retro/GamePortCatalog.h"
 #include "modules/retro/RetroBackend.h"
+#include "modules/retro/RetroControls.h"
 #include <QtTest>
 #include <QQmlEngine>
 #include <QQmlContext>
@@ -39,10 +40,105 @@ signals:
     void moduleSettingChanged(QString,QString,QVariant);
 private slots:
     void sourceAndContainment();
+    void emulatorMovement();
     void extendedSystems();
     void qmlScreens();
     void pairedPlayers();
 };
+
+void GameServerTest::emulatorMovement()
+{
+    QTemporaryDir dir;
+    const QString id(64, 'a'), other(64, 'b');
+    const QString psx = "pcsx_rearmed_libretro.so";
+    RetroBackend backend(dir.path(), dir.path());
+    auto cfg = [&](QString system, QString game = {}, QString core = {}, QString native = {}) {
+        QString text;
+        QTextStream out(&text);
+        RetroControls::write(out, dir.path(), system, game, core, native);
+        out.flush();
+        return text;
+    };
+    QVERIFY(cfg("nes").contains("input_autodetect_enable = \"true\""));
+    QVERIFY(!backend.saveMovement("ports", {}, "dpad"));
+    QVERIFY(!backend.saveMovement("nes", id, "dualshock"));
+    QVERIFY(!backend.saveMovement("psx", "invalid", "dualshock"));
+    auto bind = [](QString token, QString value) {
+        const bool axis = value.startsWith('+') || value.startsWith('-');
+        return QJsonObject{{"inputToken",token},{"retroType",axis ? "axis" : "btn"},{"retroValue",value}};
+    };
+    const QJsonObject pad{{"left",bind("dpleft","h0left")},{"right",bind("dpright","h0right")},
+        {"up",bind("dpup","h0up")},{"down",bind("dpdown","h0down")},
+        {"b",bind("a","0")},{"a",bind("b","1")},{"x",bind("y","3")},{"y",bind("x","2")}};
+    auto xbox = pad;
+    xbox["l_x_minus"] = bind("leftx-","-0"); xbox["l_x_plus"] = bind("leftx+","+0");
+    xbox["l_y_minus"] = bind("lefty-","-1"); xbox["l_y_plus"] = bind("lefty+","+1");
+    xbox["r_x_minus"] = bind("rightx-","-3"); xbox["r_x_plus"] = bind("rightx+","+3");
+    xbox["l2"] = bind("lefttrigger+","+2");
+    const auto map = dir.filePath("controller-map.json");
+    save(map, QJsonDocument(QJsonObject{{"bindings",xbox}}).toJson());
+    const auto digital = cfg("psx",id,psx);
+    for (int i = 1; i <= 4; ++i) {
+        QVERIFY(digital.contains(QString("input_player%1_analog_dpad_mode = \"3\"").arg(i)));
+        QVERIFY(digital.contains(QString("input_libretro_device_p%1 = \"1\"").arg(i)));
+    }
+    QVERIFY(digital.contains("input_player1_left_btn = \"h0left\""));
+    QVERIFY(digital.contains("input_player1_l_x_minus_axis = \"-0\""));
+    QVERIFY(digital.contains("input_player1_b_btn = \"0\""));
+    QVERIFY(digital.contains("input_player1_x_btn = \"3\""));
+    for (const auto &system : {"snes","snesmsu1","nes","gb","gba","genesis","pce","neogeo"})
+        QCOMPARE(cfg(system),digital);
+    QVERIFY(backend.saveMovement("psx", id, "dualshock"));
+    const auto dual = cfg("psx",id,psx);
+    QVERIFY(dual.contains("input_libretro_device_p1 = \"517\""));
+    QVERIFY(dual.contains("input_player1_analog_dpad_mode = \"0\""));
+    QVERIFY(dual.contains("input_player1_r_x_plus_axis = \"+3\""));
+    QVERIFY(cfg("psx",id,"swanstation_libretro.so").contains("input_libretro_device_p1 = \"261\""));
+    QCOMPARE(cfg("psx",other,psx),digital);
+    QVERIFY(backend.saveMovement("psx", {}, "dualshock"));
+    QVERIFY(backend.saveMovement("psx", id, "dpad"));
+    QCOMPARE(cfg("psx",id,psx),digital);
+    QCOMPARE(cfg("psx",other,psx),dual);
+    QVERIFY(backend.saveMovement("psx", id, "inherit"));
+    QCOMPARE(cfg("psx",id,psx),dual);
+    QVERIFY(backend.saveMovement("psx", {}, "dpad"));
+    QCOMPARE(cfg("psx",id,psx),digital);
+
+    const auto analog = cfg("n64");
+    QVERIFY(analog.contains("input_player1_analog_dpad_mode = \"1\""));
+    QVERIFY(analog.contains("input_player1_l_x_minus_btn = \"nul\""));
+    QVERIFY(backend.saveMovement("n64", id, "stick"));
+    const auto stick = cfg("n64",id);
+    QVERIFY(stick.contains("input_player1_l_x_minus_btn = \"h0left\""));
+    QVERIFY(stick.contains("input_player1_l_x_minus_axis = \"-0\""));
+    QVERIFY(stick.contains("input_player1_left_btn = \"nul\""));
+    QVERIFY(stick.contains("input_player1_l2_axis = \"+2\""));
+    QCOMPARE(cfg("n64",other),analog);
+    QCOMPARE(cfg("dreamcast",id),analog);
+    if (const auto output = qEnvironmentVariable("TATER_GAME_PREVIEW"); !output.isEmpty()) {
+        save(output+"digital.cfg",digital.toUtf8()); save(output+"dualshock.cfg",dual.toUtf8());
+        save(output+"analog.cfg",analog.toUtf8()); save(output+"stick.cfg",stick.toUtf8());
+    }
+
+    auto custom = pad;
+    custom["left"] = bind("dpright","h0right"); custom["right"] = bind("dpleft","h0left");
+    const QJsonObject builtIn{{"bindings",custom},{"name","muOS-Keys"},{"joystick_index",0}};
+    const QJsonObject external{{"bindings",xbox},{"name","Xbox"},{"joystick_index",1}};
+    save(map,QJsonDocument(QJsonObject{{"bindings",xbox},{"players",QJsonArray{external,builtIn}}}).toJson());
+    const auto native = dir.filePath("device.cfg");
+    save(native, "input_player1_reserved_device = \"muOS-Keys\"\ninput_player1_b_btn = \"1\"\n"
+                 "input_player1_left_btn = \"h0left\"\ninput_player1_right_btn = \"h0right\"\n");
+    const auto players = cfg("n64",id,{},native);
+    QVERIFY(players.contains("input_player1_joypad_index = \"1\""));
+    QVERIFY(players.contains("input_player1_device_reservation_type = \"0\""));
+    QVERIFY(players.contains("input_player2_joypad_index = \"0\""));
+    QVERIFY(players.contains("input_player2_b_btn = \"1\""));
+    QVERIFY(players.contains("input_player2_l_x_minus_btn = \"h0right\""));
+    QVERIFY(players.contains("input_player2_l_x_minus_axis = \"nul\""));
+    QVERIFY(cfg("n64").contains("input_player2_l_x_minus_btn = \"h0right\""));
+    QVERIFY(backend.saveMovement("n64", {}, "separate"));
+    QVERIFY(cfg("n64").contains("input_player2_l_x_minus_btn = \"nul\""));
+}
 
 void GameServerTest::sourceAndContainment() {
         QTemporaryDir d;
@@ -379,6 +475,28 @@ Item {
         }
         obj->setProperty("handheldUi",true);
         window.resize(640,480); item->setSize({640,480});
+        const auto press = [page](int code) {
+            QKeyEvent event(QEvent::KeyPress,code,Qt::NoModifier);
+            QCoreApplication::sendEvent(page,&event);
+        };
+        list->setProperty("currentIndex",5);
+        press(Qt::Key_X);
+        QCOMPARE(page->property("mode").toString(),"controls");
+        press(Qt::Key_Down);
+        QTest::qWait(50);
+        if (!out.isEmpty()) QVERIFY(window.grabWindow().save(out + "psx-controls.png"));
+        press(Qt::Key_Return);
+        QCOMPARE(page->property("mode").toString(),"systems");
+        QCOMPARE(list->property("currentIndex").toInt(),5);
+        QCOMPARE(backend.movementOptions("psx",{}).value("selected").toString(),"dualshock");
+        press(Qt::Key_X);
+        press(Qt::Key_Up);
+        press(Qt::Key_Escape);
+        QCOMPARE(backend.movementOptions("psx",{}).value("selected").toString(),"dualshock");
+        list->setProperty("currentIndex",6);
+        press(Qt::Key_X);
+        QCOMPARE(page->property("mode").toString(),"systems");
+        list->setProperty("currentIndex",0);
         page->setProperty("selectedSystemTitle","Nintendo Entertainment System");
         page->setProperty("statusText","LOADING Nintendo Entertainment System");
         page->setProperty("mode","loading");
@@ -393,10 +511,16 @@ Item {
         QCOMPARE(back.count(),1);
         QVERIFY(list->property("interactive").toBool());
         emit backend.systemsLoaded({QVariantMap{{"id","nes"},{"label","NES"},{"gameCount",2}}});
-        emit backend.gamesLoaded({QVariantMap{{"id","test"},{"title","A Test Game"},{"system","nes"},
+        emit backend.gamesLoaded({QVariantMap{{"id",QString(64,'a')},{"title","A Test Game"},{"system","nes"},
             {"systemName","NES"},{"year","1991"},{"genre","Adventure"},{"seconds",4620},{"recent",123},
             {"description","Explore a forest and find the missing key."}},QVariantMap{{"title","B Test Game"}}});
         QCOMPARE(page->property("mode").toString(),"games");
+        press(Qt::Key_X);
+        QCOMPARE(page->property("mode").toString(),"controls");
+        press(Qt::Key_Down); press(Qt::Key_Down); press(Qt::Key_Return);
+        QCOMPARE(page->property("mode").toString(),"games");
+        QCOMPARE(backend.movementOptions("nes",QString(64,'a')).value("selected").toString(),"separate");
+        QCOMPARE(backend.movementOptions("nes",{}).value("selected").toString(),"dpad");
         auto *games = page->findChild<QQuickItem *>("gameList");
         QVERIFY(games);
         const auto art = QUrl::fromLocalFile(TATER_TUBE_TEST_APP_ROOT "/assets/images/sections/games.png").toString();

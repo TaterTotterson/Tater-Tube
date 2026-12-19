@@ -1,4 +1,5 @@
 #include "RetroBackend.h"
+#include "RetroControls.h"
 #include "GamePortCatalog.h"
 #include "platform/RuntimePlatform.h"
 
@@ -280,53 +281,6 @@ QString connectedPiAudioDevice()
         return QStringLiteral("sysdefault:CARD=%1").arg(hdmiCard);
 #endif
     return {};
-}
-
-QVariantMap loadControllerMapping(const QString &dataRoot)
-{
-    QFile file(QDir(dataRoot).absoluteFilePath(QStringLiteral("controller-map.json")));
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-
-    QJsonParseError error;
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &error);
-    if (error.error != QJsonParseError::NoError || !doc.isObject())
-        return {};
-
-    return doc.object().toVariantMap();
-}
-
-void writeRetroBinding(QTextStream &out, int player, const QString &retroKey,
-                       const QVariantMap &binding)
-{
-    const QString type = binding.value(QStringLiteral("retroType")).toString();
-    const QString value = binding.value(QStringLiteral("retroValue")).toString();
-    if (player < 1 || retroKey.isEmpty() || value.isEmpty())
-        return;
-
-    const QString prefix = QStringLiteral("input_player%1_%2").arg(player).arg(retroKey);
-    if (type == QStringLiteral("axis")) {
-        out << prefix << "_axis = \"" << escapeRetroValue(value) << "\"\n";
-        out << prefix << "_btn = \"nul\"\n";
-    } else {
-        out << prefix << "_axis = \"nul\"\n";
-        out << prefix << "_btn = \"" << escapeRetroValue(value) << "\"\n";
-    }
-}
-
-void writeRetroCommandBinding(QTextStream &out, const QString &commandKey,
-                              const QVariantMap &binding)
-{
-    const QString type = binding.value(QStringLiteral("retroType")).toString();
-    const QString value = binding.value(QStringLiteral("retroValue")).toString();
-    if (commandKey.isEmpty() || value.isEmpty())
-        return;
-
-    if (type == QStringLiteral("axis")) {
-        out << commandKey << "_axis = \"" << escapeRetroValue(value) << "\"\n";
-    } else {
-        out << commandKey << "_btn = \"" << escapeRetroValue(value) << "\"\n";
-    }
 }
 
 bool pathIsInside(const QString &child, const QString &parent)
@@ -924,7 +878,7 @@ bool RetroBackend::checkFirmware(const QString &system, const QString &game, QVa
     return false;
 }
 
-QString RetroBackend::writeRetroarchConfig(const QString &system)
+QString RetroBackend::writeRetroarchConfig(const QString &system, const QString &core)
 {
     const QString retroRoot = QDir(m_dataRoot).absoluteFilePath("retroarch");
     QDir().mkpath(retroRoot);
@@ -949,13 +903,11 @@ QString RetroBackend::writeRetroarchConfig(const QString &system)
     out << "pause_nonactive = \"false\"\n";
     out << "quit_press_twice = \"false\"\n";
     out << "input_exit_emulator = \"escape\"\n";
-    out << "input_exit_emulator_axis = \"nul\"\n";
-    out << "input_exit_emulator_btn = \"nul\"\n";
-    out << "input_driver = \"udev\"\n";
-    out << "input_autodetect_enable = \"false\"\n";
-    for (int player = 1; player <= 4; ++player) {
-        out << "input_libretro_device_p" << player << " = \"1\"\n";
-        out << "input_device_p" << player << " = \"1\"\n";
+    out << "config_save_on_exit = \"false\"\n";
+    // The handheld's base config already assigns its Home hotkey and shortcuts.
+    if (!RuntimePlatform::handheldBuild()) {
+        out << "input_exit_emulator_axis = \"nul\"\n";
+        out << "input_exit_emulator_btn = \"nul\"\n";
     }
     out << "menu_show_start_screen = \"false\"\n";
     if (!m_serverSession.isEmpty()) {
@@ -986,51 +938,8 @@ QString RetroBackend::writeRetroarchConfig(const QString &system)
     out << "system_directory = \"" << escapeRetroValue(serverBios.isEmpty() ? biosRoot : serverBios) << "\"\n";
     out << "assets_directory = \"" << escapeRetroValue(QDir(retroRoot).absoluteFilePath("assets")) << "\"\n";
 
-    const QVariantMap controllerMapping = loadControllerMapping(m_dataRoot);
-    const QVariantMap bindings = controllerMapping.value(QStringLiteral("bindings")).toMap();
-    if (!bindings.isEmpty()) {
-        out << "input_joypad_driver = \"udev\"\n";
-
-        const auto players = controllerMapping.value("players").toList();
-        int unusedIndex = 0;
-        for (const auto &entry : players) unusedIndex = qMax(unusedIndex, entry.toMap().value("joystick_index").toInt() + 1);
-        for (int player = 1; player <= 4; ++player) {
-            const auto profile = player <= players.size() ? players[player - 1].toMap() : QVariantMap();
-            const auto playerBindings = players.isEmpty() ? bindings : profile.value("bindings").toMap();
-            const int index = players.isEmpty() ? player - 1
-                : profile.isEmpty() ? unusedIndex++ : profile.value("joystick_index").toInt();
-            out << "input_player" << player << "_joypad_index = \"" << index << "\"\n";
-
-            const auto writeMapped = [&](const QString &retroKey, const QString &bindingKey) {
-                writeRetroBinding(out, player, retroKey, playerBindings.value(bindingKey).toMap());
-            };
-
-            writeMapped(QStringLiteral("up"), QStringLiteral("up"));
-            writeMapped(QStringLiteral("down"), QStringLiteral("down"));
-            writeMapped(QStringLiteral("left"), QStringLiteral("left"));
-            writeMapped(QStringLiteral("right"), QStringLiteral("right"));
-            writeMapped(QStringLiteral("b"), QStringLiteral("a"));
-            writeMapped(QStringLiteral("a"), QStringLiteral("b"));
-            writeMapped(QStringLiteral("y"), QStringLiteral("x"));
-            writeMapped(QStringLiteral("x"), QStringLiteral("y"));
-            writeMapped(QStringLiteral("select"), QStringLiteral("select"));
-            writeMapped(QStringLiteral("start"), QStringLiteral("start"));
-            writeMapped(QStringLiteral("l"), QStringLiteral("l"));
-            writeMapped(QStringLiteral("r"), QStringLiteral("r"));
-            writeMapped(QStringLiteral("l2"), QStringLiteral("l2"));
-            writeMapped(QStringLiteral("r2"), QStringLiteral("r2"));
-            writeMapped(QStringLiteral("l3"), QStringLiteral("l3"));
-            writeMapped(QStringLiteral("r3"), QStringLiteral("r3"));
-            writeMapped(QStringLiteral("l_x_minus"), QStringLiteral("l_x_minus"));
-            writeMapped(QStringLiteral("l_x_plus"), QStringLiteral("l_x_plus"));
-            writeMapped(QStringLiteral("l_y_minus"), QStringLiteral("l_y_minus"));
-            writeMapped(QStringLiteral("l_y_plus"), QStringLiteral("l_y_plus"));
-            writeMapped(QStringLiteral("r_x_minus"), QStringLiteral("r_x_minus"));
-            writeMapped(QStringLiteral("r_x_plus"), QStringLiteral("r_x_plus"));
-            writeMapped(QStringLiteral("r_y_minus"), QStringLiteral("r_y_minus"));
-            writeMapped(QStringLiteral("r_y_plus"), QStringLiteral("r_y_plus"));
-        }
-    }
+    RetroControls::write(out, m_dataRoot, system, m_serverSession.value("id").toString(), core,
+                         RuntimePlatform::handheldBuild() ? RetroControls::deviceConfig : QString());
 
     if (detectHeadlessMode()) {
         out << "audio_driver = \"alsa\"\n";
@@ -1100,7 +1009,7 @@ void RetroBackend::launchLocalGame(const QString &systemId, const QString &path)
 
     stop_game();
 
-    const QString cfgPath = writeRetroarchConfig(systemId);
+    const QString cfgPath = writeRetroarchConfig(systemId, core);
     if (cfgPath.isEmpty()) {
         emit errorOccurred(QStringLiteral("COULD NOT WRITE RETROARCH CONFIG"));
         return;
@@ -1147,7 +1056,7 @@ void RetroBackend::launchLocalGame(const QString &systemId, const QString &path)
     if (RuntimePlatform::handheldBuild()) {
         args = {QStringLiteral("--config"),
                 QStringLiteral("/opt/muos/share/emulator/retroarch/retroarch.default.cfg"),
-                QStringLiteral("--appendconfig"), cfgPath + QStringLiteral("|/opt/muos/device/control/retroarch.device.cfg"),
+                QStringLiteral("--appendconfig"), RetroControls::deviceConfig + "|" + cfgPath,
                 QStringLiteral("--verbose"), QStringLiteral("-L"), core,
                 gameInfo.canonicalFilePath()};
     }

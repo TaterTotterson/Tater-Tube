@@ -23,6 +23,7 @@ class Session:
         self.initial_ready_timeout = initial_ready_timeout if initial_ready_timeout is not None else ready_timeout
         self.launch_count = 0
         self.start_in_recovery = start_in_recovery
+        self.sync_artwork = None
         self.crash_limit = crash_limit
         self.crash_window = crash_window
         self.retry_delay = retry_delay
@@ -104,6 +105,7 @@ class Session:
                                           stderr=subprocess.STDOUT, start_new_session=True)
             began = time.monotonic()
             rendered = False
+            next_artwork_check = 0
             while self.child.poll() is None:
                 try:
                     rendered = rendered or ready.read_text().strip() == str(self.child.pid)
@@ -118,6 +120,16 @@ class Session:
                 elif not rendered and time.monotonic() - began > timeout:
                     self.note('startup-timeout', recovery=recovery)
                     self.kill_group(self.child.pid, signal.SIGKILL)
+                elif rendered and not recovery and self.sync_artwork and time.monotonic() >= next_artwork_check:
+                    # Older updaters wait for the new UI before committing the OTA.
+                    # Never touch the native logo while rollback is still possible.
+                    try:
+                        if self.sync_artwork():
+                            self.sync_artwork = None
+                        next_artwork_check = time.monotonic() + 1
+                    except Exception as exc:
+                        self.sync_artwork = None  # Retry on the next session.
+                        self.note('artwork-deferred', error=str(exc))
                 time.sleep(0.1)
             code = self.child.wait()
             self.clean_group(self.child.pid)
@@ -165,6 +177,11 @@ def main():
                '--argv0', binary, binary]
     session = Session(command, run, data, initial_ready_timeout=30,
                       start_in_recovery=os.environ.get('TATER_TUBE_START_RECOVERY') == '1')
+    if (app / 'boot_sync.py').is_file():
+        def sync_artwork():
+            from boot_sync import after_update
+            return after_update(app, run)
+        session.sync_artwork = sync_artwork
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGUSR1):
         signal.signal(sig, session.stop)
     (run / 'session.pid').write_text(str(os.getpid()) + '\n')

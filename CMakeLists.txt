@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(TaterTube VERSION 2.0.0 LANGUAGES CXX)
+project(TaterTube VERSION 2.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -46,7 +46,7 @@ if(BUILD_TESTING)
             src/modules/usenet/UsenetBackend.cpp src/media/CommercialLibrary.cpp
             src/modules/youtube_playlist/YouTubePlaylistBackend.cpp
             src/modules/retro/GameServer.cpp src/modules/retro/ServerGames.cpp
-            src/modules/retro/RetroBackend.cpp src/modules/retro/GamePortCatalog.cpp
+            src/modules/retro/RetroBackend.cpp src/modules/retro/RetroControls.cpp src/modules/retro/GamePortCatalog.cpp
             src/modules/retro/RomCache.cpp)
         target_compile_definitions(feature-settings-test PRIVATE TATER_TUBE_TEST_APP_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
         target_include_directories(feature-settings-test PRIVATE src ${Libdrm_INCLUDE_DIRS})
@@ -58,7 +58,7 @@ if(BUILD_TESTING)
 
         add_executable(game-server-test tests/GameServerTest.cpp
             src/modules/retro/GameServer.cpp src/modules/retro/ServerGames.cpp
-            src/modules/retro/RetroBackend.cpp src/modules/retro/GamePortCatalog.cpp
+            src/modules/retro/RetroBackend.cpp src/modules/retro/RetroControls.cpp src/modules/retro/GamePortCatalog.cpp
             src/modules/retro/RomCache.cpp)
         target_compile_definitions(game-server-test PRIVATE TATER_TUBE_TEST_APP_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
         target_include_directories(game-server-test PRIVATE src ${Libdrm_INCLUDE_DIRS})
@@ -199,7 +199,7 @@ add_executable(240mp
     src/AppCore.cpp ${STEAM_UPDATE_SOURCE}
     src/modules/retro/RomCache.cpp
     src/modules/retro/GamePortCatalog.cpp
-    src/modules/retro/RetroBackend.cpp
+    src/modules/retro/RetroBackend.cpp src/modules/retro/RetroControls.cpp
     src/modules/retro/ServerGames.cpp
     src/modules/retro/GameServer.cpp
     src/modules/youtube_playlist/YouTubePlaylistBackend.cpp

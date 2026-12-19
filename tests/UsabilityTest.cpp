@@ -23,7 +23,7 @@ void writeFile(const QString &path, const QByteArray &bytes) {
     QDir().mkpath(QFileInfo(path).absolutePath());
     QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly)); QCOMPARE(file.write(bytes), bytes.size());
 }
-int attachPad(const char *name, quint16 product) {
+int attachPad(const char *name, quint16 product, const char *controllerName = nullptr) {
 #if SDL_VERSION_ATLEAST(2, 24, 0)
     SDL_VirtualJoystickDesc desc{};
     desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
@@ -34,12 +34,12 @@ int attachPad(const char *name, quint16 product) {
     if (index < 0) return index;
     char guid[33] = {};
     SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(index), guid, sizeof(guid));
-    const QByteArray mapping = QByteArray(guid) + ',' + name +
+    const QByteArray mapping = QByteArray(guid) + ',' + (controllerName ? controllerName : name) +
         ",a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,back:b8,start:b9,guide:b10,leftstick:b11,rightstick:b12,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:a4,righttrigger:a5,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,";
     SDL_GameControllerAddMapping(mapping.constData());
     return index;
 #else
-    Q_UNUSED(name); Q_UNUSED(product);
+    Q_UNUSED(name); Q_UNUSED(product); Q_UNUSED(controllerName);
     return -1;
 #endif
 }
@@ -77,6 +77,7 @@ class UsabilityTest : public QObject {
     Q_OBJECT
 private slots:
     void profilesStaySeparateAndSurviveReconnect();
+    void emulatorExportTracksTheConnectedLayout();
     void previewsValidateAndRevertWithoutOverwritingSavedControls();
     void mappingRecordsOnlySelectedController();
     void failedSaveKeepsPreviousMapping();
@@ -84,6 +85,8 @@ private slots:
     void legacyMappingMigratesToOneProfile();
     void completeLegacyMappingKeepsItsOwnerAfterRestart();
     void remappingAndDeadzoneDeliverOneActionPerPress();
+    void setupKeepsOneProfileForBothSdlNames();
+    void oldGeneratedMappingsDoNotDoublePress();
     void wifiAndBatteryRenderConnectionStates();
     void storageCannotClearDuringGameAndCanRecover();
     void diagnosticsRetryCancelAndValidateTuner();
@@ -130,6 +133,43 @@ void UsabilityTest::profilesStaySeparateAndSurviveReconnect() {
         QCOMPARE(confirmToken(input.getControllerMapping()), QString("joy_button_7"));
         SDL_JoystickDetachVirtual(a);
     }
+}
+
+void UsabilityTest::emulatorExportTracksTheConnectedLayout() {
+    QTemporaryDir dir;
+    InputManager input(dir.path());
+    const int first = attachPad("Player Two", 721);
+    const int second = attachPad("Player One", 722);
+    if (first < 0 || second < 0) QSKIP("SDL virtual controllers require SDL 2.24");
+    QTRY_COMPARE(input.controllers().size(), 2);
+    const auto selected = input.controllers().last().toMap().value("id").toString();
+    QVERIFY(input.selectController(selected));
+    auto profile = input.getControllerMapping();
+    auto bindings = profile.value("bindings").toMap();
+    bindings["up"] = QVariantMap{{"inputToken","dpup"}};
+    bindings["left"] = QVariantMap{{"inputToken","joy_hat_0_right"}};
+    bindings["l_x_minus"] = QVariantMap{{"inputToken","leftx-"},{"retroType","axis"},{"retroValue","-5"}};
+    bindings.remove("r_y_plus");
+    profile["bindings"] = bindings;
+    QVERIFY(input.saveControllerMapping(profile));
+    auto players = [&] {
+        QFile file(dir.filePath("controller-map.json"));
+        if (!file.open(QIODevice::ReadOnly)) return QJsonArray{};
+        return QJsonDocument::fromJson(file.readAll()).object().value("players").toArray();
+    };
+    QCOMPARE(players().size(),2);
+    QCOMPARE(players()[0].toObject().value("joystick_index").toInt(),second);
+    const auto game = players()[0].toObject().value("bindings").toObject();
+    QCOMPARE(game.value("up").toObject().value("retroValue").toString(),"h0up");
+    QCOMPARE(game.value("left").toObject().value("retroValue").toString(),"h0right");
+    QCOMPARE(game.value("l_x_minus").toObject().value("retroValue").toString(),"-0");
+    QVERIFY(!game.contains("r_y_plus"));
+    QCOMPARE(input.getControllerMapping().value("bindings").toMap(),bindings);
+    SDL_JoystickDetachVirtual(first);
+    QTRY_COMPARE(players().size(),1);
+    QCOMPARE(players()[0].toObject().value("joystick_index").toInt(),first);
+    QCOMPARE(input.activeController(),selected);
+    SDL_JoystickDetachVirtual(first); // remaining device moved down one index
 }
 
 void UsabilityTest::previewsValidateAndRevertWithoutOverwritingSavedControls() {
@@ -240,6 +280,85 @@ void UsabilityTest::legacyMappingMigratesToOneProfile() {
     QVERIFY(input.selectController(input.controllers()[1].toMap().value("id").toString()));
     QCOMPARE(confirmToken(input.getControllerMapping()), QString("a"));
     SDL_JoystickDetachVirtual(b); SDL_JoystickDetachVirtual(a);
+}
+
+void UsabilityTest::setupKeepsOneProfileForBothSdlNames() {
+    QTemporaryDir dir;
+    InputManager input(dir.path());
+    const int pad = attachPad("Xbox One S Controller", 604, "Xbox One Wireless Controller");
+    if (pad < 0) QSKIP("SDL virtual controllers require SDL 2.24");
+    QTRY_COMPARE(input.controllers().size(), 1);
+    const auto saved = input.getControllerMapping().value("profile_id").toString();
+    QVERIFY(!saved.isEmpty());
+    QVERIFY(input.selectController(input.activeController()));
+    QCOMPARE(input.getControllerMapping().value("profile_id").toString(), saved);
+    QCOMPARE(input.controllers().first().toMap().value("profile_id").toString(), saved);
+    SDL_JoystickDetachVirtual(pad);
+    QTRY_VERIFY(input.controllers().isEmpty());
+
+    // Simulate an older installation with an auto-created controller profile
+    // and an edited profile saved under the raw joystick name.
+    const int raw = attachPad("Xbox One S Controller", 604);
+    QVERIFY(raw >= 0);
+    QTRY_COMPARE(input.controllers().size(), 1);
+    const auto edited = input.getControllerMapping().value("profile_id").toString();
+    QVERIFY(edited != saved);
+    QVERIFY(input.saveControllerMapping(changedConfirm(input.getControllerMapping(), "joy_button_7")));
+    SDL_JoystickDetachVirtual(raw);
+    QTRY_VERIFY(input.controllers().isEmpty());
+    const int reconnected = attachPad("Xbox One S Controller", 604, "Xbox One Wireless Controller");
+    QVERIFY(reconnected >= 0);
+    QTRY_COMPARE(input.controllers().size(), 1);
+    QCOMPARE(input.getControllerMapping().value("profile_id").toString(), edited);
+    QCOMPARE(confirmToken(input.getControllerMapping()), QString("joy_button_7"));
+    QVERIFY(input.selectController(input.activeController()));
+    QCOMPARE(confirmToken(input.getControllerMapping()), QString("joy_button_7"));
+    SDL_JoystickDetachVirtual(reconnected);
+}
+
+void UsabilityTest::oldGeneratedMappingsDoNotDoublePress() {
+    QTemporaryDir dir;
+    writeFile(dir.filePath("input.cfg"),
+        "# My custom input\njoy_button_6 select\n"
+        "# --- CRT Station controller mapper start ---\n"
+        "joy_button_0 select\njoy_hat_0_down down\njoy_axis_1- home\n"
+        "# --- CRT Station controller mapper end ---\n"
+        "# --- Tater Tube controller mapper start ---\n"
+        "a select\ndpdown down\n# --- Tater Tube controller mapper end ---\n");
+    InputManager input(dir.path());
+    const int pad = attachPad("Bluetooth pad", 605);
+    if (pad < 0) QSKIP("SDL virtual controllers require SDL 2.24");
+    QTRY_COMPARE(input.controllers().size(), 1);
+    QVERIFY(input.selectController(input.activeController()));
+    SDL_Joystick *joy = SDL_JoystickOpen(pad); QVERIFY(joy);
+    QQuickWindow window; window.resize(640, 480); window.show(); window.requestActivate();
+    QTRY_VERIFY(window.isActive());
+    KeyRecorder keys; window.installEventFilter(&keys); input.setTargetWindow(&window);
+    const auto press = [&](int button) {
+        SDL_JoystickSetVirtualButton(joy, button, SDL_PRESSED); QTest::qWait(60);
+        SDL_JoystickSetVirtualButton(joy, button, SDL_RELEASED); QTest::qWait(60);
+    };
+    press(0);
+    QCOMPARE(keys.presses.count(Qt::Key_Return), 1);
+    SDL_JoystickSetVirtualHat(joy, 0, SDL_HAT_DOWN); QTest::qWait(60);
+    SDL_JoystickSetVirtualHat(joy, 0, SDL_HAT_CENTERED); QTest::qWait(60);
+    QCOMPARE(keys.presses.count(Qt::Key_Down), 1);
+    QSignalSpy home(&input, &InputManager::homeRequested);
+    SDL_JoystickSetVirtualAxis(joy, 1, -24000); QTest::qWait(60);
+    SDL_JoystickSetVirtualAxis(joy, 1, 0); QTest::qWait(60);
+    QCOMPARE(home.count(), 0);
+    QCOMPARE(keys.presses.count(Qt::Key_Up), 1);
+    keys.presses.clear();
+    press(6); // A manual binding outside the generated sections still works.
+    QCOMPARE(keys.presses.count(Qt::Key_Return), 1);
+    QFile config(dir.filePath("input.cfg"));
+    QVERIFY(config.open(QIODevice::ReadOnly));
+    const auto exported = config.readAll();
+    QVERIFY(exported.contains("# My custom input\njoy_button_6 select\n"));
+    QVERIFY(!exported.contains("CRT Station"));
+    QCOMPARE(exported.count("Tater Tube controller mapper start"), 1);
+    input.setTargetWindow(nullptr);
+    SDL_JoystickClose(joy); SDL_JoystickDetachVirtual(pad);
 }
 
 void UsabilityTest::remappingAndDeadzoneDeliverOneActionPerPress() {
@@ -372,8 +491,12 @@ void UsabilityTest::diagnosticsRetryCancelAndValidateTuner() {
 void UsabilityTest::screensRenderAtHandheldSizes() {
     QTemporaryDir dir;
     SystemToolsBackend tools(dir.path());
+    writeFile(dir.filePath("input.cfg"),
+        "# --- CRT Station controller mapper start ---\n"
+        "joy_button_0 select\njoy_button_1 back\njoy_hat_0_down down\njoy_hat_0_up up\n"
+        "# --- CRT Station controller mapper end ---\n");
     InputManager input(dir.path());
-    const int pad = attachPad("UI pad", 500);
+    const int pad = attachPad("Xbox One S Controller", 500, "Xbox One Wireless Controller");
     if (pad >= 0) QTRY_COMPARE(input.controllers().size(), 1);
     SettingsStub settings;
     DeviceSettingsBackend deviceSettings;
@@ -445,7 +568,38 @@ Item {
                 QCOMPARE(page->property("section").toString(), QString("home"));
             }
             if (section == "controller") {
-                auto *page = loader->property("item").value<QObject *>();
+                auto *page = loader->property("item").value<QQuickItem *>();
+                QVERIFY(page);
+                if (pad >= 0) {
+                    window.requestActivate();
+                    page->forceActiveFocus();
+                    QTRY_VERIFY(window.isActive());
+                    auto *joy = SDL_JoystickFromInstanceID(SDL_JoystickGetDeviceInstanceID(pad));
+                    QVERIFY(joy);
+                    const auto tap = [joy](int button) {
+                        SDL_JoystickSetVirtualButton(joy, button, SDL_PRESSED); QTest::qWait(55);
+                        SDL_JoystickSetVirtualButton(joy, button, SDL_RELEASED); QTest::qWait(55);
+                    };
+                    const auto dpad = [joy](Uint8 value) {
+                        SDL_JoystickSetVirtualHat(joy, 0, value); QTest::qWait(55);
+                        SDL_JoystickSetVirtualHat(joy, 0, SDL_HAT_CENTERED); QTest::qWait(55);
+                    };
+                    dpad(SDL_HAT_DOWN);
+                    dpad(SDL_HAT_DOWN);
+                    tap(0);
+                    QCOMPARE(page->property("mode").toString(), "edit");
+                    QCOMPARE(page->property("captureKey").toString(), "");
+                    tap(0);
+                    QCOMPARE(page->property("captureKey").toString(), "up");
+                    dpad(SDL_HAT_UP);
+                    QCOMPARE(page->property("captureKey").toString(), "");
+                    QCOMPARE(page->property("mode").toString(), "edit");
+                    dpad(SDL_HAT_UP);
+                    tap(0);
+                    QCOMPARE(page->property("mode").toString(), "preview");
+                    tap(1);
+                    QCOMPARE(page->property("mode").toString(), "home");
+                }
                 for (const QString &mode : {"edit", "test", "preview", "home"}) {
                     QVERIFY(QMetaObject::invokeMethod(page, "setMode", Q_ARG(QVariant, mode)));
                     QTest::qWait(20);

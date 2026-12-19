@@ -21,19 +21,16 @@ class MuosBrandingTest(unittest.TestCase):
         defaults = json.loads((ROOT / 'packaging/muos/defaults.json').read_text())['app']
         self.assertNotIn('boot_image', defaults)
         self.assertNotIn('boot_sound', defaults)
-        for screen, ratio in (('packaging/muos/branding/sunset-arcade-boot.png', 4/3),
-                              ('packaging/muos/branding/sunset-arcade-wide.png', 16/9),
-                              ('assets/images/startup/sunset-arcade-reboot.png', 4/3),
-                              ('assets/images/startup/sunset-arcade-tv.png', 16/9)):
+        for screen, ratio in (('assets/images/startup/sunset-arcade-reboot.png', 4/3),
+                              (IMAGE.BOOT_LOGO, 16/9)):
             with (ROOT / screen).open('rb') as image:
                 header = image.read(24)
                 self.assertEqual(header[:8], b'\x89PNG\r\n\x1a\n')
                 w, h = struct.unpack_from('>II', header, 16)
                 self.assertAlmostEqual(w/h, ratio, delta=0.002)
-        tv = 'assets/images/startup/sunset-arcade-tv.png'
-        self.assertNotEqual(IMAGE.digest(ROOT / tv),
-                            IMAGE.digest(ROOT / 'packaging/muos/branding/sunset-arcade-wide.png'))
-        self.assertIn(tv.removeprefix('assets/images/'), (ROOT / 'scripts/lib/pi-setup.sh').read_text())
+        self.assertIn(IMAGE.BOOT_LOGO, (ROOT / 'views/Components/StartupScreen.qml').read_text())
+        self.assertIn(IMAGE.BOOT_LOGO.removeprefix('assets/images/'),
+                      (ROOT / 'scripts/lib/pi-setup.sh').read_text())
 
     @unittest.skipUnless(importlib.util.find_spec('PIL'), 'Firmware builder requires Pillow')
     def test_native_artwork_for_all_displays(self):
@@ -44,10 +41,19 @@ class MuosBrandingTest(unittest.TestCase):
                 boot = IMAGE.firmware_splash(ROOT, (w, h))
                 self.assertEqual(boot.size, (w, h))
                 self.assertEqual(boot.mode, 'RGB')
-                if w * 3 >= h * 4:
-                    self.assertEqual(boot.getbbox(), (0, 0, w, h))
-                else:
-                    self.assertEqual(boot.getbbox(), (0, (h - w*3//4)//2, w, (h + w*3//4)//2))
+                # Check the mark and the muOS credit separately on the black canvas.
+                split = h * 9 // 10
+                left, top, right, bottom = boot.crop((0, 0, w, split)).getbbox()
+                self.assertGreater(min(left, w - right), w * 0.07)
+                self.assertGreater(min(top, h - bottom), h * 0.14)
+                self.assertAlmostEqual((left + right) / 2, w / 2, delta=w * 0.01)
+                self.assertAlmostEqual((top + bottom) / 2, h / 2, delta=h * 0.01)
+                self.assertAlmostEqual((right - left) / (bottom - top), 1.66, delta=0.04)
+                self.assertGreater(right - left, w * 0.58)
+                credit = boot.crop((0, split, w, h)).getbbox()
+                self.assertIsNotNone(credit)
+                self.assertAlmostEqual(credit[0] + credit[2], w, delta=2)
+                self.assertLess(credit[3], h - split)
                 self.assertEqual(IMAGE.firmware_splash(ROOT, (w, h), reboot=True).size, (w, h))
 
     def test_only_the_first_boot_community_popup_is_removed(self):

@@ -10,6 +10,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QSocketNotifier>
@@ -43,6 +44,26 @@ constexpr int kRepeatIntervalMs = 100;
 constexpr const char *kControllerMappingFile = "controller-map.json";
 constexpr const char *kGeneratedInputStart = "# --- Tater Tube controller mapper start ---";
 constexpr const char *kGeneratedInputEnd = "# --- Tater Tube controller mapper end ---";
+
+// Older cards can have both generations of the mapper's output in input.cfg.
+// Keep hand-written entries, but never layer a raw joystick export on top of
+// the active SDL controller profile. Both receive the same physical presses.
+QString manualInputConfig(QString text)
+{
+    static const QRegularExpression generated(
+        QStringLiteral(R"(^# --- (CRT Station|Tater Tube) controller mapper start ---\n.*?^# --- \1 controller mapper end ---(?:\n|$))"),
+        QRegularExpression::MultilineOption | QRegularExpression::DotMatchesEverythingOption);
+    return text.remove(generated);
+}
+
+QString profileKey(SDL_Joystick *joy, const QString &name)
+{
+    if (!joy) return {};
+    char guid[33] = {};
+    SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joy), guid, sizeof(guid));
+    const auto identity = QByteArray(guid) + ':' + name.toUtf8();
+    return QString::fromLatin1(QCryptographicHash::hash(identity, QCryptographicHash::Sha256).toHex());
+}
 
 const QList<QPair<QString, QString>> &menuBindings() {
     static const QList<QPair<QString, QString>> bindings{
@@ -210,6 +231,62 @@ bool InputManager::saveControllerMapping(const QVariantMap &mapping)
     return false;
 }
 
+// Re-resolve each saved action against its own connected controller. The
+// physical indices can change with a Bluetooth reconnect or Steam Input.
+// Keep the user's semantic bindings and labels untouched in the profile.
+QVariantMap InputManager::emulatorBindings(SDL_JoystickID id, QVariantMap bindings) const
+{
+    auto *gc = m_controllers.value(id);
+    auto *joy = gc ? SDL_GameControllerGetJoystick(gc) : m_joysticks.value(id);
+    if (!joy) return bindings;
+    QHash<QString, QString> axes;
+    if (gc) {
+        char *layout = SDL_GameControllerMapping(gc);
+        const auto fields = QString::fromUtf8(layout).split(',');
+        SDL_free(layout);
+        for (const auto &field : fields.mid(2))
+            axes.insert(field.section(':', 0, 0), field.section(':', 1, 1));
+    }
+    for (auto it = bindings.begin(); it != bindings.end(); ++it) {
+        auto binding = it.value().toMap();
+        const QString token = binding.value("inputToken").toString();
+        if (token.isEmpty()) continue;
+        const int button = joystickButtonFromToken(token);
+        int axis, sign, hat;
+        Uint8 mask;
+        QVariantMap physical;
+        if (button >= 0) {
+            if (button < SDL_JoystickNumButtons(joy)) physical = mappingInputForJoystickButton(button);
+        } else if (joystickAxisFromToken(token, &axis, &sign)) {
+            if (axis < SDL_JoystickNumAxes(joy)) physical = mappingInputForJoystickAxis(axis, sign);
+        } else if (joystickHatFromToken(token, &hat, &mask)) {
+            if (hat < SDL_JoystickNumHats(joy)) physical = mappingInputForJoystickHat(hat, mask);
+        } else if (gc) {
+            const int logical = buttonFromToken(token);
+            const bool signedAxis = token.endsWith('+') || token.endsWith('-');
+            const auto key = signedAxis ? token.chopped(1) : token;
+            const auto sdlAxis = SDL_GameControllerGetAxisFromString(key.toLatin1().constData());
+            if (logical >= 0) physical = mappingInputForButton(gc, logical);
+            else if (sdlAxis != SDL_CONTROLLER_AXIS_INVALID)
+                physical = mappingInputForAxis(gc, sdlAxis, token.endsWith('-') ? -1 : 1);
+            // GetBindForButton drops the sign of a half-axis D-pad.
+            // GetBindForAxis also omits the inversion flag on full axes.
+            const auto source = axes.value(key);
+            if (physical.value("retroType") == "axis") {
+                auto value = physical.value("retroValue").toString();
+                if (source.startsWith("-a")) value[0] = '-';
+                if (source.startsWith("+a")) value[0] = '+';
+                if (source.endsWith('~')) value[0] = value.startsWith('-') ? '+' : '-';
+                physical["retroValue"] = value;
+            }
+        } else continue;
+        binding["retroType"] = physical.value("retroType");
+        binding["retroValue"] = physical.value("retroValue");
+        it.value() = binding;
+    }
+    return bindings;
+}
+
 bool InputManager::exportControllerMapping(const QVariantMap &mapping)
 {
     const QString oldMapPath = QDir(m_dataRoot).filePath("controller-map.json");
@@ -239,17 +316,19 @@ bool InputManager::exportControllerMapping(const QVariantMap &mapping)
     payload["version"] = 2;
     payload["profile_id"] = m_profileId;
     QVariantList players;
-    QList<SDL_JoystickID> ids{m_lastActiveController};
-    for (auto id : m_rawJoystickNames.keys()) if (id != m_lastActiveController) ids.append(id);
-    for (auto id : ids) {
+    // SDL enumeration order is stable for the remaining players. Hash
+    // iteration order is not, and can swap controllers between launches.
+    for (int index = 0; index < SDL_NumJoysticks(); ++index) {
+        const auto id = SDL_JoystickGetDeviceInstanceID(index);
+        if (id < 0 || !m_rawJoystickNames.contains(id)) continue;
         auto player = id == m_lastActiveController ? mapping : m_profiles.value(profileId(id)).toMap();
         if (player.value("bindings").toMap().isEmpty()) continue;
-        for (int index = 0; index < SDL_NumJoysticks(); ++index) {
-            if (SDL_JoystickGetDeviceInstanceID(index) != id) continue;
-            player["joystick_index"] = index;
-            players.append(player);
-            break;
-        }
+        player.remove("players");
+        player["name"] = m_rawJoystickNames.value(id);
+        player["joystick_index"] = index;
+        player["bindings"] = emulatorBindings(id, player.value("bindings").toMap());
+        if (id == m_lastActiveController) players.prepend(player);
+        else players.append(player);
     }
     payload["players"] = players;
     payload["updated_at"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
@@ -292,19 +371,10 @@ bool InputManager::exportControllerMapping(const QVariantMap &mapping)
             existing = QString::fromUtf8(inputFile.readAll());
     }
 
-    const int start = existing.indexOf(QString::fromUtf8(kGeneratedInputStart));
-    const int end = existing.indexOf(QString::fromUtf8(kGeneratedInputEnd));
-    QString next = existing;
-    if (start >= 0 && end >= start) {
-        const int blockEnd = end + int(strlen(kGeneratedInputEnd));
-        next.replace(start, blockEnd - start, generated.trimmed());
-    } else {
-        if (!next.isEmpty() && !next.endsWith('\n'))
-            next.append('\n');
-        if (!next.isEmpty())
-            next.append('\n');
-        next.append(generated);
-    }
+    QString next = manualInputConfig(existing);
+    if (!next.isEmpty() && !next.endsWith('\n'))
+        next.append('\n');
+    next.append(generated);
 
     QSaveFile inputFile(inputPath);
     if (!inputFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
@@ -327,11 +397,7 @@ QString InputManager::profileId(SDL_JoystickID which) const
 {
     SDL_Joystick *joy = m_joysticks.value(which, nullptr);
     if (auto *gc = m_controllers.value(which, nullptr)) joy = SDL_GameControllerGetJoystick(gc);
-    if (!joy) return {};
-    char guid[33] = {};
-    SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joy), guid, sizeof(guid));
-    const auto identity = QByteArray(guid) + ':' + m_rawJoystickNames.value(which).toUtf8();
-    return QString::fromLatin1(QCryptographicHash::hash(identity, QCryptographicHash::Sha256).toHex());
+    return profileKey(joy, m_rawJoystickNames.value(which));
 }
 
 bool InputManager::writeProfiles()
@@ -619,10 +685,18 @@ void InputManager::openController(int deviceIndex) {
         qWarning("[input] could not open controller %d: %s", deviceIndex, SDL_GetError());
         return;
     }
-    SDL_JoystickID id = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(gc));
+    SDL_Joystick *joy = SDL_GameControllerGetJoystick(gc);
+    SDL_JoystickID id = SDL_JoystickInstanceID(joy);
     m_controllers.insert(id, gc);
     const char *controllerName = SDL_GameControllerName(gc);
-    const QString name = controllerName ? QString::fromUtf8(controllerName) : QStringLiteral("Controller");
+    QString name = controllerName ? QString::fromUtf8(controllerName) : QStringLiteral("Controller");
+    // SDL's controller and raw joystick names can differ for the same pad.
+    // Older Controller Setup screens saved edits under the raw name. Prefer
+    // that existing profile, then keep the identity fixed until disconnect.
+    const auto rawName = QString::fromUtf8(SDL_JoystickName(joy));
+    if (!rawName.isEmpty() && rawName != name && !shouldIgnoreJoystickName(rawName)
+            && m_profiles.contains(profileKey(joy, rawName)))
+        name = rawName;
     if (!shouldIgnoreJoystickName(name))
         m_rawJoystickNames.insert(id, name);
     qInfo("[input] controller added: %s", qPrintable(name));
@@ -657,9 +731,11 @@ void InputManager::closeController(SDL_JoystickID instanceId) {
         endControllerTest();
         m_lastActiveController = -1;
         m_profileId.clear();
-        if (!m_rawJoystickNames.isEmpty()) activateController(m_rawJoystickNames.constBegin().key());
+        if (!m_rawJoystickNames.isEmpty()) activateController(*std::min_element(m_rawJoystickNames.keyBegin(), m_rawJoystickNames.keyEnd()));
         updateHints();
         emit controllersChanged();
+    } else if (!m_profileId.isEmpty()) {
+        exportControllerMapping(m_profiles.value(m_profileId).toMap());
     }
     emit gamepadConnectedChanged();
     emit controllersChanged();
@@ -674,13 +750,8 @@ void InputManager::openJoystick(int deviceIndex) {
     }
 
     const SDL_JoystickID deviceId = SDL_JoystickGetDeviceInstanceID(deviceIndex);
-    if (deviceId >= 0 && m_controllers.contains(deviceId)) {
-        m_rawJoystickNames.insert(deviceId, name);
-        qInfo("[input] raw joystick fallback attached to controller: %s", qPrintable(name));
-        emit gamepadConnectedChanged();
-    emit controllersChanged();
+    if (deviceId >= 0 && m_controllers.contains(deviceId))
         return;
-    }
 
     if (SDL_IsGameController(deviceIndex)) {
         // The matching controller-added event will attach the raw fallback via
@@ -705,6 +776,8 @@ void InputManager::openJoystick(int deviceIndex) {
 }
 
 void InputManager::closeJoystick(SDL_JoystickID instanceId) {
+    // SDL sends joystick removal as well as controller removal for gamepads.
+    if (!m_joysticks.contains(instanceId)) return;
     const bool hadRaw = m_rawJoystickNames.remove(instanceId) > 0;
     SDL_Joystick *joy = m_joysticks.take(instanceId);
     if (joy) {
@@ -728,9 +801,11 @@ void InputManager::closeJoystick(SDL_JoystickID instanceId) {
         endControllerTest();
         m_lastActiveController = -1;
         m_profileId.clear();
-        if (!m_rawJoystickNames.isEmpty()) activateController(m_rawJoystickNames.constBegin().key());
+        if (!m_rawJoystickNames.isEmpty()) activateController(*std::min_element(m_rawJoystickNames.keyBegin(), m_rawJoystickNames.keyEnd()));
         updateHints();
         emit controllersChanged();
+    } else if (!m_profileId.isEmpty()) {
+        exportControllerMapping(m_profiles.value(m_profileId).toMap());
     }
     if (hadRaw || joy)
         emit gamepadConnectedChanged();
@@ -933,16 +1008,9 @@ void InputManager::loadUserMapping() {
         return;
     }
 
-    QStringList rawLines;
-    QTextStream in(&f);
-    bool generated = false;
     const bool useProfile = !m_profileId.isEmpty() || !m_previewMapping.isEmpty();
-    while (f.isOpen() && !in.atEnd()) {
-        const QString line = in.readLine();
-        if (useProfile && line == QString::fromUtf8(kGeneratedInputStart)) generated = true;
-        if (!generated) rawLines.append(line);
-        if (line == QString::fromUtf8(kGeneratedInputEnd)) generated = false;
-    }
+    const QString config = f.isOpen() ? QString::fromUtf8(f.readAll()) : QString();
+    QStringList rawLines = (useProfile ? manualInputConfig(config) : config).split('\n');
     if (useProfile) {
         const auto bindings = getControllerMapping().value("bindings").toMap();
         const auto &actions = menuBindings();

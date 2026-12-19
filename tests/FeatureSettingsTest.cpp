@@ -21,7 +21,7 @@ private slots:
     void rapidMenuCues();
     void downloadCue();
     void picks();
-    void layouts_data() { features_data(); }
+    void layouts_data();
     void layouts();
     void features_data();
     void features();
@@ -66,11 +66,10 @@ void FeatureSettingsTest::downloadCue()
     QCOMPARE(core.menuSoundPack(), "Rental Night");
     QVERIFY(core.save_setting("", "menu_sound_pack", "../unknown"));
     QCOMPARE(core.menuSoundPack(), "Sunset Arcade");
-    const auto bootDuration = player.playStartupCue(false);
+    QVERIFY(!QFile::exists(base + "/assets/audio/startup/sunset-arcade/boot.wav"));
     for (const auto &pack : core.menuSoundPacks()) {
         QVERIFY(core.save_setting("", "menu_sound_pack", pack));
         QCOMPARE(core.menuSoundPack(), pack);
-        QCOMPARE(player.playStartupCue(false), bootDuration);
         const auto dir = base + "/assets/audio/menu/" + pack.toLower().replace(' ', '-');
         for (const auto *name : {"move", "page", "back", "select"}) {
             QFile cue(dir + "/" + name + ".wav");
@@ -79,19 +78,9 @@ void FeatureSettingsTest::downloadCue()
         }
     }
     QVERIFY(core.save_setting("", "menu_sounds_enabled", false));
-    QCOMPARE(player.playStartupCue(false), 0);
-    QCOMPARE(player.playStartupCue(true), 0);
+    QVERIFY(!player.playDownloadCue());
     QVERIFY(core.save_setting("", "menu_sounds_enabled", true));
-    QVERIFY(player.playStartupCue(false) > 1600);
-    QVERIFY(player.playStartupCue(true) > 1100);
-    player.setNarrationMuted(true);
-    QCOMPARE(player.playStartupCue(false), 0);
-    player.setNarrationMuted(false);
-    player.setSystemSuspended(true);
-    QCOMPARE(player.playStartupCue(false), 0);
-    player.setSystemSuspended(false);
     player.setContextActive("qml:retro-game", true);
-    QCOMPARE(player.playStartupCue(true), 0);
     player.setContextActive("retroarch", true);
     QVERIFY(!player.playDownloadCue());
     QVERIFY(core.save_setting("", "rom_dialup_sound", true));
@@ -124,9 +113,19 @@ void FeatureSettingsTest::downloadCue()
 void FeatureSettingsTest::features_data()
 {
     QTest::addColumn<QSize>("size");
-    QTest::newRow("small") << QSize(640, 480);
-    QTest::newRow("brick") << QSize(1024, 768);
-    QTest::newRow("wide") << QSize(1280, 800);
+    QTest::addColumn<bool>("handheld");
+    QTest::addColumn<bool>("wide");
+    QTest::newRow("small") << QSize(640, 480) << true << false;
+    QTest::newRow("brick") << QSize(1024, 768) << true << false;
+    QTest::newRow("wide") << QSize(1280, 800) << false << true;
+}
+
+void FeatureSettingsTest::layouts_data()
+{
+    features_data();
+    QTest::newRow("composite") << QSize(720, 480) << false << false;
+    QTest::newRow("smart-pro") << QSize(1280, 720) << true << true;
+    QTest::newRow("tv") << QSize(1920, 1080) << false << true;
 }
 
 void FeatureSettingsTest::layouts() { exerciseScreens(true); }
@@ -135,6 +134,8 @@ void FeatureSettingsTest::features() { exerciseScreens(false); }
 void FeatureSettingsTest::exerciseScreens(bool layouts)
 {
     QFETCH(QSize, size);
+    QFETCH(bool, handheld);
+    QFETCH(bool, wide);
     QTemporaryDir data;
     const QString base = QStringLiteral(TATER_TUBE_TEST_APP_ROOT);
     const QString games = "com.240mp.retro", tube = "com.240mp.usenet", youtube = "com.240mp.youtube_playlist";
@@ -148,6 +149,7 @@ void FeatureSettingsTest::exerciseScreens(bool layouts)
     core.registerModule(youtube, "youtubePlaylistBackend", &playlists, ctx);
     core.registerModule(games, "retroBackend", &retro, ctx);
     ctx->setContextProperty("appCore", &core);
+    ctx->setContextProperty("testHandheld", handheld);
     ctx->setContextProperty("qtQuickEffectsAvailable", false);
     ctx->setContextProperty("menuSoundPlayer", QVariant::fromValue<QObject *>(nullptr));
     const int fontId = QFontDatabase::addApplicationFont(base + "/assets/fonts/VCR_OSD_MONO_1.001.ttf");
@@ -160,7 +162,7 @@ Item {
     id: root
     property real sw: width
     property real sh: height
-    property bool handheldUi: width < 1100
+    property bool handheldUi: testHandheld
     property bool staticBackgroundEnabled: false
     property string currentTheme: "Off Air"
     property string appVersion: "Test"
@@ -282,7 +284,8 @@ Item {
         auto dir = qEnvironmentVariable("TATER_FEATURE_SHOTS");
         if (dir.isEmpty()) return;
         QTest::qWait(layouts ? 230 : 45);
-        QVERIFY(window.grabWindow().save(dir + "/" + label + "-" + QString::number(size.width()) + ".png"));
+        const auto resolution = QString::number(size.width()) + "x" + QString::number(size.height());
+        QVERIFY(window.grabWindow().save(dir + "/" + label + "-" + resolution + ".png"));
     };
     auto key = [&](Qt::Key k) {
         QTest::keyClick(&window, k);
@@ -291,11 +294,12 @@ Item {
     auto prop = [&](const char *k) { return page->property(k).toString(); };
     if (layouts) {
         show("views/Components/StartupScreen.qml");
-        QVERIFY(QMetaObject::invokeMethod(page, "present", Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(page, "present"));
         auto *bootArt = page->findChild<QQuickItem *>("startupArt");
         QVERIFY(bootArt);
         QTRY_COMPARE(bootArt->property("status").toInt(), 1);
-        QVERIFY(bootArt->property("source").toUrl().path().endsWith("/startup/sunset-arcade-tv.png"));
+        QVERIFY(bootArt->property("source").toUrl().path().endsWith("/startup/tater-tube-retro.png"));
+        QCOMPARE(page->property("color").value<QColor>(), QColor(Qt::black));
         shot("startup-tv");
         key(Qt::Key_Return);
         // Neither legacy preference should hide or replace the pixel artwork.
@@ -376,6 +380,11 @@ Item {
         auto *home = page->findChild<QQuickItem *>("homeSections");
         QVERIFY(home);
         QCOMPARE(home->property("count").toInt(), int(ids.size()));
+        QTRY_VERIFY(home->property("currentItem").value<QQuickItem *>());
+        auto *homeRow = home->property("currentItem").value<QQuickItem *>();
+        QCOMPARE(homeRow->height() * (wide ? 7 : 9), home->height());
+        if (!handheld)
+            QCOMPARE(home->x(), size.width() * (wide ? .032 : .115625 * .78));
         auto *art = page->findChild<QQuickItem *>("sectionIllustration");
         auto *pad = page->findChild<QQuickItem *>("picksController");
         QVERIFY(art && pad);
@@ -493,6 +502,11 @@ Item {
         shot("movies");
         auto *shelf = page->findChild<QQuickItem *>("movieShelf");
         QVERIFY(shelf);
+        const int columns = wide ? 5 : 4;
+        QTRY_VERIFY(shelf->property("currentItem").value<QQuickItem *>());
+        const auto sleeveWidth = shelf->property("currentItem").value<QQuickItem *>()->width();
+        const auto spacing = shelf->property("spacing").toReal();
+        QCOMPARE(sleeveWidth * columns + spacing * (columns - 1), shelf->width());
         auto *firstPoster = shelf->property("contentItem").value<QQuickItem *>();
         QVERIFY(firstPoster);
         auto coverVisible = [&](const QUrl &expected) {
@@ -516,6 +530,12 @@ Item {
         if (page->property("currentItemIndex").toInt()==0) key(Qt::Key_Right);
         key(Qt::Key_PageDown);
         QCOMPARE(page->property("currentItemIndex").toInt(),5);
+        // The six-film fixture clamps page-down from index 1 to the same last
+        // film for either layout. Page-up must move exactly one visible shelf.
+        key(Qt::Key_PageUp);
+        QCOMPARE(page->property("currentItemIndex").toInt(), 5 - columns);
+        key(Qt::Key_PageDown);
+        QCOMPARE(page->property("currentItemIndex").toInt(), 5);
         QSignalSpy play(page,SIGNAL(navigateTo(QString,QVariant,QVariant)));
         key(Qt::Key_Return);
         QVERIFY(page->property("movieDetails").toBool());

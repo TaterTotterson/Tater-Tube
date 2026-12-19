@@ -3,13 +3,15 @@
   "target": "rg40xxh-muos2606-aarch64",
   "firmware": "2606.0_ANDROMEDA",
   "firmware_build": "db2a3bd0",
-  "revision": 23,
+  "revision": 24,
   "notes": [
-    "Before upgrading, add your libraries and YouTube playlists to Tater Tube Server. One pairing replaces direct Plex, Emby, Jellyfin, RetroNAS and local folder access. Older saves stay in place and do not transfer automatically. PC Link and Over The Air still work independently.",
-    "Explore the new split home screen, movie shelves and Series Archive. Tube TV follows the server schedule. Tater’s Picks recommends games alongside movies and shows, with optional pixel art.",
-    "Game Center adds more systems and ports, shared favorites and playtime, and syncing for compatible saves. Cartridge Link shows loading activity and the dial-up screen tracks download speed and time left.",
-    "Tape Deck’s Mixtape player adds a live visualizer, queue controls, shuffle and repeat. Supported handhelds can pulse their LEDs to the beat.",
-    "Try the new boot artwork and three menu sound packs. Handhelds show Wi-Fi status and a pixel volume meter, with smoother menu sounds after sleep.",
-    "Set up controller profiles, test buttons and sticks, check connections and manage downloaded games from Settings."
+    "Move with the D-pad or left stick by default on PlayStation and classic digital systems. Choose DualShock for PlayStation games that support analog controls.",
+    "In Game Center, highlight a system or game and press the button beside Controls. Save a movement setting for the whole system or just one game.",
+    "Fixed double presses in Controller Setup. Remap Buttons opens on D-pad Up, and emulators follow your saved face-button positions.",
+    "Controller assignments refresh when another player disconnects.",
+    "On 16:10 and wider screens, Home has larger menu entries, movie shelves show five covers per row and the menus use more of the screen.",
+    "Startup is silent and shows the Tater Tube Retro logo on black. Your menu sound settings stay the same.",
+    "The update installs boot and restart artwork without reflashing. Let the menu open after updating. The new logo appears on your next boot.",
+    "Upgrading from 1.x? Set up your libraries and YouTube playlists on Tater Tube Server first. Older saves stay on the device and do not transfer automatically."
   ]
 }

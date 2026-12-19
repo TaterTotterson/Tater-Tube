@@ -189,8 +189,8 @@ FocusScope {
             arrow: true
             label: modelData.name
             symbol: (appRoot.sections[modelData.id] || ["list"])[0]
-            height: chrome.row
-            unit: chrome.unit
+            height: chrome.wide ? chrome.space / 7 : chrome.row
+            unit: chrome.unit * (chrome.wide ? 1.13 : 1)
             size: 4.66
         }
 

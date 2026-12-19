@@ -89,7 +89,7 @@ FocusScope {
     function pageList(list, direction) {
         if (!list || list.count <= 0) return
         if (list === shelf.list) {
-            setListIndex(list, list.currentIndex + direction*4)
+            setListIndex(list, list.currentIndex + direction * shelf.columns)
             return
         }
         var rowHeight = list === archive.list ? list.height/7 : chrome.row

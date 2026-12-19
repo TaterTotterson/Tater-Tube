@@ -9,11 +9,25 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import time
 import zipfile
 import profiles
+
+
+def package_artwork(source, app, profile):
+    # Use the same fitter as the SD image. No Pillow dependency on the handheld.
+    render = runpy.run_path(str(source / 'packaging/muos/assemble-image.py'))['firmware_splash']
+    size = tuple(profile['display'][key] for key in ('width', 'height'))
+    folder = app / 'artwork'
+    folder.mkdir()
+    logo = render(source, size)
+    logo.save(folder / 'bootlogo.png')
+    logo.save(folder / 'bootlogo.bmp')
+    render(source, size, reboot=True).save(folder / 'reboot.png')
+    shutil.copyfile(source / 'packaging/muos/boot_sync.py', app / 'boot_sync.py')
 
 
 def build(source, work, output, release=False, player=None, features=None, device='rg40xxh', repository='TaterTotterson/Tater-Tube-Retro'):
@@ -93,6 +107,7 @@ def build(source, work, output, release=False, player=None, features=None, devic
             raise RuntimeError('Release packaging requires the private Lua-enabled player')
         if features is None or not (features / 'moonlight-sdl/bin/moonlight').is_file():
             raise RuntimeError('Release packaging requires the complete handheld module runtimes')
+        package_artwork(source, app, profile)
         shutil.copytree(player, app / 'player')
     else:
         (app / 'menu-test').write_text('20-second bounded test\n')
@@ -170,6 +185,9 @@ def build(source, work, output, release=False, player=None, features=None, devic
         'physical_display': 'not yet tested',
         'playback': 'not yet tested', 'flashable': False,
     }
+    if release:
+        metadata['artwork'] = {name: sha256(app / 'artwork' / name)
+                               for name in ('bootlogo.png', 'bootlogo.bmp', 'reboot.png')}
     info = json.dumps(metadata, indent=2) + '\n'
     (output / 'build-info.json').write_text(info)
     (app / 'build-info.json').write_text(info)

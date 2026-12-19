@@ -6,23 +6,20 @@ Rectangle {
     anchors.fill: parent
     z: 20000
     color: "black"
+    clip: true
     visible: false
     enabled: visible
 
-    property bool restarting: false
     signal finished()
 
-    function present(reboot) {
-        restarting = reboot
+    function present() {
         visible = true
         forceActiveFocus()
-        start.restart()
+        end.restart()
     }
 
     function dismiss() {
-        start.stop()
         end.stop()
-        if (menuSoundPlayer) menuSoundPlayer.stopStartupCue()
         focus = false
         visible = false
         finished()
@@ -30,33 +27,24 @@ Rectangle {
 
     Image {
         objectName: "startupArt"
-        // The TV master has safe scenery on the sides for 4:3 through 16:9.
-        anchors.centerIn: parent
-        width: screen.restarting ? screen.width : Math.min(screen.width, screen.height * 16 / 9)
-        height: screen.restarting ? screen.height : Math.min(screen.height, screen.width * 3 / 4)
-        clip: true
+        // The logo is centered at (48%, 45%) in the transparent 16:9 canvas.
+        // Only transparent margins extend past the edges on narrow screens.
+        width: Math.min(screen.width * 4 / 3, screen.height * 16 / 9)
+        height: width * 9 / 16
+        x: Math.round(screen.width / 2 - width * 0.48)
+        y: Math.round(screen.height / 2 - height * 0.45)
         cache: false
-        sourceSize: Qt.size(Math.round(width), Math.round(height))
-        fillMode: screen.restarting ? Image.PreserveAspectFit : Image.PreserveAspectCrop
-        source: screen.visible ? Qt.resolvedUrl("../../assets/images/startup/" +
-                (screen.restarting && appCore.handheldBuild ? "sunset-arcade-reboot.png" : "sunset-arcade-tv.png")) : ""
+        fillMode: Image.PreserveAspectFit
+        source: screen.visible ? Qt.resolvedUrl("../../assets/images/startup/tater-tube-retro.png") : ""
     }
-    Timer {
-        id: start
-        interval: 1
-        onTriggered: {
-            const length = menuSoundPlayer ? menuSoundPlayer.playStartupCue(screen.restarting) : 0
-            end.interval = Math.max(screen.restarting ? 1500 : 1850, length + 120)
-            end.start()
-        }
-    }
-    Timer { id: end; onTriggered: screen.dismiss() }
+
+    Timer { id: end; interval: 1850; onTriggered: screen.dismiss() }
     Keys.onPressed: function(event) {
         event.accepted = true
-        if (!screen.restarting && !event.isAutoRepeat) screen.dismiss()
+        if (!event.isAutoRepeat) screen.dismiss()
     }
     MouseArea {
         anchors.fill: parent
-        onClicked: if (!screen.restarting) screen.dismiss()
+        onClicked: screen.dismiss()
     }
 }

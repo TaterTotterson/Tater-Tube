@@ -104,6 +104,7 @@ private:
     void observeInput(SDL_JoystickID which, const QString &token, int value, bool axis);
     void resetHeldInputs();
     bool exportControllerMapping(const QVariantMap &mapping);
+    QVariantMap emulatorBindings(SDL_JoystickID id, QVariantMap bindings) const;
     bool controllerMappingNeedsDefault() const;
     void ensureDefaultControllerMapping(SDL_JoystickID which, SDL_GameController *controller);
     void ensureDefaultJoystickMapping(SDL_JoystickID which);
