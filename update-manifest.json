@@ -1,19 +1,20 @@
 {
-  "version": "v1.9.11",
-  "app_version": "1.9.11",
+  "version": "v2.0.0",
+  "app_version": "2.0.0",
   "channel": "stable",
   "repo": "https://github.com/TaterTotterson/Tater-Tube-Retro",
   "manifest_url": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/pi-stable/update-manifest.json",
-  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/v1.9.11/Tater-Tube-v1.9.11-linux-arm64.tar.gz",
-  "source_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/archive/refs/tags/v1.9.11.tar.gz",
+  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/v2.0.0/Tater-Tube-v2.0.0-linux-arm64.tar.gz",
+  "source_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/archive/refs/tags/v2.0.0.tar.gz",
   "notes": [
-    "Matches LEDs to the menu highlight on TrimUI Brick, Brick Pro and Smart Pro, plus Anbernic RG40XX H, RG40XX V, RGCUBEXX and RG Vita Pro. Adjust Theme Lighting and LED Brightness under Settings \u2192 Appearance.",
-    "Restores menu speed and theme lighting after the display dims or the handheld wakes.",
-    "On battery, handhelds now dim after 2 minutes idle, sleep after 5 minutes total idle and shut down after 10 minutes asleep by default. Charging disables automatic sleep and timed shutdown.",
-    "Only the old default timer combination changes. To disable automatic sleep again, choose Device Settings \u2192 Power \u2192 Sleep After \u2192 Off.",
-    "Keeps Game Center responsive while connecting to RetroNAS and fixes missing ROM errors after wake.",
-    "Includes all three Raspberry Pi images and 14 Wi-Fi handheld images, with matching OTA updates."
+    "Before upgrading, add your libraries and YouTube playlists to Tater Tube Server. One pairing replaces direct Plex, Emby, Jellyfin, RetroNAS and local folder access. Older saves stay in place and do not transfer automatically. PC Link and Over The Air still work independently.",
+    "Steam Deck and Linux PCs now share one Retro release with Raspberry Pi and 14 Wi-Fi handhelds. If your original Steam app cannot find 2.0, run the Retro installer under the same Linux account.",
+    "Explore the new split home screen, movie shelves and Series Archive. Tube TV follows the server schedule. Tater\u2019s Picks recommends games alongside movies and shows, with optional pixel art.",
+    "Game Center adds more systems and ports, shared favorites and playtime, and syncing for compatible saves. Cartridge Link shows loading activity and the dial-up screen tracks download speed and time left.",
+    "Tape Deck\u2019s Mixtape player adds a live visualizer, queue controls, shuffle and repeat. Supported handhelds can pulse their LEDs to the beat.",
+    "Try the new boot artwork and three menu sound packs. Handhelds show Wi-Fi status and a pixel volume meter, with smoother menu sounds after sleep.",
+    "Set up controller profiles, test buttons and sticks, check connections and manage downloaded games from Settings."
   ],
-  "binary_sha256": "41cc5103f4f4904bbaf4e55425627665bc44e386d5d3f3055fadfa2486327aa6",
-  "binary_bytes": 189843023
+  "binary_sha256": "535bad735f1efd73ff55affd790ac838bebcb56c9a8bbbfaafaeeb50dbefc84d",
+  "binary_bytes": 192632268
 }
