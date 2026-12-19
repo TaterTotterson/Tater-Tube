@@ -855,6 +855,9 @@ void AppCore::refreshTaterRecommendations() {
             itemArray = data.value(QStringLiteral("recommendations")).toArray();
 
         QJsonObject batchObject = data.value(QStringLiteral("batch")).toObject();
+        const QString bootBatchId = data.value(QStringLiteral("boot_batch_id")).toString().trimmed();
+        if (!bootBatchId.isEmpty())
+            batchObject[QStringLiteral("boot_batch_id")] = bootBatchId;
         QString assistantName = taterAssistantNameFromObject(batchObject);
         if (assistantName.isEmpty())
             assistantName = taterAssistantNameFromObject(data);
@@ -1177,8 +1180,10 @@ void AppCore::maybeRequestTaterBootGreeting() {
         !taterBootGreetingEnabled()) {
         return;
     }
-    const QString batchId =
-        m_taterRecommendationBatch.value(QStringLiteral("id")).toString().trimmed();
+    QString batchId =
+        m_taterRecommendationBatch.value(QStringLiteral("boot_batch_id")).toString().trimmed();
+    if (batchId.isEmpty())
+        batchId = m_taterRecommendationBatch.value(QStringLiteral("id")).toString().trimmed();
     if (batchId.isEmpty())
         return;
 

@@ -1,5 +1,15 @@
 # Changes
 
+## 2.0.2 — December 19, 2026
+
+- Movies, shows and games now display their regular artwork throughout
+  Retro. Tater’s Picks still supports optional pixel illustrations.
+- The spoken **Startup greeting** suggests a movie or show and a game when
+  both are available. A games-only library gets a Play suggestion.
+- Update Tater Tube Server to 2.8.3 and Tater Tube Core to 1.8.2 for the new
+  greeting. Select **Make Fresh Picks** in Core to hear it on the next
+  app launch, or wait for the scheduled refresh.
+
 ## 2.0.1 — December 19, 2026
 
 - In **Game Center**, highlight a system or game and press **Controls**

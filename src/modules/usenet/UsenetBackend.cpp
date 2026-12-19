@@ -255,7 +255,6 @@ QUrl UsenetBackend::taterApiUrl(const QString &path, const QVariantMap &params) 
 
 void UsenetBackend::addTaterAuthHeader(QNetworkRequest &request) const
 {
-    request.setRawHeader("X-Tater-Retro", "1");
     const QString token = serverPlayerToken();
     if (!token.isEmpty())
         request.setRawHeader("Authorization", QStringLiteral("Bearer %1").arg(token).toUtf8());

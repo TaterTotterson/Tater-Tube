@@ -226,8 +226,8 @@ FocusScope {
         title: item.title || ""
         summary: showSubtitle()
         action: chrome.xAction ? chrome.xAction + " " + (quickEpisode.title || "") : ""
-        picture: item.pixelPoster || item.backdrop || item.seriesPoster || item.poster || ""
-        fit: !!item.pixelPoster || !item.backdrop
+        picture: item.backdrop || item.seriesPoster || item.poster || ""
+        fit: !item.backdrop
         column: rowsAreEpisodes ? "Episode title" : "Seasons"
         status: "Status"
     }

@@ -57,13 +57,13 @@ FocusScope {
     property string cover: ""
     onFocusedGameChanged: {
         cover = ""
-        if ((focusedGame.pixelArt || focusedGame.art)) coverTimer.restart()
+        if (focusedGame.art) coverTimer.restart()
         else coverTimer.stop()
     }
     Timer {
         id: coverTimer
         interval: 175
-        onTriggered: retroBackend.game_art(focusedGame.pixelArt || focusedGame.art)
+        onTriggered: retroBackend.game_art(focusedGame.art)
     }
     function refreshServerSystems() {
         var id = selectedSystemId
@@ -466,10 +466,7 @@ FocusScope {
         target: retroBackend
 
         function onArtworkReady(art, url) {
-            if (focusedGame.pixelArt === art) {
-                if (url) cover = url
-                else if (focusedGame.art) retroBackend.game_art(focusedGame.art)
-            } else if (focusedGame.art === art && !cover) cover = url
+            if (focusedGame.art === art && !cover) cover = url
         }
         function onServerMessage(message) { serverNotice = message }
         function onSystemsLoaded(items) {

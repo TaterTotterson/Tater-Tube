@@ -15,8 +15,8 @@ Item {
         id: art
         anchors.right: parent.right
         width: movie.width*.46; height: movie.height
-        picture: movie.entry.pixelPoster || movie.entry.poster || movie.entry.backdrop || ""
-        fit: !!(movie.entry.pixelPoster || movie.entry.poster)
+        picture: movie.entry.poster || movie.entry.backdrop || ""
+        fit: !!movie.entry.poster
     }
     Column {
         anchors.verticalCenter: parent.verticalCenter

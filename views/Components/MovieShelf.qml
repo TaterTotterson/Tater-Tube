@@ -78,8 +78,7 @@ Item {
                     anchors.fill: parent; fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     sourceSize: Qt.size(Math.ceil(width),Math.ceil(height))
-                    source: settle.running ? "" : sleeve.modelData.pixelPoster || sleeve.modelData.poster || sleeve.modelData.seriesPoster || ""
-                    smooth: !sleeve.modelData.pixelPoster
+                    source: settle.running ? "" : sleeve.modelData.poster || sleeve.modelData.seriesPoster || ""
                     Timer { id: settle; interval: 140; running: true }
                 }
             }

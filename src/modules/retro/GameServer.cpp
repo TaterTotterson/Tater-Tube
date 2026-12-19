@@ -101,8 +101,6 @@ GameServer::Response GameServer::request(const QString &route, qint64 maxBytes, 
     QNetworkRequest req{QUrl(base + route)};
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     req.setRawHeader("Authorization", "Bearer " + token);
-    if (route == "catalog" || route.startsWith("files/"))
-        req.setRawHeader("X-Tater-Retro", "1");
     // Conditional refresh avoids transferring the entire library for every visit.
     if (route == "catalog" && QFileInfo(directory + "/catalog.json").isFile()) {
         const auto tag = read(directory + "/catalog.etag", 100);

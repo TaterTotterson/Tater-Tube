@@ -493,6 +493,12 @@ Item {
         key(Qt::Key_Escape);
         QCOMPARE(page->property("currentItemIndex").toInt(),1);
         auto firstFilm = films.first().toMap();
+        // Cached catalogs from older servers may still include a pixel poster.
+        const QUrl pixelCover = QUrl::fromLocalFile(base + "/assets/images/sections/games.png");
+        firstFilm.insert("pixelPoster",pixelCover);
+        films[0] = firstFilm;
+        emit pairing.itemsLoaded("Movies",films);
+        QVERIFY(!page->property("useMovieShelf").toBool());
         firstFilm.insert("poster",cover);
         films[0] = firstFilm;
         emit pairing.itemsLoaded("Movies",films);
@@ -518,11 +524,7 @@ Item {
             return false;
         };
         QTRY_VERIFY_WITH_TIMEOUT(coverVisible(cover),1500);
-        const QUrl pixelCover = QUrl::fromLocalFile(base + "/assets/images/sections/games.png");
-        firstFilm.insert("pixelPoster",pixelCover);
-        films[0] = firstFilm;
-        emit pairing.itemsLoaded("Movies",films);
-        QTRY_VERIFY_WITH_TIMEOUT(coverVisible(pixelCover),1500);
+        QVERIFY(!coverVisible(pixelCover));
         firstFilm.remove("pixelPoster");
         films[0] = firstFilm;
         emit pairing.itemsLoaded("Movies",films);
@@ -978,6 +980,7 @@ void FeatureSettingsTest::picks()
     QList<QJsonObject> artRequests;
     bool pixelArtEnabled = true;
     bool holdVoice = false;
+    bool gamesOnlyGreeting = false;
     QByteArray picture;
     QBuffer buffer(&picture);
     buffer.open(QIODevice::WriteOnly);
@@ -1001,6 +1004,7 @@ void FeatureSettingsTest::picks()
                 if (req.contains("retro=1"))
                     data["game_picks"] = QJsonArray{QJsonObject{{"id","first"},{"reason","Core selection"}}};
                 if (!media.isEmpty()) data["batch"] = QJsonObject{{"id","b"}};
+                if (gamesOnlyGreeting) data["boot_batch_id"] = "game-startup";
                 body = QJsonDocument(QJsonObject{{"success",true},{"data",data}}).toJson();
             } else if (req.startsWith("POST /api/tater/retro/pick-art ")) {
                 artRequests.append(QJsonDocument::fromJson(req.mid(offset+4)).object());
@@ -1226,6 +1230,18 @@ Item {
     key(Qt::Key_X);
     QTest::qWait(850);
     QCOMPARE(spoken.size(),7);
+
+    // A fresh home screen can request the greeting without a Watch batch.
+    media = {};
+    gamesOnlyGreeting = true;
+    QTemporaryDir gameOnlyData;
+    AppCore gameOnly(base, gameOnlyData.path());
+    gameOnly.setHomeScreenActive(true);
+    QVERIFY(gameOnly.save_tater_pairing(server, "game-only-token"));
+    QTRY_COMPARE(spoken.size(),8);
+    QCOMPARE(spoken.last()["briefing_kind"].toString(),"boot");
+    QCOMPARE(spoken.last()["batch_id"].toString(),"game-startup");
+    QVERIFY(gameOnly.taterRecommendations().isEmpty());
 }
 
 

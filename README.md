@@ -196,11 +196,10 @@ and install **Tater Tube Core**. Core uses your viewing and game history to
 prepare both lists. For a spoken welcome, set up speech in Tater and turn on
 **Settings → Features → The Tube → More options → Picks welcome** in Retro.
 
-**Optional pixel art** — Choose a **Generate** model in **Tater → Images**
-for Picks. To redraw existing movie, TV, and game covers too, choose an
-**Edit** model and enable **Settings → Background jobs → Retro pixel art**
-on the server. Regular artwork stays visible while new covers are prepared.
-[Pixel art setup and troubleshooting](https://github.com/TaterTotterson/tater-tube-server#retro-pixel-covers)
+**Optional pixel art for Picks** — Choose a **Generate** model in **Tater → Images**.
+Use **Tater Tube Core → Settings → Art & voice → Pixel art for Tater’s Picks**
+to turn these illustrations on or off. Movie, TV and game libraries always
+show their regular artwork.
 
 ## Upgrading to 2.0
 

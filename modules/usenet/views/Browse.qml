@@ -34,7 +34,7 @@ FocusScope {
                                                    && String((items[0] || {}).mediaType || "").toLowerCase() === "show"
     readonly property bool browsingMovies: mode === "items" && items.length > 0
         && items[0].mediaType === "movie" && (items[0].type === "localFile" || items[0].type === "discovery")
-    readonly property bool useMovieShelf: browsingMovies && items.some(row => row.pixelPoster || row.poster || row.seriesPoster)
+    readonly property bool useMovieShelf: browsingMovies && items.some(row => row.poster || row.seriesPoster)
     property bool movieDetails: false
     onBrowsingMoviesChanged: if (!browsingMovies) movieDetails = false
     readonly property bool localMovie: browsingMovies && preview.entry.type === "localFile"
@@ -1224,7 +1224,7 @@ FocusScope {
         heading: entry.mediaType || moduleName
         title: entry.title || ""
         summary: entry.overview || entry.description || itemDetail(entry)
-        picture: entry.pixelPoster || entry.poster || entry.episodeStill || entry.seriesPoster || ""
+        picture: entry.poster || entry.episodeStill || entry.seriesPoster || ""
         delayed: true
         progress: itemDurationMs(entry) ? itemViewOffsetMs(entry)/itemDurationMs(entry) : -1
     }

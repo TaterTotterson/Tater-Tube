@@ -3,15 +3,10 @@
   "target": "rg40xxh-muos2606-aarch64",
   "firmware": "2606.0_ANDROMEDA",
   "firmware_build": "db2a3bd0",
-  "revision": 24,
+  "revision": 25,
   "notes": [
-    "Move with the D-pad or left stick by default on PlayStation and classic digital systems. Choose DualShock for PlayStation games that support analog controls.",
-    "In Game Center, highlight a system or game and press the button beside Controls. Save a movement setting for the whole system or just one game.",
-    "Fixed double presses in Controller Setup. Remap Buttons opens on D-pad Up, and emulators follow your saved face-button positions.",
-    "Controller assignments refresh when another player disconnects.",
-    "On 16:10 and wider screens, Home has larger menu entries, movie shelves show five covers per row and the menus use more of the screen.",
-    "Startup is silent and shows the Tater Tube Retro logo on black. Your menu sound settings stay the same.",
-    "The update installs boot and restart artwork without reflashing. Let the menu open after updating. The new logo appears on your next boot.",
-    "Upgrading from 1.x? Set up your libraries and YouTube playlists on Tater Tube Server first. Older saves stay on the device and do not transfer automatically."
+    "Movies, shows and games now use their regular library artwork. Tater’s Picks can still show its optional pixel illustrations.",
+    "The spoken Startup greeting suggests something to watch and a game to play when both are available. A games-only library can get a Play suggestion on its own.",
+    "Update Tater Tube Server and Tater Tube Core for the new greeting. Select Make Fresh Picks in Core to generate it right away."
   ]
 }

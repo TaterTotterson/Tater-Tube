@@ -548,9 +548,12 @@ Item {
         QVERIFY(page->property("focusedGame").value<QJSValue>().property("favorite").toBool());
         emit backend.gamesLoaded({QVariantMap{{"id","cover-test"},{"title","Box art"},
                                               {"system","nes"},{"art","original"},{"pixelArt","pixel"}}});
-        emit backend.artworkReady("pixel",art);
+        // Ignore obsolete artwork fields and late responses from older servers.
+        emit backend.artworkReady("pixel","obsolete");
+        QVERIFY(page->property("cover").toString().isEmpty());
+        emit backend.artworkReady("original",art);
         QCOMPARE(page->property("cover").toString(),art);
-        emit backend.artworkReady("original","old-request");
+        emit backend.artworkReady("pixel","obsolete");
         QCOMPARE(page->property("cover").toString(),art);
 
         QVariantList library;
