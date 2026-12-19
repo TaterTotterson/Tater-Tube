@@ -1,20 +1,21 @@
 {
-  "version": "v2.0.0",
-  "app_version": "2.0.0",
+  "version": "v2.0.1",
+  "app_version": "2.0.1",
   "channel": "stable",
   "repo": "https://github.com/TaterTotterson/Tater-Tube-Retro",
   "manifest_url": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/pi-stable/update-manifest.json",
-  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/v2.0.0/Tater-Tube-v2.0.0-linux-arm64.tar.gz",
-  "source_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/archive/refs/tags/v2.0.0.tar.gz",
+  "binary_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/releases/download/v2.0.1/Tater-Tube-v2.0.1-linux-arm64.tar.gz",
+  "source_archive": "https://github.com/TaterTotterson/Tater-Tube-Retro/archive/refs/tags/v2.0.1.tar.gz",
   "notes": [
-    "Before upgrading, add your libraries and YouTube playlists to Tater Tube Server. One pairing replaces direct Plex, Emby, Jellyfin, RetroNAS and local folder access. Older saves stay in place and do not transfer automatically. PC Link and Over The Air still work independently.",
-    "Steam Deck and Linux PCs now share one Retro release with Raspberry Pi and 14 Wi-Fi handhelds. If your original Steam app cannot find 2.0, run the Retro installer under the same Linux account.",
-    "Explore the new split home screen, movie shelves and Series Archive. Tube TV follows the server schedule. Tater\u2019s Picks recommends games alongside movies and shows, with optional pixel art.",
-    "Game Center adds more systems and ports, shared favorites and playtime, and syncing for compatible saves. Cartridge Link shows loading activity and the dial-up screen tracks download speed and time left.",
-    "Tape Deck\u2019s Mixtape player adds a live visualizer, queue controls, shuffle and repeat. Supported handhelds can pulse their LEDs to the beat.",
-    "Try the new boot artwork and three menu sound packs. Handhelds show Wi-Fi status and a pixel volume meter, with smoother menu sounds after sleep.",
-    "Set up controller profiles, test buttons and sticks, check connections and manage downloaded games from Settings."
+    "Move with the D-pad or left stick by default on PlayStation and classic digital systems. Choose DualShock for PlayStation games that support analog controls.",
+    "In Game Center, highlight a system or game and press the button beside Controls. Save a movement setting for the whole system or just one game.",
+    "Fixed double presses in Controller Setup. Remap Buttons opens on D-pad Up, and emulators follow your saved face-button positions.",
+    "Controller assignments refresh when another player disconnects.",
+    "On 16:10 and wider screens, Home has larger menu entries, movie shelves show five covers per row and the menus use more of the screen.",
+    "Startup is silent and shows the Tater Tube Retro logo on black. Your menu sound settings stay the same.",
+    "Handheld updates now install boot and restart artwork without reflashing. Let the menu open after updating. The new logo appears on your next boot.",
+    "Upgrading from 1.x? Set up your libraries and YouTube playlists on Tater Tube Server first. Older saves stay on the device and do not transfer automatically."
   ],
-  "binary_sha256": "535bad735f1efd73ff55affd790ac838bebcb56c9a8bbbfaafaeeb50dbefc84d",
-  "binary_bytes": 192632268
+  "binary_sha256": "790b1ccd7763846bc786fa19e829597614d9b45e390a27c3bcfa6c702a9bb3cc",
+  "binary_bytes": 192730220
 }
